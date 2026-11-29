@@ -62,6 +62,10 @@ components/<Domain>/
   needed as a prop from the page that composes both.
 - **Components use `queries/`, not `api/`.** Put new endpoints in `api/`, wrap them in a hook in `queries/`, export
   what other domains need from `index.ts`.
+- **List endpoints are paginated** (server default: 20 per page). Functions that should return every entry use
+  `fetchAll(url, fromJson)` from `core/lib/requests` (adds `limit=API_MAX_PAGE_SIZE` unless the url sets one), never
+  read only `data.results` of the first response. A single page is fine only with an intentional `limit` (latest
+  entry, search, cursor paging).
 - **`core/` or domain?** Only promote to `core/` when two unrelated domains use it. When in doubt, keep it in the
   domain.
 - **Types** live with the code that owns them, no central `types/` folder.
@@ -84,7 +88,8 @@ components/<Domain>/
 - **i18n:** any new user-visible string goes through `t()` / `<Trans>`. No hard-coded English/German in JSX. Add new
   keys only to `public/locales/en/translation.json` (`npm run i18n` extracts them); the other languages come from
   Weblate. If the flutter app already has the string (`../flutter/lib/l10n/app_*.arb`), use its English text
-  byte-for-byte so Weblate can cross-suggest translations.
+  byte-for-byte so Weblate can cross-suggest translations. Strings with a number use plural keys (`_one`, `_other`)
+  and a numeric `count`, also keep `{{count}}` in `_one`: in some languages that form also covers numbers like 21.
 - **Dates:** everything is in the browser's local timezone. Use the helpers in `core/lib/date` (`dateToYYYYMMDD`,
   `yyyymmddToDate`, `isSameDay`, …) for calendar days, never `toISOString().slice(0, 10)`, which shifts the day.
   `core/lib/date.test.ts` re-runs under several `TZ` values in its own vitest project.
