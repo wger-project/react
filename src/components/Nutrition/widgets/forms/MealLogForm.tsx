@@ -4,7 +4,7 @@ import type { useAddDiaryEntriesQuery } from "../../queries/diary";
 import { MacrosSummary } from "./IngredientAmountFields";
 import { useAppForm } from "@/core/forms/appForm";
 import { fieldError, submitHandler, yupSchema } from "@/core/forms/formUtils";
-import { dateLocale } from "@/core/lib/date";
+import { formatLocale } from "@/core/lib/locale";
 import { numberPercentLocale } from "@/core/lib/numbers";
 import { FormQueryErrors } from "@/core/ui/Widgets/FormError";
 import { Alert, Box, Button, FormHelperText, InputAdornment, Slider, Stack, Typography } from "@mui/material";
@@ -145,7 +145,7 @@ export const MealLogForm = ({ meal, planId, addDiaryEntriesQuery, closeFn, onSuc
                 </Box>}
             </form.Subscribe>
 
-            <LocalizationProvider dateAdapter={AdapterLuxon} adapterLocale={dateLocale(i18n.language)}>
+            <LocalizationProvider dateAdapter={AdapterLuxon} adapterLocale={formatLocale(i18n.language)}>
                 <form.Field name="datetime">
                     {field => <DateTimePicker
                         label={t('date')}
