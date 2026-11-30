@@ -120,7 +120,11 @@ export const Step2Variations = ({ onContinue, onBack }: StepProps) => {
     if (exercisesQuery.isSuccess) {
         exercises = exercisesQuery.data;
         if (searchTerm !== '') {
-            exercises = exercises.filter((base) => base.getTranslation().name.toLowerCase().includes(searchTerm.toLowerCase()));
+            const term = searchTerm.toLowerCase();
+            exercises = exercises.filter((base) =>
+                base.translations.some((translation) =>
+                    translation.name.toLowerCase().includes(term)
+                    || translation.aliases.some((alias) => alias.alias.toLowerCase().includes(term))));
         }
     }
     groupedExercises = groupBy(exercises.filter(b => b.variationGroup !== null), (b: Exercise) => b.variationGroup!);

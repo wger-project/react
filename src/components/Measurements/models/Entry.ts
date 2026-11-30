@@ -17,12 +17,26 @@ export class MeasurementEntry {
     ) {
     }
 
-    /**
-     * Only what the user wrote themselves is theirs to change: an imported
-     * entry belongs to the app it came from, a calculated one to the server
-     */
+    /** A calculated entry belongs to the server, the API refuses changes to it */
     get isEditable(): boolean {
-        return this.source === 'user';
+        return this.source !== MEASUREMENT_SOURCE_CALCULATED;
+    }
+
+    /** Written by another app, which can overwrite what the user changes here */
+    get isImported(): boolean {
+        return this.source !== 'user' && this.isEditable;
+    }
+
+    static clone(other: MeasurementEntry, overrides?: Partial<Pick<MeasurementEntry, 'id' | 'category' | 'date' | 'value' | 'notes' | 'extraData'>>): MeasurementEntry {
+        return new MeasurementEntry(
+            overrides?.id ?? other.id,
+            overrides?.category ?? other.category,
+            overrides?.date ?? other.date,
+            overrides?.value ?? other.value,
+            overrides?.notes ?? other.notes,
+            other.source,
+            overrides?.extraData ?? other.extraData,
+        );
     }
 
     /**
@@ -64,18 +78,6 @@ export class MeasurementEntry {
 
     private convert(value: number, targetUnit: string, categoryUnit: string): number {
         return convertStoredValue(value, this.extraData.unit as string, categoryUnit, targetUnit);
-    }
-
-    static clone(other: MeasurementEntry, overrides?: Partial<Pick<MeasurementEntry, 'id' | 'category' | 'date' | 'value' | 'notes' | 'extraData'>>): MeasurementEntry {
-        return new MeasurementEntry(
-            overrides?.id ?? other.id,
-            overrides?.category ?? other.category,
-            overrides?.date ?? other.date,
-            overrides?.value ?? other.value,
-            overrides?.notes ?? other.notes,
-            other.source,
-            overrides?.extraData ?? other.extraData,
-        );
     }
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

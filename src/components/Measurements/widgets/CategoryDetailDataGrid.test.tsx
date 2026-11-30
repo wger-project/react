@@ -7,6 +7,7 @@ import { makeWeightEntry, testBodyWeightCategory } from "@/tests/weight/testData
 import { QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from '@testing-library/react';
 import userEvent from "@testing-library/user-event";
+import i18n from "i18next";
 import React from 'react';
 import type { Mock } from 'vitest';
 
@@ -31,11 +32,13 @@ describe('CategoryDetailDataGrid', () => {
         }));
     });
 
-    test('entries synced from a health app offer no edit or delete actions', async () => {
+    const renderSyncedEntry = async (source: string) => {
+        const deleteMutate = vi.fn();
+        (useDeleteMeasurementEntryQuery as Mock).mockImplementation(() => ({ mutate: deleteMutate }));
         const category = new MeasurementCategory(CATEGORY_UUID, 'Biceps', 'cm');
         const entries = [
             new MeasurementEntry(USER_ENTRY_UUID, CATEGORY_UUID, new Date(2023, 1, 1), 10, '', 'user'),
-            new MeasurementEntry(SYNCED_ENTRY_UUID, CATEGORY_UUID, new Date(2023, 1, 2), 12, '', 'apple'),
+            new MeasurementEntry(SYNCED_ENTRY_UUID, CATEGORY_UUID, new Date(2023, 1, 2), 12, '', source),
         ];
 
         render(
@@ -45,15 +48,68 @@ describe('CategoryDetailDataGrid', () => {
         );
         await screen.findByText('10');
 
-        const userRow = document.querySelector(`[data-id="${USER_ENTRY_UUID}"]`) as HTMLElement;
-        const syncedRow = document.querySelector(`[data-id="${SYNCED_ENTRY_UUID}"]`) as HTMLElement;
+        return {
+            deleteMutate,
+            userRow: document.querySelector(`[data-id="${USER_ENTRY_UUID}"]`) as HTMLElement,
+            syncedRow: document.querySelector(`[data-id="${SYNCED_ENTRY_UUID}"]`) as HTMLElement,
+        };
+    };
 
-        expect(within(userRow).getByRole('button', { name: /edit/i })).toBeInTheDocument();
-        expect(within(userRow).getByRole('button', { name: /delete/i })).toBeInTheDocument();
+    test.each(['apple', 'google', 'device', 'some-future-source'])(
+        'an entry from %s can be changed and carries the warning',
+        async (source) => {
+            const { userRow, syncedRow } = await renderSyncedEntry(source);
 
-        expect(within(syncedRow).queryByRole('button', { name: /edit/i })).not.toBeInTheDocument();
-        expect(within(syncedRow).queryByRole('button', { name: /delete/i })).not.toBeInTheDocument();
-        expect(within(syncedRow).getByRole('button', { name: 'syncedEntryInfo' })).toBeInTheDocument();
+            expect(within(syncedRow).getByRole('button', { name: /edit/i })).toBeInTheDocument();
+            expect(within(syncedRow).getByRole('button', { name: /delete/i })).toBeInTheDocument();
+            expect(within(syncedRow).getByRole('button', { name: 'syncedEntryOverwriteWarning' }))
+                .toBeInTheDocument();
+            expect(within(userRow).queryByRole('button', { name: 'syncedEntryOverwriteWarning' }))
+                .not.toBeInTheDocument();
+        },
+    );
+
+    test('editing a synced entry warns that it may be overwritten', async () => {
+        const user = userEvent.setup();
+        const { syncedRow } = await renderSyncedEntry('apple');
+
+        await user.click(within(syncedRow).getByRole('button', { name: /edit/i }));
+
+        expect(await screen.findByRole('alert')).toHaveTextContent('syncedEntryOverwriteWarning');
+    });
+
+    test('editing a manual entry shows no warning', async () => {
+        const user = userEvent.setup();
+        const { userRow } = await renderSyncedEntry('apple');
+
+        await user.click(within(userRow).getByRole('button', { name: /edit/i }));
+
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    test('a synced entry is only deleted after confirming the warning', async () => {
+        const user = userEvent.setup();
+        const { syncedRow, deleteMutate } = await renderSyncedEntry('apple');
+
+        await user.click(within(syncedRow).getByRole('button', { name: /delete/i }));
+
+        expect(deleteMutate).not.toHaveBeenCalled();
+        expect(await screen.findByText('syncedEntryOverwriteWarning')).toBeInTheDocument();
+
+        // The grid behind the open modal is hidden, this is the modal's button
+        await user.click(screen.getByRole('button', { name: /delete/i }));
+
+        expect(deleteMutate).toHaveBeenCalledWith(SYNCED_ENTRY_UUID);
+    });
+
+    test('a manual entry is deleted without asking', async () => {
+        const user = userEvent.setup();
+        const { userRow, deleteMutate } = await renderSyncedEntry('apple');
+
+        await user.click(within(userRow).getByRole('button', { name: /delete/i }));
+
+        expect(deleteMutate).toHaveBeenCalledWith(USER_ENTRY_UUID);
+        expect(screen.queryByText('syncedEntryOverwriteWarning')).not.toBeInTheDocument();
     });
 
     test('a calculated entry says who keeps it, not that it was synced', async () => {
@@ -76,7 +132,7 @@ describe('CategoryDetailDataGrid', () => {
             'button',
             { name: 'measurements.calculations.entryInfo' },
         )).toBeInTheDocument();
-        expect(within(row).queryByRole('button', { name: 'syncedEntryInfo' }))
+        expect(within(row).queryByRole('button', { name: 'syncedEntryOverwriteWarning' }))
             .not.toBeInTheDocument();
     });
 
@@ -215,7 +271,7 @@ describe('CategoryDetailDataGrid', () => {
 
             // the typed value is in the unit the grid shows, not the one the
             // entry was stored in
-            const valueInput = screen.getByRole('spinbutton');
+            const valueInput = screen.getByRole('textbox', { name: 'value' });
             await user.clear(valueInput);
             await user.type(valueInput, '41');
             await user.click(screen.getByRole('button', { name: /save/i }));
@@ -224,6 +280,34 @@ describe('CategoryDetailDataGrid', () => {
             const submitted = mutateEditMock.mock.calls[0][0] as MeasurementEntry;
             expect(Number(submitted.value)).toBe(41);
             expect(submitted.extraData.unit).toBe('kg');
+        });
+
+        test('shows and reads the value with a decimal comma in german', async () => {
+            const user = userEvent.setup();
+            const mutateEditMock = vi.fn();
+            (useEditMeasurementEntryQuery as Mock).mockImplementation(() => ({
+                mutate: mutateEditMock,
+                mutateAsync: mutateEditMock
+            }));
+            await i18n.changeLanguage('de');
+
+            try {
+                renderGrid([makeWeightEntry(new Date('2021/12/10'), 90, { id: ENTRY_UUID_1, unit: 'lb' })]);
+
+                await screen.findByText('40,82 kg');
+                await user.click(screen.getByRole('button', { name: /edit/i }));
+
+                const valueInput = screen.getByRole('textbox', { name: 'value' });
+                expect(valueInput).toHaveValue('40,82');
+                await user.clear(valueInput);
+                await user.type(valueInput, '41,5');
+                await user.click(screen.getByRole('button', { name: /save/i }));
+
+                const submitted = mutateEditMock.mock.calls[0][0] as MeasurementEntry;
+                expect(submitted.value).toBe(41.5);
+            } finally {
+                await i18n.changeLanguage('en');
+            }
         });
 
         test('implausible inline edits are rejected and the row stays editable', async () => {
@@ -238,7 +322,7 @@ describe('CategoryDetailDataGrid', () => {
             await screen.findByText('80 kg');
             await user.click(screen.getByRole('button', { name: /edit/i }));
 
-            const valueInput = screen.getByRole('spinbutton');
+            const valueInput = screen.getByRole('textbox', { name: 'value' });
             await user.clear(valueInput);
             await user.type(valueInput, '5000');
             await user.click(screen.getByRole('button', { name: /save/i }));
@@ -246,7 +330,7 @@ describe('CategoryDetailDataGrid', () => {
             // nothing is saved, the error shows up and the cell stays editable
             expect(mutateEditMock).not.toHaveBeenCalled();
             expect(await screen.findByText('forms.maxValue')).toBeInTheDocument();
-            expect(screen.getByRole('spinbutton')).toBeInTheDocument();
+            expect(screen.getByRole('textbox', { name: 'value' })).toBeInTheDocument();
 
             // correcting the value saves normally
             await user.clear(valueInput);
@@ -270,7 +354,7 @@ describe('CategoryDetailDataGrid', () => {
             await screen.findByText('80 kg');
             await user.click(screen.getByRole('button', { name: /edit/i }));
 
-            const valueInput = screen.getByRole('spinbutton');
+            const valueInput = screen.getByRole('textbox', { name: 'value' });
             await user.clear(valueInput);
             await user.type(valueInput, '90');
             await user.click(screen.getByRole('button', { name: /save/i }));
