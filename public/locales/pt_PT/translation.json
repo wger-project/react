@@ -152,7 +152,6 @@
         "planDeleteInfo": "Isto vai apagar todos os registos do diário alimentar também",
         "mealDeleteInfo": "Os registos desta refeição não vão ser apagados e vão aparecer em \"outros registos\"",
         "diaryEntrySaved": "Registo guardado com sucesso",
-        "logThisMeal": "Regista esta refeição tal como está no diário alimentar",
         "logThisMealItem": "Regista este ingrediente tal como está no diário alimentar",
         "valueRemaining": "restam",
         "valueTooMany": "demasiadas",

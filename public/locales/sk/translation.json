@@ -182,7 +182,6 @@
         "planDeleteInfo": "Touto akciou odstránite aj všetky záznamy vo výživovom denníku",
         "mealDeleteInfo": "Záznamy vo výživovom denníku pri tomto jedle nebudú odstránené a presunú sa pod „ďalšie záznamy“",
         "diaryEntrySaved": "Záznam do denníka bol úspešne uložený",
-        "logThisMeal": "Zaznamenať jedlo do denníka tak ako je",
         "logThisMealItem": "Zaznamenať ingredienciu do denníka tak ako je",
         "valueRemaining": "zostáva",
         "valueTooMany": "príliš veľa"

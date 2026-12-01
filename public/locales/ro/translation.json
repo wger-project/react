@@ -163,7 +163,6 @@
         "planDeleteInfo": "Acest lucru va șterge și toate intrările din jurnalul de nutriție",
         "mealDeleteInfo": "Intrările din jurnalul de nutriție pentru această masă nu vor fi șterse și vor apărea la \"alte înregistrări\"",
         "diaryEntrySaved": "Intrarea în jurnal a fost salvată cu succes",
-        "logThisMeal": "Înregistrează această masă exact așa cum e în jurnalul de nutriție",
         "logThisMealItem": "Înregistrează acest ingredient exact așa cum e în jurnalul de nutriție",
         "valueRemaining": "rămase",
         "valueTooMany": "în exces"
