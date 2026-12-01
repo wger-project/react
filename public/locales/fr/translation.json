@@ -343,7 +343,6 @@
         "noMealsDefined": "Votre plan nutritionnel actuel ne comporte pas de repas définis",
         "portion": "Portion",
         "adjustedNutrition": "Valeurs nutritionnelles pour cette portion",
-        "portionAmountRange": "Avec cette portion, la quantité doit rester entre 1 et 1000 pour : {{names}}",
         "pastDateRequired": "La date et l'heure ne peuvent pas être dans le futur.",
         "noIngredientsDefined": "Aucun ingrédient défini pour le moment",
         "valueTooMany": "trop",

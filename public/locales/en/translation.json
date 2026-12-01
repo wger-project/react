@@ -197,7 +197,6 @@
         "noMealsDefined": "Your current nutrition plan has no meals defined",
         "portion": "Portion",
         "adjustedNutrition": "Nutrition for this portion",
-        "portionAmountRange": "At this portion, the amount must stay between 1 and 1000 for: {{names}}",
         "pastDateRequired": "Choose a date and time that is not in the future.",
         "noIngredientsDefined": "No ingredients defined yet",
         "logThisMealItem": "Log this ingredient as-is to the nutrition diary",

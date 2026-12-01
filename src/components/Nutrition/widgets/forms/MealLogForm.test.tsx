@@ -89,14 +89,23 @@ describe('Logging a meal with a portion', () => {
     });
 
     test.each([
-        ['below 1', 50, 1],
-        ['above 1000', 150, 800],
-    ])('a portion that puts an amount %s is not logged', async (_, portion, amount) => {
-        meal = Meal.clone(meal, { items: [MealItem.clone(TEST_MEAL_ITEM_1, { amount })] });
+        ['below 1', 50, 1, 'forms.minValue'],
+        ['above 1000', 150, 800, 'forms.maxValue'],
+    ])('a portion that puts an amount %s is not logged and marks that ingredient', async (_, portion, amount, error) => {
+        meal = Meal.clone(meal, {
+            items: [
+                MealItem.clone(TEST_MEAL_ITEM_1, { amount }),
+                MealItem.clone(TEST_MEAL_ITEM_2, { amount: 100, weightUnit: null }),
+            ],
+        });
         render(<Form />);
         setPortion(portion);
         await submit();
-        expect(screen.getByText('nutrition.portionAmountRange')).toBeInTheDocument();
+
+        const [outside, inside] = screen.getAllByRole('listitem');
+        expect(outside).toHaveTextContent(TEST_INGREDIENT_1.name);
+        expect(within(outside).getByText(error)).toBeInTheDocument();
+        expect(inside).not.toHaveTextContent(/forms\.(min|max)Value/);
         expect(mutate).not.toHaveBeenCalled();
         expect(closeFn).not.toHaveBeenCalled();
     });

@@ -5,7 +5,7 @@ import { MacrosSummary } from "./IngredientAmountFields";
 import { useAppForm } from "@/core/forms/appForm";
 import { fieldError, submitHandler, yupSchema } from "@/core/forms/formUtils";
 import { formatLocale } from "@/core/lib/locale";
-import { numberPercentLocale } from "@/core/lib/numbers";
+import { numberLocale, numberPercentLocale } from "@/core/lib/numbers";
 import { FormQueryErrors } from "@/core/ui/Widgets/FormError";
 import { Alert, Box, Button, FormHelperText, Slider, Stack, Typography } from "@mui/material";
 import { DateTimePicker, LocalizationProvider } from "@mui/x-date-pickers";
@@ -43,22 +43,27 @@ export const MealLogForm = ({ meal, planId, addDiaryEntriesQuery, closeFn, onSuc
     const [t, i18n] = useTranslation();
     const [defaultValues] = useState<MealLogValues>(() => ({ portion: 100, datetime: new Date() }));
 
-    const outOfRange = (portion: number) => scaleMealItems(meal.items, portion)
-        .filter(item => item.amount < AMOUNT_MIN || item.amount > AMOUNT_MAX);
+    /** Why the scaled amount of an item can't be logged, the same messages as the diary entry form */
+    const amountError = (item: MealItem) => {
+        if (item.amount < AMOUNT_MIN) {
+            return t('forms.minValue', { value: String(AMOUNT_MIN) });
+        }
+        if (item.amount > AMOUNT_MAX) {
+            return t('forms.maxValue', { value: numberLocale(AMOUNT_MAX, i18n.language) });
+        }
+        return null;
+    };
     const itemName = (item: MealItem) => item.ingredient?.name ?? String(item.ingredientId);
 
     const form = useAppForm({
         defaultValues,
         validators: {
             onChange: yupSchema<MealLogValues>(yup.object({
-                portion: yup.number().required().test('amountRange', function (portion) {
-                    const invalid = outOfRange(portion);
-                    return invalid.length === 0 || this.createError({
-                        message: t('nutrition.portionAmountRange', {
-                            names: invalid.map(itemName).join(', '),
-                        }),
-                    });
-                }),
+                // The message is shown next to each ingredient instead
+                portion: yup.number().required().test(
+                    'amountRange',
+                    portion => scaleMealItems(meal.items, portion).every(item => amountError(item) === null),
+                ),
                 datetime: yup.date().typeError(t('forms.fieldRequired')).required(t('forms.fieldRequired'))
                     .test('notFuture', t('nutrition.pastDateRequired'), value => value.getTime() <= Date.now()),
             })),
@@ -85,17 +90,17 @@ export const MealLogForm = ({ meal, planId, addDiaryEntriesQuery, closeFn, onSuc
             <form.Field name="portion">
                 {field => {
                     const scaled = scaleMealItems(meal.items, field.state.value);
-                    const invalid = new Set(outOfRange(field.state.value).map(item => item.id));
                     return <Stack spacing={2}>
                         <Stack component="ul" spacing={0.5} sx={{ listStyle: 'none', p: 0, m: 0 }}>
-                            {scaled.map(item => <Typography
-                                component="li"
-                                key={item.id}
-                                variant="body2"
-                                sx={{ color: invalid.has(item.id) ? 'error.main' : undefined }}
-                            >
-                                {item.amountString} {itemName(item)}
-                            </Typography>)}
+                            {scaled.map(item => {
+                                const error = amountError(item);
+                                return <li key={item.id}>
+                                    <Typography variant="body2" sx={{ color: error ? 'error.main' : undefined }}>
+                                        {item.amountString} {itemName(item)}
+                                    </Typography>
+                                    {error && <FormHelperText error sx={{ mt: 0 }}>{error}</FormHelperText>}
+                                </li>;
+                            })}
                         </Stack>
                         <Box>
                             <Typography id="meal-log-portion" variant="body2">
@@ -113,7 +118,6 @@ export const MealLogForm = ({ meal, planId, addDiaryEntriesQuery, closeFn, onSuc
                                 disabled={addDiaryEntriesQuery.isPending || meal.items.length === 0}
                                 onChange={(_, value) => field.handleChange(value)}
                             />
-                            {fieldError(field) && <FormHelperText error>{fieldError(field)}</FormHelperText>}
                         </Box>
                         {meal.items.length > 0 && <Box aria-label={t('nutrition.adjustedNutrition')}>
                             <MacrosSummary

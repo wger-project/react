@@ -435,7 +435,6 @@
         "noMealsDefined": "Tu plan de nutrición no tiene comidas definidas",
         "portion": "Porción",
         "adjustedNutrition": "Valores nutricionales para esta porción",
-        "portionAmountRange": "Con esta porción, la cantidad debe estar entre 1 y 1000 para: {{names}}",
         "pastDateRequired": "La fecha y la hora no pueden estar en el futuro.",
         "noIngredientsDefined": "Aún no se definen ingredientes",
         "valueEnergyKcal": "{{value}} kcal",

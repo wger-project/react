@@ -450,7 +450,6 @@
         "noMealsDefined": "Dein aktueller Ernährungsplan enthält keine Gerichte",
         "portion": "Portion",
         "adjustedNutrition": "Nährwerte für diese Portion",
-        "portionAmountRange": "Bei dieser Portion muss die Menge zwischen 1 und 1000 liegen für: {{names}}",
         "pastDateRequired": "Datum und Uhrzeit dürfen nicht in der Zukunft liegen.",
         "noIngredientsDefined": "Noch keine Zutaten definiert",
         "filterVegan": "Vegan",
