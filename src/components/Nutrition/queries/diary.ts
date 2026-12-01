@@ -29,8 +29,16 @@ export const useAddDiaryEntriesQuery = (planId: string) => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: (data: DiaryEntry[]) => Promise.all(data.map(d => addNutritionalDiaryEntry(d))),
-        onSuccess: () => queryClient.invalidateQueries({
+        // Wait for every request, so a refresh after a partial failure also shows the saved entries
+        mutationFn: async (data: DiaryEntry[]) => {
+            const results = await Promise.allSettled(data.map(d => addNutritionalDiaryEntry(d)));
+            const failed = results.find(result => result.status === 'rejected');
+            if (failed) {
+                throw failed.reason;
+            }
+            return results.map(result => (result as PromiseFulfilledResult<DiaryEntry>).value);
+        },
+        onSettled: () => queryClient.invalidateQueries({
             queryKey: [QueryKey.NUTRITIONAL_PLAN, planId]
         })
     });

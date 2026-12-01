@@ -2,7 +2,6 @@ import { MealDetailDropdown } from "@/components/Nutrition/widgets/MealDetailDro
 import { useDeleteMealQuery } from "@/components/Nutrition/queries";
 import { useAddDiaryEntriesQuery } from "@/components/Nutrition/queries/diary";
 import { TEST_MEAL_1 } from "@/tests/nutritionTestdata";
-import { TEST_INGREDIENT_1 } from "@/tests/ingredientTestdata";
 import { Meal } from "@/components/Nutrition/models/meal";
 import { DiaryEntry } from "@/components/Nutrition/models/diaryEntry";
 import { mutateMock } from "@/tests/mutationMock";
@@ -17,51 +16,43 @@ vi.mock('@/components/Nutrition/queries/diary');
 describe('Meal logging actions', () => {
     beforeEach(() => {
         (useDeleteMealQuery as Mock).mockReturnValue({ mutate: mutateMock() });
-        (useAddDiaryEntriesQuery as Mock).mockReturnValue({ mutate: mutateMock() });
+        (useAddDiaryEntriesQuery as Mock).mockReturnValue({ mutate: mutateMock(), reset: vi.fn() });
     });
 
-    test('offers an adjustment flow without immediately logging the saved meal', async () => {
-        const user = userEvent.setup();
-        render(<MealDetailDropdown
-            meal={TEST_MEAL_1}
-            planId="plan-1"
-            onlyLogging={false}
-            isExpanded={false}
-            handleExpanded={vi.fn()}
-        />);
+    const renderDropdown = (meal: Meal = TEST_MEAL_1, onlyLogging = false) => render(
+        <QueryClientProvider client={new QueryClient()}>
+            <MealDetailDropdown meal={meal} planId="plan-1" onlyLogging={onlyLogging}
+                                isExpanded={false} handleExpanded={vi.fn()} />
+        </QueryClientProvider>
+    );
 
+    /** A real mutation whose request stays open until the test settles it */
+    const mockPendingSave = () => {
+        const pendingSave = Promise.withResolvers<DiaryEntry[]>();
+        const mutate = vi.fn<(entries: DiaryEntry[]) => Promise<DiaryEntry[]>>(() => pendingSave.promise);
+        (useAddDiaryEntriesQuery as Mock).mockImplementation(function usePendingDiarySave() {
+            return useMutation({ mutationFn: mutate });
+        });
+        return { pendingSave, mutate };
+    };
+
+    const openLogDialog = async (user: ReturnType<typeof userEvent.setup>) => {
         await user.click(screen.getByRole('button', { name: 'nutrition.mealActions' }));
-        expect(screen.getByRole('menuitem', { name: 'nutrition.adjustAndLog' })).toBeInTheDocument();
-    });
+        await user.click(screen.getByRole('menuitem', { name: 'nutrition.logMeal' }));
+    };
 
-    test('opens a prefilled form and discards changes when cancelled and reopened', async () => {
+    test('the meal actions offer logging with a portion', async () => {
         const user = userEvent.setup();
-        const mutate = mutateMock();
-        (useAddDiaryEntriesQuery as Mock).mockReturnValue({ mutate });
-        render(<MealDetailDropdown meal={TEST_MEAL_1} planId="plan-1" onlyLogging={false}
-                                   isExpanded={false} handleExpanded={vi.fn()} />);
-
-        const openForm = async () => {
-            await user.click(screen.getByRole('button', { name: 'nutrition.mealActions' }));
-            await user.click(screen.getByRole('menuitem', { name: 'nutrition.adjustAndLog' }));
-        };
-        await openForm();
-        const quantity = screen.getByRole('spinbutton', { name: TEST_INGREDIENT_1.name });
-        expect(quantity).toHaveValue(120);
-        fireEvent.change(quantity, { target: { value: '50' } });
-        await user.click(screen.getByRole('button', { name: 'cancel' }));
-        await openForm();
-        expect(screen.getByRole('spinbutton', { name: TEST_INGREDIENT_1.name })).toHaveValue(120);
-        expect(TEST_MEAL_1.items[0].amount).toBe(120);
-        expect(mutate).not.toHaveBeenCalled();
+        renderDropdown();
+        await openLogDialog(user);
+        expect(screen.getByRole('slider')).toHaveValue('100');
     });
 
     test('quick log keeps the original quantities and confirms only after success', async () => {
         const user = userEvent.setup();
         const mutate = vi.fn();
         (useAddDiaryEntriesQuery as Mock).mockReturnValue({ mutate });
-        render(<MealDetailDropdown meal={TEST_MEAL_1} planId="plan-1" onlyLogging={false}
-                                   isExpanded={false} handleExpanded={vi.fn()} />);
+        renderDropdown();
 
         await user.click(screen.getByRole('button', { name: 'nutrition.logThisMeal' }));
         expect(mutate).toHaveBeenCalledWith(TEST_MEAL_1.items.map(item => expect.objectContaining({
@@ -72,27 +63,19 @@ describe('Meal logging actions', () => {
         expect(screen.getByRole('alert')).toHaveTextContent('nutrition.diaryEntrySaved');
     });
 
-    test.each(['Escape', 'backdrop', 'close icon'])('keeps a pending adjusted save open when dismissed with %s', async dismissal => {
+    test.each(['Escape', 'backdrop', 'close icon'])('a pending save keeps the dialog open when dismissed with %s', async dismissal => {
         const user = userEvent.setup();
-        const pendingSave = Promise.withResolvers<DiaryEntry[]>();
-        const mutate = vi.fn<(entries: DiaryEntry[]) => Promise<DiaryEntry[]>>(() => pendingSave.promise);
-        (useAddDiaryEntriesQuery as Mock).mockImplementation(function usePendingDiarySave() {
-            return useMutation({ mutationFn: mutate });
-        });
-        render(<QueryClientProvider client={new QueryClient()}>
-            <MealDetailDropdown meal={TEST_MEAL_1} planId="plan-1" onlyLogging={false}
-                                isExpanded={false} handleExpanded={vi.fn()} />
-        </QueryClientProvider>);
-        await user.click(screen.getByRole('button', { name: 'nutrition.mealActions' }));
-        await user.click(screen.getByRole('menuitem', { name: 'nutrition.adjustAndLog' }));
-        fireEvent.change(screen.getByRole('spinbutton', { name: TEST_INGREDIENT_1.name }), { target: { value: '50' } });
-        await user.click(screen.getByRole('button', { name: 'nutrition.adjustAndLog' }));
+        const { pendingSave, mutate } = mockPendingSave();
+        renderDropdown();
+        await openLogDialog(user);
+        fireEvent.change(screen.getByRole('slider'), { target: { value: '50' } });
+        await user.click(screen.getByRole('button', { name: 'save' }));
         expect(mutate).toHaveBeenCalledOnce();
 
-        await waitFor(() => expect(screen.getByRole('spinbutton', { name: TEST_INGREDIENT_1.name })).toBeDisabled());
+        await waitFor(() => expect(screen.getByRole('slider')).toBeDisabled());
         const dismiss = async () => {
             if (dismissal === 'Escape') {
-                fireEvent.keyDown(screen.getByRole('spinbutton', { name: TEST_INGREDIENT_1.name }), { key: 'Escape' });
+                fireEvent.keyDown(screen.getByRole('slider'), { key: 'Escape' });
             } else if (dismissal === 'backdrop') {
                 await user.click(document.querySelector('.MuiBackdrop-root')!);
             } else {
@@ -100,55 +83,56 @@ describe('Meal logging actions', () => {
             }
         };
         await dismiss();
-        const amount = screen.getByRole('spinbutton', { name: TEST_INGREDIENT_1.name });
-        expect(amount).toHaveValue(50);
-        expect(amount).toBeDisabled();
-        fireEvent.submit(amount.closest('form')!);
+        expect(screen.getByRole('slider')).toHaveValue('50');
+        fireEvent.submit(screen.getByRole('slider').closest('form')!);
         expect(mutate).toHaveBeenCalledOnce();
 
         await act(async () => pendingSave.reject(new Error('Meal save failed')));
-        await waitFor(() => expect(screen.getByRole('spinbutton', { name: TEST_INGREDIENT_1.name })).toBeEnabled());
-        expect(screen.getByRole('spinbutton', { name: TEST_INGREDIENT_1.name })).toHaveValue(50);
+        await waitFor(() => expect(screen.getByRole('slider')).toBeEnabled());
         expect(screen.getAllByRole('alert').some(alert => alert.textContent?.includes('Meal save failed'))).toBe(true);
         await dismiss();
-        expect(screen.queryByRole('spinbutton', { name: TEST_INGREDIENT_1.name })).not.toBeInTheDocument();
+        expect(screen.queryByRole('slider')).not.toBeInTheDocument();
     });
 
-    test('a successful adjusted save closes the pending dialog and shows confirmation', async () => {
+    test('the error of a failed save is not shown again after the dialog is closed', async () => {
         const user = userEvent.setup();
-        const pendingSave = Promise.withResolvers<DiaryEntry[]>();
-        const mutate = vi.fn<(entries: DiaryEntry[]) => Promise<DiaryEntry[]>>(() => pendingSave.promise);
-        (useAddDiaryEntriesQuery as Mock).mockImplementation(function usePendingDiarySave() {
-            return useMutation({ mutationFn: mutate });
-        });
-        render(<QueryClientProvider client={new QueryClient()}>
-            <MealDetailDropdown meal={TEST_MEAL_1} planId="plan-1" onlyLogging={false}
-                                isExpanded={false} handleExpanded={vi.fn()} />
-        </QueryClientProvider>);
-        await user.click(screen.getByRole('button', { name: 'nutrition.mealActions' }));
-        await user.click(screen.getByRole('menuitem', { name: 'nutrition.adjustAndLog' }));
-        await user.click(screen.getByRole('button', { name: 'nutrition.adjustAndLog' }));
-        await waitFor(() => expect(screen.getByRole('spinbutton', { name: TEST_INGREDIENT_1.name })).toBeDisabled());
+        const { pendingSave } = mockPendingSave();
+        renderDropdown();
+        await openLogDialog(user);
+        await user.click(screen.getByRole('button', { name: 'save' }));
+        await act(async () => pendingSave.reject(new Error('Meal save failed')));
+        await waitFor(() => expect(screen.getByRole('button', { name: 'cancel' })).toBeEnabled());
+
+        await user.click(screen.getByRole('button', { name: 'cancel' }));
+        expect(screen.queryByRole('slider')).not.toBeInTheDocument();
+        expect(screen.queryByText('Meal save failed')).not.toBeInTheDocument();
+    });
+
+    test('a successful save closes the dialog and shows confirmation', async () => {
+        const user = userEvent.setup();
+        const { pendingSave } = mockPendingSave();
+        renderDropdown();
+        await openLogDialog(user);
+        await user.click(screen.getByRole('button', { name: 'save' }));
+        await waitFor(() => expect(screen.getByRole('slider')).toBeDisabled());
         await act(async () => pendingSave.resolve([]));
-        await waitFor(() => expect(screen.queryByRole('spinbutton', { name: TEST_INGREDIENT_1.name })).not.toBeInTheDocument());
+        await waitFor(() => expect(screen.queryByRole('slider')).not.toBeInTheDocument());
         expect(screen.getByRole('alert')).toHaveTextContent('nutrition.diaryEntrySaved');
     });
 
-    test('empty meals cannot be quick logged or adjusted', async () => {
+    test('empty meals cannot be quick logged or logged with a portion', async () => {
         const user = userEvent.setup();
-        render(<MealDetailDropdown meal={Meal.clone(TEST_MEAL_1, { items: [] })} planId="plan-1"
-                                   onlyLogging={false} isExpanded={false} handleExpanded={vi.fn()} />);
+        renderDropdown(Meal.clone(TEST_MEAL_1, { items: [] }));
         expect(screen.getByRole('button', { name: 'nutrition.logThisMeal' })).toBeDisabled();
         await user.click(screen.getByRole('button', { name: 'nutrition.mealActions' }));
-        expect(screen.getByRole('menuitem', { name: 'nutrition.adjustAndLog' })).toHaveAttribute('aria-disabled', 'true');
+        expect(screen.getByRole('menuitem', { name: 'nutrition.logMeal' })).toHaveAttribute('aria-disabled', 'true');
     });
 
-    test('calorie-only plans do not offer a meal-template logging action', async () => {
+    test('calorie-only plans do not offer logging the meal', async () => {
         const user = userEvent.setup();
-        render(<MealDetailDropdown meal={TEST_MEAL_1} planId="plan-1" onlyLogging
-                                   isExpanded={false} handleExpanded={vi.fn()} />);
+        renderDropdown(TEST_MEAL_1, true);
         expect(screen.queryByRole('button', { name: 'nutrition.logThisMeal' })).not.toBeInTheDocument();
         await user.click(screen.getByRole('button', { name: 'nutrition.mealActions' }));
-        expect(screen.queryByRole('menuitem', { name: 'nutrition.adjustAndLog' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('menuitem', { name: 'nutrition.logMeal' })).not.toBeInTheDocument();
     });
 });

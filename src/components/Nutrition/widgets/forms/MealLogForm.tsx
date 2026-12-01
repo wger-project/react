@@ -7,13 +7,20 @@ import { fieldError, submitHandler, yupSchema } from "@/core/forms/formUtils";
 import { formatLocale } from "@/core/lib/locale";
 import { numberPercentLocale } from "@/core/lib/numbers";
 import { FormQueryErrors } from "@/core/ui/Widgets/FormError";
-import { Alert, Box, Button, FormHelperText, InputAdornment, Slider, Stack, Typography } from "@mui/material";
+import { Alert, Box, Button, FormHelperText, Slider, Stack, Typography } from "@mui/material";
 import { DateTimePicker, LocalizationProvider } from "@mui/x-date-pickers";
 import { AdapterLuxon } from "@mui/x-date-pickers/AdapterLuxon";
 import { DateTime } from "luxon";
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import * as yup from "yup";
+
+const PORTION_MIN = 5;
+const PORTION_MAX = 150;
+
+/** Bounds of a diary entry's amount on the server */
+const AMOUNT_MIN = 1;
+const AMOUNT_MAX = 1000;
 
 interface MealLogFormProps {
     meal: Meal,
@@ -24,49 +31,44 @@ interface MealLogFormProps {
 }
 
 interface MealLogValues {
-    amounts: string[],
+    portion: number,
     datetime: Date | null,
 }
 
+/** The meal's items with their amounts scaled to the portion, rounded to the server's two decimals */
+const scaleMealItems = (items: MealItem[], portion: number): MealItem[] =>
+    items.map(item => MealItem.clone(item, { amount: Number((item.amount * portion / 100).toFixed(2)) }));
+
 export const MealLogForm = ({ meal, planId, addDiaryEntriesQuery, closeFn, onSuccess }: MealLogFormProps) => {
     const [t, i18n] = useTranslation();
-    // Keep the draft attached to its original ingredients through background refetches.
-    const [draftMeal] = useState(() => Meal.clone(meal, { items: meal.items.map(item => MealItem.clone(item)) }));
-    const [defaultValues] = useState<MealLogValues>(() => ({
-        amounts: draftMeal.items.map(item => String(item.amount)),
-        datetime: new Date(),
-    }));
+    const [defaultValues] = useState<MealLogValues>(() => ({ portion: 100, datetime: new Date() }));
 
-    // Match the diary API's 1–1000 range and two decimal places. Zero omits
-    // an ingredient instead of posting a diary entry the backend would reject.
-    const amountsSchema = yup.array().of(yup.number()
-        .typeError(t('forms.enterNumber'))
-        .required(t('forms.fieldRequired'))
-        .test('finite', t('forms.enterNumber'), value => Number.isFinite(value))
-        .test('minimum', t('forms.minValue', { value: '1' }), value => value === 0 || value >= 1)
-        .max(1000, t('forms.maxValue', { value: '1000' }))
-        .test('precision', t('nutrition.amountPrecision'), value => value === Number(value.toFixed(2)))
-    ).required().min(1).test('nonzero', t('nutrition.mealAmountRequired'), values =>
-        values.some(value => value !== undefined && value > 0 && Number.isFinite(value)));
+    const outOfRange = (portion: number) => scaleMealItems(meal.items, portion)
+        .filter(item => item.amount < AMOUNT_MIN || item.amount > AMOUNT_MAX);
+    const itemName = (item: MealItem) => item.ingredient?.name ?? String(item.ingredientId);
 
     const form = useAppForm({
         defaultValues,
         validators: {
             onChange: yupSchema<MealLogValues>(yup.object({
-                amounts: amountsSchema,
+                portion: yup.number().required().test('amountRange', function (portion) {
+                    const invalid = outOfRange(portion);
+                    return invalid.length === 0 || this.createError({
+                        message: t('nutrition.portionAmountRange', {
+                            names: invalid.map(itemName).join(', '),
+                        }),
+                    });
+                }),
                 datetime: yup.date().typeError(t('forms.fieldRequired')).required(t('forms.fieldRequired'))
                     .test('notFuture', t('nutrition.pastDateRequired'), value => value.getTime() <= Date.now()),
             })),
         },
         onSubmit: ({ value }) => {
             const datetime = value.datetime;
-            if (datetime === null || addDiaryEntriesQuery.isPending) {
+            if (datetime === null || addDiaryEntriesQuery.isPending || meal.items.length === 0) {
                 return;
             }
-            const entries = draftMeal.items.flatMap((item, index) => {
-                const amount = Number(value.amounts[index]);
-                return amount === 0 ? [] : [MealItem.clone(item, { amount }).diaryEntry(planId, datetime)];
-            });
+            const entries = scaleMealItems(meal.items, value.portion).map(item => item.diaryEntry(planId, datetime));
             addDiaryEntriesQuery.mutate(entries, {
                 onSuccess: () => {
                     closeFn();
@@ -78,72 +80,50 @@ export const MealLogForm = ({ meal, planId, addDiaryEntriesQuery, closeFn, onSuc
 
     return <form noValidate onSubmit={submitHandler(form)}>
         <Stack spacing={3} sx={{ fontVariantNumeric: 'tabular-nums' }}>
-            <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                {t('nutrition.adjustMealHelp')}
-            </Typography>
-            {draftMeal.items.length === 0 && <Alert severity="info">{t('nutrition.noIngredientsDefined')}</Alert>}
-            <form.Subscribe selector={state => state.values.amounts}>
-                {amounts => <Stack spacing={3}>
-                    {amounts.map((_, index) => {
-                        const item = draftMeal.items[index];
-                        return <form.AppField key={item.id} name={`amounts[${index}]`}>
-                        {field => {
-                            const amount = Number(field.state.value);
-                            const percentage = item.amount > 0 && Number.isFinite(amount) && amount <= 1000
-                                ? Math.max(0, amount / item.amount * 100) : 0;
-                            return <Box>
-                                <field.WgerTextField
-                                    title={item.ingredient?.name ?? t('nutrition.ingredient')}
-                                    helperText={t('nutrition.mealAmountHelp')}
-                                    fieldProps={{
-                                        type: 'number',
-                                        disabled: addDiaryEntriesQuery.isPending,
-                                        slotProps: {
-                                            input: {
-                                                endAdornment: <InputAdornment position="end">
-                                                    {item.weightUnit ? `× ${item.weightUnit.name}` : t('nutrition.gramShort')}
-                                                </InputAdornment>,
-                                            },
-                                            htmlInput: { min: 0, max: 1000, step: 0.01, inputMode: 'decimal' },
-                                        },
-                                    }}
-                                />
-                                <Stack direction="row" spacing={2} sx={{ alignItems: 'center', px: 1 }}>
-                                    <Slider
-                                        aria-label={t('nutrition.portionFor', { name: item.ingredient?.name ?? t('nutrition.ingredient') })}
-                                        min={0}
-                                        max={150}
-                                        step={5}
-                                        value={Math.min(150, percentage)}
-                                        valueLabelDisplay="auto"
-                                        getAriaValueText={value => numberPercentLocale(value, i18n.language)}
-                                        valueLabelFormat={value => numberPercentLocale(value, i18n.language)}
-                                        disabled={addDiaryEntriesQuery.isPending || item.amount <= 0}
-                                        onChange={(_, value) => field.handleChange(
-                                            String(Number((item.amount * value / 100).toFixed(2)))
-                                        )}
-                                    />
-                                    <Typography variant="body2" sx={{ minWidth: '4em', textAlign: 'right' }}>
-                                        {numberPercentLocale(percentage, i18n.language)}
-                                    </Typography>
-                                </Stack>
-                            </Box>;
-                        }}
-                        </form.AppField>;
-                    })}
-                    <form.Field name="amounts">
-                        {field => fieldError(field) && <FormHelperText error>{fieldError(field)}</FormHelperText>}
-                    </form.Field>
-                </Stack>}
-            </form.Subscribe>
+            {meal.items.length === 0 && <Alert severity="info">{t('nutrition.noIngredientsDefined')}</Alert>}
 
-            <form.Subscribe selector={state => state.values.amounts}>
-                {amounts => amountsSchema.isValidSync(amounts) && <Box aria-label={t('nutrition.adjustedNutrition')}>
-                    <MacrosSummary values={Meal.clone(draftMeal, {
-                        items: draftMeal.items.map((item, index) => MealItem.clone(item, { amount: Number(amounts[index]) })),
-                    }).plannedNutritionalValues} grams={null} />
-                </Box>}
-            </form.Subscribe>
+            <form.Field name="portion">
+                {field => {
+                    const scaled = scaleMealItems(meal.items, field.state.value);
+                    const invalid = new Set(outOfRange(field.state.value).map(item => item.id));
+                    return <Stack spacing={2}>
+                        <Stack component="ul" spacing={0.5} sx={{ listStyle: 'none', p: 0, m: 0 }}>
+                            {scaled.map(item => <Typography
+                                component="li"
+                                key={item.id}
+                                variant="body2"
+                                sx={{ color: invalid.has(item.id) ? 'error.main' : undefined }}
+                            >
+                                {item.amountString} {itemName(item)}
+                            </Typography>)}
+                        </Stack>
+                        <Box>
+                            <Typography id="meal-log-portion" variant="body2">
+                                {t('nutrition.portion')}: {numberPercentLocale(field.state.value, i18n.language)}
+                            </Typography>
+                            <Slider
+                                aria-labelledby="meal-log-portion"
+                                min={PORTION_MIN}
+                                max={PORTION_MAX}
+                                step={5}
+                                value={field.state.value}
+                                getAriaValueText={value => numberPercentLocale(value, i18n.language)}
+                                valueLabelFormat={value => numberPercentLocale(value, i18n.language)}
+                                valueLabelDisplay="auto"
+                                disabled={addDiaryEntriesQuery.isPending || meal.items.length === 0}
+                                onChange={(_, value) => field.handleChange(value)}
+                            />
+                            {fieldError(field) && <FormHelperText error>{fieldError(field)}</FormHelperText>}
+                        </Box>
+                        {meal.items.length > 0 && <Box aria-label={t('nutrition.adjustedNutrition')}>
+                            <MacrosSummary
+                                values={Meal.clone(meal, { items: scaled }).plannedNutritionalValues}
+                                grams={null}
+                            />
+                        </Box>}
+                    </Stack>;
+                }}
+            </form.Field>
 
             <LocalizationProvider dateAdapter={AdapterLuxon} adapterLocale={formatLocale(i18n.language)}>
                 <form.Field name="datetime">
@@ -159,10 +139,12 @@ export const MealLogForm = ({ meal, planId, addDiaryEntriesQuery, closeFn, onSuc
             </LocalizationProvider>
             <FormQueryErrors mutationQuery={addDiaryEntriesQuery} />
             <Stack direction="row" spacing={2} sx={{ justifyContent: 'end' }}>
-                <Button variant="outlined" onClick={closeFn} disabled={addDiaryEntriesQuery.isPending}>{t('cancel')}</Button>
+                <Button variant="outlined" onClick={closeFn} disabled={addDiaryEntriesQuery.isPending}>
+                    {t('cancel')}
+                </Button>
                 <Button variant="contained" type="submit" loading={addDiaryEntriesQuery.isPending}
-                        disabled={addDiaryEntriesQuery.isPending || draftMeal.items.length === 0}>
-                    {t('nutrition.adjustAndLog')}
+                        disabled={addDiaryEntriesQuery.isPending || meal.items.length === 0}>
+                    {t('save')}
                 </Button>
             </Stack>
         </Stack>

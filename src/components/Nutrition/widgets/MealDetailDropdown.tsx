@@ -71,6 +71,12 @@ export const MealDetailDropdown = (props: {
     };
 
 
+    // Reset so a failed save doesn't show up again as a snackbar once the dialog is gone
+    const handleCloseLogModal = () => {
+        addDiaryEntriesQuery.reset();
+        setOpenLogModal(false);
+    };
+
     const handleAddDiaryEntry = () => {
         const diaryEntries = props.meal.items.map(item => item.diaryEntry(props.planId));
         addDiaryEntriesQuery.mutate(diaryEntries, { onSuccess: () => setOpenSnackbar(true) });
@@ -103,7 +109,7 @@ export const MealDetailDropdown = (props: {
                     handleClose();
                     setOpenLogModal(true);
                 }}
-            >{t('nutrition.adjustAndLog')}</MenuItem>}
+            >{t('nutrition.logMeal')}</MenuItem>}
             <MenuItem onClick={handleEdit}>{t("edit")}</MenuItem>
             <MenuItem onClick={handleDelete}>{t("delete")}</MenuItem>
         </Menu>
@@ -113,18 +119,18 @@ export const MealDetailDropdown = (props: {
         </WgerModal>
 
         {openLogModal && <WgerModal
-            title={t('nutrition.adjustAndLog')}
+            title={t('nutrition.logMeal')}
             subtitle={props.meal.displayName ?? undefined}
             isOpen={openLogModal}
             closeFn={() => {
                 if (!addDiaryEntriesQuery.isPending) {
-                    setOpenLogModal(false);
+                    handleCloseLogModal();
                 }
             }}
         >
             <MealLogForm meal={props.meal} planId={props.planId}
                          addDiaryEntriesQuery={addDiaryEntriesQuery}
-                         closeFn={() => setOpenLogModal(false)} onSuccess={() => setOpenSnackbar(true)} />
+                         closeFn={handleCloseLogModal} onSuccess={() => setOpenSnackbar(true)} />
         </WgerModal>}
 
         <DeleteConfirmationModal
