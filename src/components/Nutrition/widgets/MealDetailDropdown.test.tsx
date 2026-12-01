@@ -53,7 +53,7 @@ describe('Meal logging actions', () => {
     test('the meal actions menu has no logging entry', async () => {
         const user = userEvent.setup();
         renderDropdown();
-        await user.click(screen.getByRole('button', { name: 'nutrition.mealActions' }));
+        await user.click(screen.getByRole('button', { name: 'actions' }));
         expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['edit', 'delete']);
     });
 
@@ -88,7 +88,7 @@ describe('Meal logging actions', () => {
         expect(screen.queryByRole('slider')).not.toBeInTheDocument();
     });
 
-    test('the error of a failed save is not shown again after the dialog is closed', async () => {
+    test('the error of a failed save is gone after closing, also when the dialog opens again', async () => {
         const user = userEvent.setup();
         const { pendingSave } = mockPendingSave();
         renderDropdown();
@@ -99,6 +99,10 @@ describe('Meal logging actions', () => {
 
         await user.click(screen.getByRole('button', { name: 'cancel' }));
         expect(screen.queryByRole('slider')).not.toBeInTheDocument();
+        expect(screen.queryByText('Meal save failed')).not.toBeInTheDocument();
+
+        await openLogDialog(user);
+        expect(screen.getByRole('slider')).toBeEnabled();
         expect(screen.queryByText('Meal save failed')).not.toBeInTheDocument();
     });
 

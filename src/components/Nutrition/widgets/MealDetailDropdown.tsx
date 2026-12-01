@@ -2,19 +2,17 @@ import HistoryEduIcon from "@mui/icons-material/HistoryEdu";
 import InfoIcon from '@mui/icons-material/Info';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import MoreVertIcon from "@mui/icons-material/MoreVert";
-import { Alert, IconButton, Menu, MenuItem, Snackbar } from "@mui/material";
+import { IconButton, Menu, MenuItem } from "@mui/material";
 import Tooltip from "@mui/material/Tooltip";
 import { DeleteConfirmationModal } from "@/core/ui/Modals/DeleteConfirmationModal";
 import { FormQueryErrorsSnackbar } from "@/core/ui/Widgets/FormError";
 import { WgerModal } from "@/core/ui/Modals/WgerModal";
 import { Meal } from "@/components/Nutrition/models/meal";
 import { useDeleteMealQuery } from "@/components/Nutrition/queries";
-import { useAddDiaryEntriesQuery } from "@/components/Nutrition/queries/diary";
 import { MealForm } from "@/components/Nutrition/widgets/forms/MealForm";
-import { MealLogForm } from "./forms/MealLogForm";
+import { MealLogModal } from "./MealLogModal";
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { SNACKBAR_AUTO_HIDE_DURATION } from "@/core/lib/consts";
 
 
 export const MealDetailDropdown = (props: {
@@ -25,11 +23,9 @@ export const MealDetailDropdown = (props: {
     handleExpanded: () => void,
 }) => {
 
-    const addDiaryEntriesQuery = useAddDiaryEntriesQuery(props.planId);
     const deleteMealQuery = useDeleteMealQuery(props.planId);
 
     const [t] = useTranslation();
-    const [openSnackbar, setOpenSnackbar] = React.useState(false);
     const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
     const [openEditModal, setOpenEditModal] = useState(false);
     const [openDeleteModal, setOpenDeleteModal] = useState(false);
@@ -63,31 +59,16 @@ export const MealDetailDropdown = (props: {
     const handleOpenDeleteModal = () => setOpenDeleteModal(true);
     const handleCloseDeleteModal = () => setOpenDeleteModal(false);
 
-    const handleCloseSnackbar = (event?: React.SyntheticEvent | Event | null, reason?: string) => {
-        if (reason === 'clickaway') {
-            return;
-        }
-        setOpenSnackbar(false);
-    };
-
-
-    // Reset so a failed save doesn't show up again as a snackbar once the dialog is gone
-    const handleCloseLogModal = () => {
-        addDiaryEntriesQuery.reset();
-        setOpenLogModal(false);
-    };
-
 
     return <>
         <FormQueryErrorsSnackbar mutationQuery={deleteMealQuery} />
-        {!openLogModal && <FormQueryErrorsSnackbar mutationQuery={addDiaryEntriesQuery} />}
         {props.meal.isRealMeal && !props.onlyLogging && <Tooltip title={t('nutrition.logMeal')}>
             <IconButton aria-label={t('nutrition.logMeal')} onClick={() => setOpenLogModal(true)}
-                        disabled={addDiaryEntriesQuery.isPending || props.meal.items.length === 0}>
+                        disabled={props.meal.items.length === 0}>
                 <HistoryEduIcon />
             </IconButton>
         </Tooltip>}
-        {props.meal.isRealMeal && <IconButton aria-label={t('nutrition.mealActions')} onClick={handleClick}>
+        {props.meal.isRealMeal && <IconButton aria-label={t('actions')} onClick={handleClick}>
             <MoreVertIcon />
         </IconButton>}
         <IconButton aria-label="settings" onClick={props.handleExpanded}>
@@ -106,20 +87,8 @@ export const MealDetailDropdown = (props: {
             <MealForm meal={props.meal} closeFn={handleCloseEditModal} planId={props.planId} />
         </WgerModal>
 
-        {openLogModal && <WgerModal
-            title={t('nutrition.logMeal')}
-            subtitle={props.meal.displayName ?? undefined}
-            isOpen={openLogModal}
-            closeFn={() => {
-                if (!addDiaryEntriesQuery.isPending) {
-                    handleCloseLogModal();
-                }
-            }}
-        >
-            <MealLogForm meal={props.meal} planId={props.planId}
-                         addDiaryEntriesQuery={addDiaryEntriesQuery}
-                         closeFn={handleCloseLogModal} onSuccess={() => setOpenSnackbar(true)} />
-        </WgerModal>}
+        <MealLogModal meal={props.meal} planId={props.planId} isOpen={openLogModal}
+                      closeFn={() => setOpenLogModal(false)} />
 
         <DeleteConfirmationModal
             title={t('deleteConfirmation', { name: props.meal.name })}
@@ -128,11 +97,5 @@ export const MealDetailDropdown = (props: {
             closeFn={handleCloseDeleteModal}
             deleteFn={performDelete}
         />
-
-        <Snackbar open={openSnackbar} autoHideDuration={SNACKBAR_AUTO_HIDE_DURATION} onClose={handleCloseSnackbar}>
-            <Alert onClose={handleCloseSnackbar} severity="success" sx={{ width: '100%' }}>
-                {t('nutrition.diaryEntrySaved')}
-            </Alert>
-        </Snackbar>
     </>;
 };
