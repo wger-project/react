@@ -340,7 +340,6 @@
         "planDeleteInfo": "Detta tar även bort alla poster i kostdagboken",
         "mealDeleteInfo": "Kostdagboksposter för den här måltiden tas inte bort utan visas under ”Övriga loggar”",
         "diaryEntrySaved": "Posten i kostdagboken har sparats",
-        "logThisMeal": "Logga den här måltiden som den är i kostdagboken",
         "logThisMealItem": "Logga det här livsmedlet som det är i kostdagboken",
         "valueRemaining": "kvar",
         "valueTooMany": "för mycket",

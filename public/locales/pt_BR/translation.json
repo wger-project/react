@@ -377,7 +377,6 @@
         "valueRemaining": "restantes",
         "energy": "Energia",
         "carbohydrates": "Carboidratos",
-        "logThisMeal": "Registre esta refeição tal como está no diário alimentar.",
         "copyPlan": "Faça uma cópia deste plano",
         "onlyLoggingHelpText": "Monitore apenas calorias. Marque a caixa se quiser apenas registrar suas calorias e não quiser montar um plano nutricional detalhado com refeições específicas",
         "useGoalsHelpTextLong": "Isto permite que você defina objetivos gerais para energia, proteína, carboidratos ou gorduras para o plano. Note que se você iniciar um plano alimentar detalhado, estes valores tem precedência.",

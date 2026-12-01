@@ -180,7 +180,6 @@
         "planDeleteInfo": "Ezzel az összes táplálkozási naplóbejegyzés is törlődik",
         "mealDeleteInfo": "Az ehhez az étkezéshez tartozó táplálkozási naplóbejegyzések nem törlődnek, hanem az „Egyéb naplóbejegyzések” alatt jelennek meg",
         "diaryEntrySaved": "A naplóbejegyzést sikeresen mentettük",
-        "logThisMeal": "Étkezés naplózása változtatás nélkül a táplálkozási naplóba",
         "logThisMealItem": "Összetevő naplózása változtatás nélkül a táplálkozási naplóba",
         "valueRemaining": "hátralévő",
         "valueTooMany": "túl sok"

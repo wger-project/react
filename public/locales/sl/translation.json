@@ -153,7 +153,6 @@
         "planDeleteInfo": "S tem se bodo izbrisali tudi vsi vnosi v dnevnik prehrane",
         "mealDeleteInfo": "Vnosi v dnevnik prehrane za ta obrok ne bodo izbrisani in se bodo prikazali pod »drugi dnevniki«",
         "diaryEntrySaved": "Vnos v dnevnik je bil uspešno shranjen",
-        "logThisMeal": "Ta obrok zabeležite tak, kot je, v dnevnik prehrane",
         "logThisMealItem": "Vnesite to sestavino takšno, kot je, v dnevnik prehrane",
         "valueRemaining": "preostalo",
         "valueTooMany": "preveč",
