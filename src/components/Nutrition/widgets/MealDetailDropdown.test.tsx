@@ -37,30 +37,24 @@ describe('Meal logging actions', () => {
     };
 
     const openLogDialog = async (user: ReturnType<typeof userEvent.setup>) => {
-        await user.click(screen.getByRole('button', { name: 'nutrition.mealActions' }));
-        await user.click(screen.getByRole('menuitem', { name: 'nutrition.logMeal' }));
+        await user.click(screen.getByRole('button', { name: 'nutrition.logMeal' }));
     };
 
-    test('the meal actions offer logging with a portion', async () => {
+    test('the log icon opens the dialog at the full portion without logging yet', async () => {
         const user = userEvent.setup();
+        const mutate = vi.fn();
+        (useAddDiaryEntriesQuery as Mock).mockReturnValue({ mutate, reset: vi.fn() });
         renderDropdown();
         await openLogDialog(user);
         expect(screen.getByRole('slider')).toHaveValue('100');
+        expect(mutate).not.toHaveBeenCalled();
     });
 
-    test('quick log keeps the original quantities and confirms only after success', async () => {
+    test('the meal actions menu has no logging entry', async () => {
         const user = userEvent.setup();
-        const mutate = vi.fn();
-        (useAddDiaryEntriesQuery as Mock).mockReturnValue({ mutate });
         renderDropdown();
-
-        await user.click(screen.getByRole('button', { name: 'nutrition.logThisMeal' }));
-        expect(mutate).toHaveBeenCalledWith(TEST_MEAL_1.items.map(item => expect.objectContaining({
-            amount: item.amount, ingredientId: item.ingredientId, planId: 'plan-1', weightUnitId: item.weightUnitId,
-        })), expect.anything());
-        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-        act(() => mutate.mock.calls[0][1].onSuccess());
-        expect(screen.getByRole('alert')).toHaveTextContent('nutrition.diaryEntrySaved');
+        await user.click(screen.getByRole('button', { name: 'nutrition.mealActions' }));
+        expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['edit', 'delete']);
     });
 
     test.each(['Escape', 'backdrop', 'close icon'])('a pending save keeps the dialog open when dismissed with %s', async dismissal => {
@@ -120,19 +114,13 @@ describe('Meal logging actions', () => {
         expect(screen.getByRole('alert')).toHaveTextContent('nutrition.diaryEntrySaved');
     });
 
-    test('empty meals cannot be quick logged or logged with a portion', async () => {
-        const user = userEvent.setup();
+    test('empty meals cannot be logged', () => {
         renderDropdown(Meal.clone(TEST_MEAL_1, { items: [] }));
-        expect(screen.getByRole('button', { name: 'nutrition.logThisMeal' })).toBeDisabled();
-        await user.click(screen.getByRole('button', { name: 'nutrition.mealActions' }));
-        expect(screen.getByRole('menuitem', { name: 'nutrition.logMeal' })).toHaveAttribute('aria-disabled', 'true');
+        expect(screen.getByRole('button', { name: 'nutrition.logMeal' })).toBeDisabled();
     });
 
-    test('calorie-only plans do not offer logging the meal', async () => {
-        const user = userEvent.setup();
+    test('calorie-only plans do not offer logging the meal', () => {
         renderDropdown(TEST_MEAL_1, true);
-        expect(screen.queryByRole('button', { name: 'nutrition.logThisMeal' })).not.toBeInTheDocument();
-        await user.click(screen.getByRole('button', { name: 'nutrition.mealActions' }));
-        expect(screen.queryByRole('menuitem', { name: 'nutrition.logMeal' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'nutrition.logMeal' })).not.toBeInTheDocument();
     });
 });

@@ -191,7 +191,6 @@
         "planDeleteInfo": "This will delete all nutrition diary entries as well",
         "mealDeleteInfo": "Nutrition diary entries to this meal will not be deleted and will appear under \"other logs\"",
         "diaryEntrySaved": "Diary entry successfully saved",
-        "logThisMeal": "Log this meal as-is to the nutrition diary",
         "mealActions": "Meal actions",
         "logMeal": "Log meal to nutrition diary",
         "portion": "Portion",

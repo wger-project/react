@@ -77,17 +77,12 @@ export const MealDetailDropdown = (props: {
         setOpenLogModal(false);
     };
 
-    const handleAddDiaryEntry = () => {
-        const diaryEntries = props.meal.items.map(item => item.diaryEntry(props.planId));
-        addDiaryEntriesQuery.mutate(diaryEntries, { onSuccess: () => setOpenSnackbar(true) });
-    };
-
 
     return <>
         <FormQueryErrorsSnackbar mutationQuery={deleteMealQuery} />
         {!openLogModal && <FormQueryErrorsSnackbar mutationQuery={addDiaryEntriesQuery} />}
-        {props.meal.isRealMeal && !props.onlyLogging && <Tooltip title={t('nutrition.logThisMeal')}>
-            <IconButton aria-label={t('nutrition.logThisMeal')} onClick={handleAddDiaryEntry}
+        {props.meal.isRealMeal && !props.onlyLogging && <Tooltip title={t('nutrition.logMeal')}>
+            <IconButton aria-label={t('nutrition.logMeal')} onClick={() => setOpenLogModal(true)}
                         disabled={addDiaryEntriesQuery.isPending || props.meal.items.length === 0}>
                 <HistoryEduIcon />
             </IconButton>
@@ -103,13 +98,6 @@ export const MealDetailDropdown = (props: {
             open={open}
             onClose={handleClose}
         >
-            {!props.onlyLogging && <MenuItem
-                disabled={props.meal.items.length === 0 || addDiaryEntriesQuery.isPending}
-                onClick={() => {
-                    handleClose();
-                    setOpenLogModal(true);
-                }}
-            >{t('nutrition.logMeal')}</MenuItem>}
             <MenuItem onClick={handleEdit}>{t("edit")}</MenuItem>
             <MenuItem onClick={handleDelete}>{t("delete")}</MenuItem>
         </Menu>
