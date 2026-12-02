@@ -275,13 +275,8 @@ describe('ConfigurableDashboard', () => {
     // The buttons are named by their tooltip
     const enterEditMode = () => user.click(screen.getByRole('button', { name: 'dashboard.customizeDashboard' }));
 
-    /**
-     * Switches one widget off in the menu, and closes the menu again.
-     *
-     * Switching one back on is not covered, and neither is a container below
-     * the lg breakpoint: both currently end in an endless update loop.
-     */
-    const hideWidget = async (id: string) => {
+    /** Switches one widget on or off in the menu, and closes the menu again */
+    const toggleWidget = async (id: string) => {
         await user.click(screen.getByTestId('RuleIcon'));
         await user.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: TITLES[id] }));
         await user.keyboard('{Escape}');
@@ -317,7 +312,7 @@ describe('ConfigurableDashboard', () => {
         await expectWidgets(ALL_IDS);
 
         await enterEditMode();
-        await hideWidget('weight');
+        await toggleWidget('weight');
 
         const remaining = ALL_IDS.filter(id => id !== 'weight');
         await expectWidgets(remaining);
@@ -328,19 +323,67 @@ describe('ConfigurableDashboard', () => {
         await expectWidgets(remaining);
     });
 
-    test('hiding a widget takes it out of the saved layout of the breakpoint on screen', async () => {
+    test('hiding a widget takes it out of the saved layouts of every breakpoint', async () => {
         renderDashboard();
         await expectWidgets(ALL_IDS);
 
         await enterEditMode();
-        await hideWidget('weight');
+        await toggleWidget('weight');
 
         await waitFor(() => {
             const state = savedState();
             expect(state.hiddenWidgetIds).toEqual(['weight']);
             expect(state.selectedWidgetIds).not.toContain('weight');
-            expect(state.layouts.lg.map((item: { i: string }) => item.i)).not.toContain('weight');
+            for (const breakpoint of ['lg', 'md', 'sm', 'xs']) {
+                expect(state.layouts[breakpoint].map((item: { i: string }) => item.i)).not.toContain('weight');
+            }
         });
+    });
+
+    // Below 1200px the grid uses another breakpoint than lg
+    test.each([1000, 800, 400])('a widget can be hidden on a %ipx wide dashboard', async (width) => {
+        containerWidth.mockReturnValue(width);
+        renderDashboard();
+        await expectWidgets(ALL_IDS);
+
+        await enterEditMode();
+        await toggleWidget('weight');
+
+        await expectWidgets(ALL_IDS.filter(id => id !== 'weight'));
+    });
+
+    test('a hidden widget can be switched on again', async () => {
+        renderDashboard();
+        await expectWidgets(ALL_IDS);
+        await enterEditMode();
+        await toggleWidget('weight');
+        await expectWidgets(ALL_IDS.filter(id => id !== 'weight'));
+
+        await toggleWidget('weight');
+
+        await expectWidgets(ALL_IDS);
+        await waitFor(() => {
+            const state = savedState();
+            expect(state.hiddenWidgetIds).toEqual([]);
+            expect(state.layouts.lg.map((item: { i: string }) => item.i)).toContain('weight');
+        });
+    });
+
+    test('a widget hidden in an earlier visit can be switched on again', async () => {
+        localStorage.setItem('dashboard-state', JSON.stringify({
+            version: 1,
+            selectedWidgetIds: ALL_IDS.filter(id => id !== 'nutrition'),
+            hiddenWidgetIds: ['nutrition'],
+            layouts: null,
+        }));
+        renderDashboard();
+        await expectWidgets(ALL_IDS.filter(id => id !== 'nutrition'));
+
+        await enterEditMode();
+        await toggleWidget('nutrition');
+
+        await expectWidgets(ALL_IDS);
+        await waitFor(() => expect(savedState().hiddenWidgetIds).toEqual([]));
     });
 
     test('the menu shows which widgets are switched on', async () => {
