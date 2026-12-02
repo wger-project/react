@@ -1,24 +1,22 @@
 import { searchIngredient } from "@/components/Nutrition/api/ingredient";
-import { DiaryEntry } from "@/components/Nutrition/models/diaryEntry";
 import {
-    useAddDiaryEntryQuery,
-    useDeleteDiaryEntryQuery,
-    useEditDiaryEntryQuery,
-    useSearchIngredientQuery
-} from "@/components/Nutrition/queries";
+    addNutritionalDiaryEntry,
+    deleteNutritionalDiaryEntry,
+    editNutritionalDiaryEntry
+} from "@/components/Nutrition/api/nutritionalDiary";
+import { DiaryEntry } from "@/components/Nutrition/models/diaryEntry";
 import { NutritionDiaryEntryForm } from "@/components/Nutrition/widgets/forms/NutritionDiaryEntryForm";
 import { TEST_INGREDIENT_1, TEST_INGREDIENT_2 } from "@/tests/ingredientTestdata";
-import { mutateMock } from "@/tests/mutationMock";
 import { TEST_DIARY_ENTRY_1 } from "@/tests/nutritionDiaryTestdata";
 import { TEST_MEAL_1, TEST_MEAL_2 } from "@/tests/nutritionTestdata";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { getTestQueryClient } from "@/tests/queryClient";
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { UserEvent } from "@testing-library/user-event";
 import React from 'react';
 import type { Mock } from 'vitest';
 
-vi.mock('@/components/Nutrition/queries');
+vi.mock('@/components/Nutrition/api/nutritionalDiary');
 vi.mock("@/components/Nutrition/api/ingredient");
 
 async function fillInEntry(user: UserEvent, ingredientName: string) {
@@ -44,23 +42,17 @@ async function fillInEntry(user: UserEvent, ingredientName: string) {
 }
 
 describe('Test the NutritionDiaryEntryForm component', () => {
-    const queryClient = getTestQueryClient();
-    let mutateAddMock = mutateMock();
-    let mutateEditMock = mutateMock();
-    let mutateDeleteMock = mutateMock();
+    let queryClient: QueryClient;
     let closeFnMock = vi.fn();
 
     beforeEach(() => {
-        mutateAddMock = mutateMock();
-        mutateEditMock = mutateMock();
-        mutateDeleteMock = mutateMock();
+        queryClient = getTestQueryClient();
         closeFnMock = vi.fn();
 
-        (useEditDiaryEntryQuery as Mock).mockImplementation(() => ({ mutate: mutateEditMock }));
-        (useAddDiaryEntryQuery as Mock).mockImplementation(() => ({ mutate: mutateAddMock }));
-        (useDeleteDiaryEntryQuery as Mock).mockImplementation(() => ({ mutate: mutateDeleteMock }));
-        (searchIngredient as Mock).mockImplementation(() => Promise.resolve([TEST_INGREDIENT_1, TEST_INGREDIENT_2]));
-        (useSearchIngredientQuery as Mock).mockImplementation(() => searchIngredient);
+        (editNutritionalDiaryEntry as Mock).mockImplementation(async (entry: DiaryEntry) => entry);
+        (addNutritionalDiaryEntry as Mock).mockImplementation(async (entry: DiaryEntry) => entry);
+        (deleteNutritionalDiaryEntry as Mock).mockResolvedValue(undefined);
+        (searchIngredient as Mock).mockResolvedValue([TEST_INGREDIENT_1, TEST_INGREDIENT_2]);
     });
 
 
@@ -79,9 +71,9 @@ describe('Test the NutritionDiaryEntryForm component', () => {
         // Assert
         expect(within(screen.getByTestId('selected-ingredient')).getByText('0% fat Greek style yogurt')).toBeInTheDocument();
         expect(screen.getByDisplayValue('120')).toBeInTheDocument();
-        expect(mutateEditMock).not.toHaveBeenCalled();
-        expect(closeFnMock).toHaveBeenCalled();
-        expect(mutateAddMock).toHaveBeenCalledWith(
+        await waitFor(() => expect(closeFnMock).toHaveBeenCalled());
+        expect(editNutritionalDiaryEntry).not.toHaveBeenCalled();
+        await waitFor(() => expect(addNutritionalDiaryEntry).toHaveBeenCalledWith(
             new DiaryEntry({
                 amount: 120,
                 datetime: expect.any(Date),
@@ -89,8 +81,7 @@ describe('Test the NutritionDiaryEntryForm component', () => {
                 planId: 'aaaaaaaa-0000-0000-0000-000000000123',
                 mealId: null,
                 weightUnitId: null,
-            })
-            , expect.anything());
+            })));
     });
     test('A new entry should be added - passing meal ID', async () => {
         // Arrange
@@ -108,9 +99,9 @@ describe('Test the NutritionDiaryEntryForm component', () => {
         // Assert
         expect(within(screen.getByTestId('selected-ingredient')).getByText('0% fat Greek style yogurt')).toBeInTheDocument();
         expect(screen.getByDisplayValue('120')).toBeInTheDocument();
-        expect(mutateEditMock).not.toHaveBeenCalled();
-        expect(closeFnMock).toHaveBeenCalled();
-        expect(mutateAddMock).toHaveBeenCalledWith(
+        await waitFor(() => expect(closeFnMock).toHaveBeenCalled());
+        expect(editNutritionalDiaryEntry).not.toHaveBeenCalled();
+        await waitFor(() => expect(addNutritionalDiaryEntry).toHaveBeenCalledWith(
             new DiaryEntry({
                 amount: 120,
                 datetime: expect.any(Date),
@@ -119,8 +110,7 @@ describe('Test the NutritionDiaryEntryForm component', () => {
                 mealId: 'bbbbbbbb-0000-0000-0000-000000000456',
                 weightUnitId: null,
 
-            })
-            , expect.anything());
+            })));
     });
 
     test('An existing diary entry should be edited', async () => {
@@ -137,9 +127,9 @@ describe('Test the NutritionDiaryEntryForm component', () => {
         await fillInEntry(user, '1001 Nacht Haferbrei');
 
         // Assert
-        expect(mutateAddMock).not.toHaveBeenCalled();
-        expect(closeFnMock).toHaveBeenCalled();
-        expect(mutateEditMock).toHaveBeenCalledWith(
+        await waitFor(() => expect(closeFnMock).toHaveBeenCalled());
+        expect(addNutritionalDiaryEntry).not.toHaveBeenCalled();
+        await waitFor(() => expect(editNutritionalDiaryEntry).toHaveBeenCalledWith(
             expect.objectContaining({
                 id: 'dddddddd-0000-0000-0000-000000000042',
                 amount: 120,
@@ -147,8 +137,7 @@ describe('Test the NutritionDiaryEntryForm component', () => {
                 planId: 'aaaaaaaa-0000-0000-0000-000000000123',
                 // The newly selected ingredient, not the entry's original one
                 ingredientId: 102,
-            })
-            , expect.anything());
+            })));
     });
 
     test('The form is prefilled with the entry data when editing', async () => {
@@ -169,16 +158,15 @@ describe('Test the NutritionDiaryEntryForm component', () => {
 
         // Submitting without changes keeps the entry's data
         await user.click(screen.getByRole('button', { name: 'submit' }));
-        expect(mutateAddMock).not.toHaveBeenCalled();
-        expect(mutateEditMock).toHaveBeenCalledWith(
+        await waitFor(() => expect(editNutritionalDiaryEntry).toHaveBeenCalledWith(
             expect.objectContaining({
                 id: 'dddddddd-0000-0000-0000-000000000042',
                 amount: 120,
                 ingredientId: 101,
                 mealId: 'bbbbbbbb-0000-0000-0000-000000000078',
                 datetime: TEST_DIARY_ENTRY_1.datetime,
-            })
-            , expect.anything());
+            })));
+        expect(addNutritionalDiaryEntry).not.toHaveBeenCalled();
     });
 
     test('Editing shows the entry\'s meal preselected when meals are passed', async () => {
@@ -198,9 +186,8 @@ describe('Test the NutritionDiaryEntryForm component', () => {
 
         // Submitting keeps that meal
         await user.click(screen.getByRole('button', { name: 'submit' }));
-        expect(mutateEditMock).toHaveBeenCalledWith(
-            expect.objectContaining({ mealId: 'bbbbbbbb-0000-0000-0000-000000000078' })
-            , expect.anything());
+        await waitFor(() => expect(editNutritionalDiaryEntry).toHaveBeenCalledWith(
+            expect.objectContaining({ mealId: 'bbbbbbbb-0000-0000-0000-000000000078' })));
     });
 
     test('An existing diary entry should be deleted', async () => {
@@ -217,10 +204,10 @@ describe('Test the NutritionDiaryEntryForm component', () => {
         await user.click(screen.getByRole('button', { name: 'delete' }));
 
         // Assert
-        expect(mutateAddMock).not.toHaveBeenCalled();
-        expect(mutateEditMock).not.toHaveBeenCalled();
-        expect(closeFnMock).toHaveBeenCalled();
-        expect(mutateDeleteMock).toHaveBeenCalledWith('dddddddd-0000-0000-0000-000000000042', expect.anything());
+        await waitFor(() => expect(closeFnMock).toHaveBeenCalled());
+        expect(addNutritionalDiaryEntry).not.toHaveBeenCalled();
+        expect(editNutritionalDiaryEntry).not.toHaveBeenCalled();
+        await waitFor(() => expect(deleteNutritionalDiaryEntry).toHaveBeenCalledWith('dddddddd-0000-0000-0000-000000000042'));
     });
 
     test('An existing diary entry should be edited - passing a meal Id', async () => {
@@ -238,9 +225,9 @@ describe('Test the NutritionDiaryEntryForm component', () => {
         await fillInEntry(user, '1001 Nacht Haferbrei');
 
         // Assert
-        expect(mutateAddMock).not.toHaveBeenCalled();
-        expect(closeFnMock).toHaveBeenCalled();
-        expect(mutateEditMock).toHaveBeenCalledWith(
+        await waitFor(() => expect(closeFnMock).toHaveBeenCalled());
+        expect(addNutritionalDiaryEntry).not.toHaveBeenCalled();
+        await waitFor(() => expect(editNutritionalDiaryEntry).toHaveBeenCalledWith(
             expect.objectContaining({
                 id: 'dddddddd-0000-0000-0000-000000000042',
                 planId: 'aaaaaaaa-0000-0000-0000-000000000123',
@@ -249,7 +236,6 @@ describe('Test the NutritionDiaryEntryForm component', () => {
                 // The newly selected ingredient, not the entry's original one
                 ingredientId: 102,
                 weightUnitId: null,
-            })
-            , expect.anything());
+            })));
     });
 });

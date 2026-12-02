@@ -2,16 +2,18 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { getTestQueryClient } from "@/tests/queryClient";
 import { render, screen } from '@testing-library/react';
 import { PlanDetail } from "@/components/Nutrition/screens/PlanDetail";
-import { useFetchNutritionalPlanQuery } from "@/components/Nutrition/queries";
+import { getNutritionalPlanFull } from "@/components/Nutrition/api/nutritionalPlan";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { TEST_NUTRITIONAL_PLAN_1 } from "@/tests/nutritionTestdata";
-import { useBodyWeightCategoryQuery, useBodyWeightQuery, useDisplayWeightUnit } from "@/components/Measurements";
+import { getBodyWeightCategory, getWeights } from "@/components/Measurements/api/bodyWeight";
+import { getProfile } from "@/components/User/api/profile";
+import { testProfileDataVerified } from "@/tests/userTestdata";
 import { testBodyWeightCategory, testWeightEntries } from "@/tests/weight/testData";
 import type { Mock } from 'vitest';
 
-vi.mock("@/components/Nutrition/queries");
-vi.mock("@/components/Measurements/queries/bodyWeight");
-vi.useFakeTimers();
+vi.mock("@/components/Nutrition/api/nutritionalPlan");
+vi.mock("@/components/Measurements/api/bodyWeight");
+vi.mock("@/components/User/api/profile");
 
 let queryClient: QueryClient;
 beforeEach(() => {
@@ -21,15 +23,14 @@ beforeEach(() => {
 describe("Test the PlanDetail component", () => {
 
     beforeEach(() => {
-        (useFetchNutritionalPlanQuery as Mock).mockImplementation(() => ({
-            isSuccess: true,
-            data: TEST_NUTRITIONAL_PLAN_1
-        }));
-        (useBodyWeightQuery as Mock).mockReturnValue({ isSuccess: true, data: testWeightEntries });
-        (useBodyWeightCategoryQuery as Mock).mockReturnValue({ isSuccess: true, data: testBodyWeightCategory });
-        (useDisplayWeightUnit as Mock).mockReturnValue('kg');
+        (getNutritionalPlanFull as Mock).mockResolvedValue(TEST_NUTRITIONAL_PLAN_1);
+        (getWeights as Mock).mockResolvedValue(testWeightEntries);
+        (getBodyWeightCategory as Mock).mockResolvedValue(testBodyWeightCategory);
+        // metric, so weights are shown in kg
+        (getProfile as Mock).mockResolvedValue(testProfileDataVerified);
 
-        vi.setSystemTime(new Date('2023-07-01').getTime());
+        // shouldAdvanceTime, so the queries still resolve
+        vi.useFakeTimers({ now: new Date('2023-07-01').getTime(), shouldAdvanceTime: true });
     });
 
     afterEach(() => {
@@ -51,8 +52,7 @@ describe("Test the PlanDetail component", () => {
         );
 
         // Assert
-        expect(useFetchNutritionalPlanQuery).toHaveBeenCalled();
-        expect(screen.getByText('Second breakfast')).toBeInTheDocument();
+        expect(await screen.findByText('Second breakfast')).toBeInTheDocument();
         expect(screen.getByText('evening snack')).toBeInTheDocument();
         expect(screen.getByText('breakfast')).toBeInTheDocument();
     });

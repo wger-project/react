@@ -1,24 +1,30 @@
 import { Meal } from "@/components/Nutrition/models/meal";
-import { useAddDiaryEntriesQuery } from "@/components/Nutrition/queries/diary";
+import { NutritionalPlan } from "@/components/Nutrition/models/nutritionalPlan";
+import { addNutritionalDiaryEntry } from "@/components/Nutrition/api/nutritionalDiary";
+import { DiaryEntry } from "@/components/Nutrition/models/diaryEntry";
 import { AddNutritionDiaryEntryFab } from "@/components/Nutrition/widgets/Fab";
-import { mutateMock } from "@/tests/mutationMock";
+import { getTestQueryClient } from "@/tests/queryClient";
 import { TEST_MEAL_1, TEST_MEAL_2, TEST_NUTRITIONAL_PLAN_1 } from "@/tests/nutritionTestdata";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Mock } from "vitest";
 
-vi.mock('@/components/Nutrition/queries/diary');
+vi.mock('@/components/Nutrition/api/nutritionalDiary');
 vi.mock('@/components/Nutrition/widgets/forms/NutritionDiaryEntryForm', () => ({
     NutritionDiaryEntryForm: () => <div>ingredient form</div>,
 }));
 
 describe('Logging to the diary from the floating action button', () => {
-    let mutate: ReturnType<typeof mutateMock>;
-
     beforeEach(() => {
-        mutate = mutateMock();
-        (useAddDiaryEntriesQuery as Mock).mockReturnValue({ mutate, reset: vi.fn(), isPending: false });
+        (addNutritionalDiaryEntry as Mock).mockImplementation(async (entry: DiaryEntry) => entry);
     });
+
+    const renderFab = (plan: NutritionalPlan) => render(
+        <QueryClientProvider client={getTestQueryClient()}>
+            <AddNutritionDiaryEntryFab plan={plan} />
+        </QueryClientProvider>
+    );
 
     /** The plan's clone() leaves out the meals, the fixture sets them afterwards the same way */
     const planWith = (meals: Meal[], onlyLogging = false) => {
@@ -39,7 +45,7 @@ describe('Logging to the diary from the floating action button', () => {
 
     test('the speed dial offers an ingredient and a meal', async () => {
         const user = userEvent.setup();
-        render(<AddNutritionDiaryEntryFab plan={TEST_NUTRITIONAL_PLAN_1} />);
+        renderFab(TEST_NUTRITIONAL_PLAN_1);
         await openAction(user, 'nutrition.ingredient');
         expect(screen.getByText('ingredient form')).toBeInTheDocument();
     });
@@ -47,7 +53,7 @@ describe('Logging to the diary from the floating action button', () => {
     test('logging a meal starts with picking one of the plan\'s meals', async () => {
         const user = userEvent.setup();
         const emptyMeal = Meal.clone(TEST_MEAL_2, { items: [] });
-        render(<AddNutritionDiaryEntryFab plan={planWith([TEST_MEAL_1, emptyMeal])} />);
+        renderFab(planWith([TEST_MEAL_1, emptyMeal]));
         await openAction(user, 'nutrition.meal');
 
         expect(screen.getByText('nutrition.selectMealToLog')).toBeInTheDocument();
@@ -57,14 +63,14 @@ describe('Logging to the diary from the floating action button', () => {
         expect(screen.queryByText('nutrition.selectMealToLog')).not.toBeInTheDocument();
         expect(screen.getByRole('slider')).toHaveValue('100');
         await user.click(screen.getByRole('button', { name: 'save' }));
-        expect((mutate.mock.calls[0][0] as unknown[])).toHaveLength(TEST_MEAL_1.items.length);
-        expect(screen.queryByRole('slider')).not.toBeInTheDocument();
+        await waitFor(() => expect(screen.queryByRole('slider')).not.toBeInTheDocument());
+        expect(addNutritionalDiaryEntry).toHaveBeenCalledTimes(TEST_MEAL_1.items.length);
         expect(screen.getByRole('alert')).toHaveTextContent('nutrition.diaryEntrySaved');
     });
 
     test('a cancelled meal starts again with the picker', async () => {
         const user = userEvent.setup();
-        render(<AddNutritionDiaryEntryFab plan={TEST_NUTRITIONAL_PLAN_1} />);
+        renderFab(TEST_NUTRITIONAL_PLAN_1);
         await openAction(user, 'nutrition.meal');
         await user.click(screen.getByRole('button', { name: new RegExp(TEST_MEAL_1.displayName!) }));
         await user.click(screen.getByRole('button', { name: 'cancel' }));
@@ -76,14 +82,14 @@ describe('Logging to the diary from the floating action button', () => {
 
     test('a plan without meals says so', async () => {
         const user = userEvent.setup();
-        render(<AddNutritionDiaryEntryFab plan={planWith([])} />);
+        renderFab(planWith([]));
         await openAction(user, 'nutrition.meal');
         expect(screen.getByText('nutrition.noMealsDefined')).toBeInTheDocument();
     });
 
     test('a calorie-only plan logs an ingredient directly, without a speed dial', async () => {
         const user = userEvent.setup();
-        render(<AddNutritionDiaryEntryFab plan={planWith(TEST_NUTRITIONAL_PLAN_1.meals, true)} />);
+        renderFab(planWith(TEST_NUTRITIONAL_PLAN_1.meals, true));
         expect(screen.queryByRole('menuitem')).not.toBeInTheDocument();
         await user.click(screen.getByRole('button', { name: 'add' }));
         expect(screen.getByText('ingredient form')).toBeInTheDocument();

@@ -2,12 +2,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { getTestQueryClient } from "@/tests/queryClient";
 import { render, screen } from '@testing-library/react';
 import { NutritionDiaryOverview } from "@/components/Nutrition/screens/NutritionDiaryOverview";
-import { useFetchNutritionalPlanDateQuery } from "@/components/Nutrition/queries";
+import { getNutritionalPlanFull } from "@/components/Nutrition/api/nutritionalPlan";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { TEST_NUTRITIONAL_PLAN_1 } from "@/tests/nutritionTestdata";
 import type { Mock } from 'vitest';
 
-vi.mock("@/components/Nutrition/queries");
+vi.mock("@/components/Nutrition/api/nutritionalPlan");
 let queryClient: QueryClient;
 beforeEach(() => {
     queryClient = getTestQueryClient();
@@ -15,11 +15,7 @@ beforeEach(() => {
 describe("Test the NutritionDiaryOverview component", () => {
 
     beforeEach(() => {
-        (useFetchNutritionalPlanDateQuery as Mock).mockImplementation(() => ({
-            isSuccess: true,
-            isLoading: false,
-            data: TEST_NUTRITIONAL_PLAN_1
-        }));
+        (getNutritionalPlanFull as Mock).mockResolvedValue(TEST_NUTRITIONAL_PLAN_1);
     });
 
     test('renders the current nutritional plan correctly', async () => {
@@ -41,8 +37,9 @@ describe("Test the NutritionDiaryOverview component", () => {
         // a translation tag (nutrition.valueUnitG) and that is the only thing that is
         // shown in the tests
 
-        expect(useFetchNutritionalPlanDateQuery).toHaveBeenCalled();
-        expect(screen.getByText('07/01/23')).toBeInTheDocument();
+        // Only the diary entries of the date in the URL are read
+        expect(await screen.findByText('07/01/23')).toBeInTheDocument();
+        expect(getNutritionalPlanFull).toHaveBeenCalledWith('101', { filtersetQueryLogs: { "datetime__eq": '2023-07-01' } });
 
         expect(screen.getByRole('cell', { name: /0% fat Greek style yogurt/i })).toBeInTheDocument();
         expect(screen.getByText(/120 g/i)).toBeInTheDocument();

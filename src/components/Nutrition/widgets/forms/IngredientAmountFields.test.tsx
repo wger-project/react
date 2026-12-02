@@ -1,18 +1,16 @@
 import { searchIngredient } from "@/components/Nutrition/api/ingredient";
 import { Ingredient } from "@/components/Nutrition/models/Ingredient";
 import { NutritionWeightUnit } from "@/components/Nutrition/models/weightUnit";
-import { useSearchIngredientQuery } from "@/components/Nutrition/queries";
 import { IngredientAmountFields } from "@/components/Nutrition/widgets/forms/IngredientAmountFields";
 import { TEST_INGREDIENT_2 } from "@/tests/ingredientTestdata";
 import { TEST_WEIGHT_UNIT_SLICE } from "@/tests/nutritionTestdata";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { getTestQueryClient } from "@/tests/queryClient";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React, { useState } from 'react';
 import type { Mock } from 'vitest';
 
-vi.mock('@/components/Nutrition/queries');
 vi.mock("@/components/Nutrition/api/ingredient");
 
 const INGREDIENT_WITH_UNITS = new Ingredient({ ...TEST_INGREDIENT_2, weightUnits: [TEST_WEIGHT_UNIT_SLICE] });
@@ -36,11 +34,11 @@ function Harness(props: { amount: number, onWeightUnitChange?: (unit: NutritionW
 }
 
 describe('Test the IngredientAmountFields component', () => {
-    const queryClient = getTestQueryClient();
+    let queryClient: QueryClient;
 
     beforeEach(() => {
-        (searchIngredient as Mock).mockImplementation(() => Promise.resolve([]));
-        (useSearchIngredientQuery as Mock).mockImplementation(() => searchIngredient);
+        queryClient = getTestQueryClient();
+        (searchIngredient as Mock).mockResolvedValue([]);
     });
 
     const renderHarness = (props: React.ComponentProps<typeof Harness>) => render(

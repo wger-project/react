@@ -1,23 +1,20 @@
 import { MealDetailDropdown } from "@/components/Nutrition/widgets/MealDetailDropdown";
-import { useDeleteMealQuery } from "@/components/Nutrition/queries";
-import { useAddDiaryEntriesQuery } from "@/components/Nutrition/queries/diary";
+import { addNutritionalDiaryEntry } from "@/components/Nutrition/api/nutritionalDiary";
 import { TEST_MEAL_1 } from "@/tests/nutritionTestdata";
 import { Meal } from "@/components/Nutrition/models/meal";
 import { DiaryEntry } from "@/components/Nutrition/models/diaryEntry";
-import { mutateMock } from "@/tests/mutationMock";
-import { QueryClientProvider, useMutation } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { getTestQueryClient } from "@/tests/queryClient";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Mock } from "vitest";
 
-vi.mock('@/components/Nutrition/queries');
-vi.mock('@/components/Nutrition/queries/diary');
+vi.mock('@/components/Nutrition/api/meal');
+vi.mock('@/components/Nutrition/api/nutritionalDiary');
 
 describe('Meal logging actions', () => {
     beforeEach(() => {
-        (useDeleteMealQuery as Mock).mockReturnValue({ mutate: mutateMock() });
-        (useAddDiaryEntriesQuery as Mock).mockReturnValue({ mutate: mutateMock(), reset: vi.fn() });
+        (addNutritionalDiaryEntry as Mock).mockImplementation(async (entry: DiaryEntry) => entry);
     });
 
     const renderDropdown = (meal: Meal = TEST_MEAL_1, onlyLogging = false) => render(
@@ -27,14 +24,14 @@ describe('Meal logging actions', () => {
         </QueryClientProvider>
     );
 
-    /** A real mutation whose request stays open until the test settles it */
+    /** Requests that stay open until the test settles them, all at once */
     const mockPendingSave = () => {
-        const pendingSave = Promise.withResolvers<DiaryEntry[]>();
-        const mutate = vi.fn<(entries: DiaryEntry[]) => Promise<DiaryEntry[]>>(() => pendingSave.promise);
-        (useAddDiaryEntriesQuery as Mock).mockImplementation(function usePendingDiarySave() {
-            return useMutation({ mutationFn: mutate });
+        const pendingSave = Promise.withResolvers<void>();
+        (addNutritionalDiaryEntry as Mock).mockImplementation(async (entry: DiaryEntry) => {
+            await pendingSave.promise;
+            return entry;
         });
-        return { pendingSave, mutate };
+        return { pendingSave };
     };
 
     const openLogDialog = async (user: ReturnType<typeof userEvent.setup>) => {
@@ -43,12 +40,10 @@ describe('Meal logging actions', () => {
 
     test('the log icon opens the dialog at the full portion without logging yet', async () => {
         const user = userEvent.setup();
-        const mutate = vi.fn();
-        (useAddDiaryEntriesQuery as Mock).mockReturnValue({ mutate, reset: vi.fn() });
         renderDropdown();
         await openLogDialog(user);
         expect(screen.getByRole('slider')).toHaveValue('100');
-        expect(mutate).not.toHaveBeenCalled();
+        expect(addNutritionalDiaryEntry).not.toHaveBeenCalled();
     });
 
     test('the meal actions menu has no logging entry', async () => {
@@ -60,12 +55,13 @@ describe('Meal logging actions', () => {
 
     test.each(['Escape', 'backdrop', 'close icon'])('a pending save keeps the dialog open when dismissed with %s', async dismissal => {
         const user = userEvent.setup();
-        const { pendingSave, mutate } = mockPendingSave();
+        const { pendingSave } = mockPendingSave();
         renderDropdown();
         await openLogDialog(user);
         fireEvent.change(screen.getByRole('slider'), { target: { value: '50' } });
         await user.click(screen.getByRole('button', { name: 'save' }));
-        expect(mutate).toHaveBeenCalledOnce();
+        // one request per item of the meal
+        await waitFor(() => expect(addNutritionalDiaryEntry).toHaveBeenCalledTimes(TEST_MEAL_1.items.length));
 
         await waitFor(() => expect(screen.getByRole('slider')).toBeDisabled());
         const dismiss = async () => {
@@ -80,7 +76,7 @@ describe('Meal logging actions', () => {
         await dismiss();
         expect(screen.getByRole('slider')).toHaveValue('50');
         fireEvent.submit(screen.getByRole('slider').closest('form')!);
-        expect(mutate).toHaveBeenCalledOnce();
+        expect(addNutritionalDiaryEntry).toHaveBeenCalledTimes(TEST_MEAL_1.items.length);
 
         await act(async () => pendingSave.reject(new Error('Meal save failed')));
         await waitFor(() => expect(screen.getByRole('slider')).toBeEnabled());
@@ -114,7 +110,7 @@ describe('Meal logging actions', () => {
         await openLogDialog(user);
         await user.click(screen.getByRole('button', { name: 'save' }));
         await waitFor(() => expect(screen.getByRole('slider')).toBeDisabled());
-        await act(async () => pendingSave.resolve([]));
+        await act(async () => pendingSave.resolve());
         await waitFor(() => expect(screen.queryByRole('slider')).not.toBeInTheDocument());
         expect(screen.getByRole('alert')).toHaveTextContent('nutrition.diaryEntrySaved');
     });
