@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from '@testing-library/react';
 import { TrophiesCard } from "@/components/Dashboard/TrophiesCard";
-import { Trophy, UserTrophy, useUserTrophiesQuery } from "@/components/Trophies";
+import { Trophy, UserTrophy } from "@/components/Trophies";
+import { getUserTrophies } from "@/components/Trophies/api/userTrophies";
 import { getTestQueryClient } from "@/tests/queryClient";
 import { testTrophies, testUserTrophies } from "@/tests/trophies/trophiesTestData";
 import type { Mock } from 'vitest';
@@ -11,17 +12,13 @@ beforeEach(() => {
     queryClient = getTestQueryClient();
 });
 
-vi.mock("@/components/Trophies/queries/trophies");
+vi.mock("@/components/Trophies/api/userTrophies");
 
 describe("test the TrophiesCard component", () => {
 
     describe("Trophies available", () => {
         beforeEach(() => {
-            (useUserTrophiesQuery as Mock).mockImplementation(() => ({
-                isSuccess: true,
-                isLoading: false,
-                data: testUserTrophies()
-            }));
+            (getUserTrophies as Mock).mockResolvedValue(testUserTrophies());
         });
 
         test('renders the trophies correctly', async () => {
@@ -33,8 +30,7 @@ describe("test the TrophiesCard component", () => {
             );
 
             // Assert
-            expect(useUserTrophiesQuery).toHaveBeenCalled();
-            expect(screen.getByText('Beginner')).toBeInTheDocument();
+            expect(await screen.findByText('Beginner')).toBeInTheDocument();
             expect(screen.getByText('Unstoppable')).toBeInTheDocument();
         });
 
@@ -58,11 +54,7 @@ describe("test the TrophiesCard component", () => {
                 earnedAt: new Date('2025-12-19T10:00:00Z'),
                 progress: 100,
             });
-            (useUserTrophiesQuery as Mock).mockImplementation(() => ({
-                isSuccess: true,
-                isLoading: false,
-                data: [...testUserTrophies(), prTrophy]
-            }));
+            (getUserTrophies as Mock).mockResolvedValue([...testUserTrophies(), prTrophy]);
 
             // Act
             render(
@@ -72,7 +64,7 @@ describe("test the TrophiesCard component", () => {
             );
 
             // Assert
-            expect(screen.getByText('Beginner')).toBeInTheDocument();
+            expect(await screen.findByText('Beginner')).toBeInTheDocument();
             expect(screen.queryByText('New bench press record')).not.toBeInTheDocument();
         });
 
@@ -81,11 +73,7 @@ describe("test the TrophiesCard component", () => {
             // Arrange
             // The server can award the same non-repeatable trophy twice
             const trophies = testUserTrophies();
-            (useUserTrophiesQuery as Mock).mockImplementation(() => ({
-                isSuccess: true,
-                isLoading: false,
-                data: [trophies[0], new UserTrophy({ ...trophies[0], id: 124 })]
-            }));
+            (getUserTrophies as Mock).mockResolvedValue([trophies[0], new UserTrophy({ ...trophies[0], id: 124 })]);
             const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {
             });
 
@@ -97,7 +85,7 @@ describe("test the TrophiesCard component", () => {
             );
 
             // Assert
-            expect(screen.getAllByText('Beginner')).toHaveLength(2);
+            expect(await screen.findAllByText('Beginner')).toHaveLength(2);
             expect(consoleError).not.toHaveBeenCalled();
             consoleError.mockRestore();
         });
@@ -121,11 +109,7 @@ describe("test the TrophiesCard component", () => {
                 earnedAt: new Date('2025-12-19T10:00:00Z'),
                 progress: 100,
             });
-            (useUserTrophiesQuery as Mock).mockImplementation(() => ({
-                isSuccess: true,
-                isLoading: false,
-                data: [prTrophy]
-            }));
+            (getUserTrophies as Mock).mockResolvedValue([prTrophy]);
 
             // Act
             render(
@@ -135,7 +119,7 @@ describe("test the TrophiesCard component", () => {
             );
 
             // Assert
-            expect(screen.getByText('nothingHereYet')).toBeInTheDocument();
+            expect(await screen.findByText('nothingHereYet')).toBeInTheDocument();
         });
     });
 
@@ -144,26 +128,22 @@ describe("test the TrophiesCard component", () => {
         beforeEach(() => {
             // Two user-trophy rows for one trophy, as a repeatable award creates
             const trophy = testTrophies()[0];
-            (useUserTrophiesQuery as Mock).mockImplementation(() => ({
-                isSuccess: true,
-                isLoading: false,
-                data: [
-                    new UserTrophy({
-                        id: 1,
-                        trophy: trophy,
-                        earnedAt: new Date('2025-12-19T10:00:00Z'),
-                        progress: 100,
-                        isNotified: true,
-                    }),
-                    new UserTrophy({
-                        id: 2,
-                        trophy: trophy,
-                        earnedAt: new Date('2025-12-20T10:00:00Z'),
-                        progress: 100,
-                        isNotified: true,
-                    }),
-                ]
-            }));
+            (getUserTrophies as Mock).mockResolvedValue([
+                new UserTrophy({
+                    id: 1,
+                    trophy: trophy,
+                    earnedAt: new Date('2025-12-19T10:00:00Z'),
+                    progress: 100,
+                    isNotified: true,
+                }),
+                new UserTrophy({
+                    id: 2,
+                    trophy: trophy,
+                    earnedAt: new Date('2025-12-20T10:00:00Z'),
+                    progress: 100,
+                    isNotified: true,
+                }),
+            ]);
         });
 
         test('renders both awards, with unique keys', async () => {
@@ -178,7 +158,7 @@ describe("test the TrophiesCard component", () => {
             );
 
             // Assert
-            expect(screen.getAllByText('Beginner')).toHaveLength(2);
+            expect(await screen.findAllByText('Beginner')).toHaveLength(2);
             const duplicateKeyErrors = errorSpy.mock.calls.filter(
                 (args) => String(args[0]).includes('same key')
             );
@@ -191,11 +171,7 @@ describe("test the TrophiesCard component", () => {
     describe("No trophies available", () => {
 
         beforeEach(() => {
-            (useUserTrophiesQuery as Mock).mockImplementation(() => ({
-                isSuccess: true,
-                isLoading: false,
-                data: []
-            }));
+            (getUserTrophies as Mock).mockResolvedValue([]);
         });
 
         test('correctly shows custom empty card, without call to action button', async () => {
@@ -208,8 +184,7 @@ describe("test the TrophiesCard component", () => {
             );
 
             // Assert
-            expect(useUserTrophiesQuery).toHaveBeenCalled();
-            expect(screen.getByText('nothingHereYet')).toBeInTheDocument();
+            expect(await screen.findByText('nothingHereYet')).toBeInTheDocument();
             expect(screen.queryByText('nothingHereYetAction')).not.toBeInTheDocument();
             expect(screen.queryByText('add')).not.toBeInTheDocument();
         });

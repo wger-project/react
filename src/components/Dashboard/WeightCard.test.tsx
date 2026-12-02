@@ -1,6 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from '@testing-library/react';
-import { useBodyWeightCategoryQuery, useBodyWeightQuery, useDisplayWeightUnit } from "@/components/Measurements";
+import { getBodyWeightCategory, getWeights } from "@/components/Measurements/api/bodyWeight";
+import { getProfile } from "@/components/User/api/profile";
+import { testProfileDataVerified } from "@/tests/userTestdata";
 import { WeightCard } from "@/components/Dashboard/WeightCard";
 import { getTestQueryClient } from "@/tests/queryClient";
 import { testBodyWeightCategory, testWeightEntries } from "@/tests/weight/testData";
@@ -11,26 +13,17 @@ beforeEach(() => {
     queryClient = getTestQueryClient();
 });
 
-vi.mock("@/components/Measurements/queries/bodyWeight");
+vi.mock("@/components/Measurements/api/bodyWeight");
+vi.mock("@/components/User/api/profile");
 
 describe("test the WeightCard component", () => {
 
     describe("Weights are available", () => {
         beforeEach(() => {
-            (useBodyWeightQuery as Mock).mockImplementation(() => ({
-                isSuccess: true,
-                isLoading: false,
-                data: testWeightEntries
-            }));
-            (useDisplayWeightUnit as Mock).mockReturnValue('kg');
-            (useBodyWeightCategoryQuery as Mock).mockImplementation(() => ({
-                isLoading: false,
-                data: testBodyWeightCategory
-            }));
-        });
-
-        afterEach(() => {
-            vi.restoreAllMocks();
+            (getWeights as Mock).mockResolvedValue(testWeightEntries);
+            (getBodyWeightCategory as Mock).mockResolvedValue(testBodyWeightCategory);
+            // metric, so the weights are shown in kg
+            (getProfile as Mock).mockResolvedValue(testProfileDataVerified);
         });
 
         test('renders the weights correctly', async () => {
@@ -42,8 +35,7 @@ describe("test the WeightCard component", () => {
             );
 
             // Assert
-            expect(useBodyWeightQuery).toHaveBeenCalled();
-            expect(screen.getByText('100')).toBeInTheDocument();
+            expect(await screen.findByText('100')).toBeInTheDocument();
             expect(screen.getByText('90')).toBeInTheDocument();
             expect(screen.getByText('110')).toBeInTheDocument();
         });
@@ -53,11 +45,9 @@ describe("test the WeightCard component", () => {
     describe("No weight entries available", () => {
 
         beforeEach(() => {
-            (useBodyWeightQuery as Mock).mockImplementation(() => ({
-                isSuccess: true,
-                isLoading: false,
-                data: null
-            }));
+            (getWeights as Mock).mockResolvedValue([]);
+            (getBodyWeightCategory as Mock).mockResolvedValue(testBodyWeightCategory);
+            (getProfile as Mock).mockResolvedValue(testProfileDataVerified);
         });
 
         test('renders the call to action correctly', async () => {
@@ -70,8 +60,7 @@ describe("test the WeightCard component", () => {
             );
 
             // Assert
-            expect(useBodyWeightQuery).toHaveBeenCalled();
-            expect(screen.getByText('nothingHereYet')).toBeInTheDocument();
+            expect(await screen.findByText('nothingHereYet')).toBeInTheDocument();
             expect(screen.getByText('nothingHereYetAction')).toBeInTheDocument();
             expect(screen.getByText('add')).toBeInTheDocument();
         });
