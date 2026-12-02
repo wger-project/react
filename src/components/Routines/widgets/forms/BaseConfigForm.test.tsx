@@ -5,6 +5,7 @@ import {
     ConfigDetailsRequirementsField,
     SlotBaseConfigValueField
 } from '@/components/Routines/widgets/forms/BaseConfigForm';
+import { ApiPath } from "@/core/lib/consts";
 import { getTestQueryClient } from "@/tests/queryClient";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from '@testing-library/react';
@@ -44,9 +45,21 @@ describe('EntryDetailsField Component', () => {
         deleteMutation.mockResolvedValue(undefined);
     });
 
-    const testConfigTypes = ['weight', 'max-weight', 'reps', 'max-reps', 'sets', 'rest', 'max-rest', 'rir'] as const;
+    // The url is the only thing that tells the types apart on the server
+    const testConfigTypes = [
+        { type: 'weight', path: ApiPath.WEIGHT_CONFIG },
+        { type: 'max-weight', path: ApiPath.MAX_WEIGHT_CONFIG },
+        { type: 'reps', path: ApiPath.REPETITIONS_CONFIG },
+        { type: 'max-reps', path: ApiPath.MAX_REPS_CONFIG },
+        { type: 'sets', path: ApiPath.NR_OF_SETS_CONFIG },
+        { type: 'max-sets', path: ApiPath.MAX_NR_OF_SETS_CONFIG },
+        { type: 'rest', path: ApiPath.REST_CONFIG },
+        { type: 'max-rest', path: ApiPath.MAX_REST_CONFIG },
+        { type: 'rir', path: ApiPath.RIR_CONFIG },
+        { type: 'max-rir', path: ApiPath.MAX_RIR_CONFIG },
+    ] as const;
 
-    testConfigTypes.forEach((type) => {
+    testConfigTypes.forEach(({ type, path }) => {
         describe(`for type ${type}`, () => {
             test('calls editQuery.mutate with correct data when entry exists', async () => {
 
@@ -78,7 +91,7 @@ describe('EntryDetailsField Component', () => {
 
                     slot_entry: slotEntryId,
                     value: 52,
-                }, expect.any(String));
+                }, path);
                 expect(deleteMutation).toHaveBeenCalledTimes(0);
             });
 
@@ -102,7 +115,7 @@ describe('EntryDetailsField Component', () => {
                     operation: OPERATION_REPLACE,
                     step: 'abs',
                     requirements: null,
-                }, expect.any(String));
+                }, path);
                 expect(editMutation).toHaveBeenCalledTimes(0);
                 expect(deleteMutation).toHaveBeenCalledTimes(0);
             });
@@ -132,7 +145,7 @@ describe('EntryDetailsField Component', () => {
                 await waitFor(() => expect(deleteMutation).toHaveBeenCalledTimes(1));
                 expect(addMutation).toHaveBeenCalledTimes(0);
                 expect(editMutation).toHaveBeenCalledTimes(0);
-                expect(deleteMutation).toHaveBeenCalledWith(mockConfig.id, expect.any(String));
+                expect(deleteMutation).toHaveBeenCalledWith(mockConfig.id, path);
             });
         });
     });
@@ -147,7 +160,7 @@ describe('EntryDetailsField Component', () => {
 
         await user.type(screen.getByTestId('weight-field'), '2,5');
 
-        await waitFor(() => expect(addMutation).toHaveBeenLastCalledWith(expect.objectContaining({ value: 2.5 }), expect.any(String)));
+        await waitFor(() => expect(addMutation).toHaveBeenLastCalledWith(expect.objectContaining({ value: 2.5 }), ApiPath.WEIGHT_CONFIG));
     });
 
     test('refuses a decimal for an integer field', async () => {
