@@ -486,7 +486,15 @@
         "filterNutriscoreNoFilter": "Без фільтра",
         "filterNutriscoreOrBetter": "{{grade}} або краще",
         "filterNutriscore": "Фільтр Nutri-Score",
-        "changeIngredient": "Вибрати інший інгредієнт"
+        "changeIngredient": "Вибрати інший інгредієнт",
+        "logMeal": "Записати прийом їжі у щоденник харчування",
+        "ingredient": "Інгредієнт",
+        "selectMealToLog": "Виберіть прийом їжі для запису у щоденник харчування",
+        "noMealsDefined": "У вашому поточному плані харчування не визначено жодного прийому їжі",
+        "portion": "Порція",
+        "adjustedNutrition": "Харчова цінність для цієї порції",
+        "pastDateRequired": "Виберіть дату й час, що не пізніші за поточні.",
+        "noIngredientsDefined": "Інгредієнти ще не додано"
     },
     "timeOfDay": "Час доби",
     "close": "Закрити",
