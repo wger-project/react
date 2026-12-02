@@ -112,7 +112,6 @@ describe('SessionForm', () => {
     test('updates the form values when a session is found', async () => {
 
         // Arrange
-        const date = DateTime.now();
         const formattedDate = new Date().toLocaleDateString(
             'en-us',
             { year: 'numeric', month: '2-digit', day: '2-digit' }

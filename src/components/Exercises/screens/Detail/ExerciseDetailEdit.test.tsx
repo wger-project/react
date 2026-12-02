@@ -24,9 +24,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from "@testing-library/user-event";
 import type { Mock } from 'vitest';
-import { Exercise } from "../../models/exercise";
-import { ExerciseImage } from "../../models/image";
-import { Translation } from "../../models/translation";
+import { Exercise } from "@/components/Exercises/models/exercise";
+import { ExerciseImage } from "@/components/Exercises/models/image";
+import { Translation } from "@/components/Exercises/models/translation";
 
 // It seems we run into a timeout when running the tests on GitHub actions
 vi.setConfig({ testTimeout: 15000 });
