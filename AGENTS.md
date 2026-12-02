@@ -81,9 +81,8 @@ components/<Domain>/
   as in the app. For components and `queries/` hooks that is the `api/` function (e.g.
   `vi.mock('@/components/Exercises/api/language')`), rendered with a real query client so `select`, `enabled` and
   loading states run too. Tests of `api/` functions and `core/lib/requests` mock axios, they test the request and
-  the response parsing. Mocks of a `queries/` module break whenever a child component starts using another hook; the
-  existing ones are legacy, convert them when you touch the test. The test setup fails every test that sends a real
-  HTTP request.
+  the response parsing. Don't mock a `queries/` module, such mocks break whenever a child component starts using
+  another hook. The test setup fails every test that sends a real HTTP request.
 - **Query client in tests:** a fresh `getTestQueryClient()` from `src/tests/queryClient` per test, created in
   `beforeEach` or in the test, never shared at module level. Queries resolve asynchronously: wait with
   `findBy`/`waitFor`, and give every mocked `api/` function the component calls a resolved value (an auto-mocked one
