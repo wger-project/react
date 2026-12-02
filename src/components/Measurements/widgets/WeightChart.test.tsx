@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from '@testing-library/react';
 import React from 'react';
 import { describe, expect, test } from 'vitest';
+import { hoverChart } from "@/tests/charts";
 import { getTestQueryClient } from "@/tests/queryClient";
 import { WeightChart } from "./WeightChart";
 
@@ -12,40 +13,51 @@ beforeEach(() => {
     queryClient = getTestQueryClient();
 });
 
-// See https://github.com/maslianok/react-resize-detector#testing-with-enzyme-and-jest
-// Recharts only paints SVG content once a ResizeObserver entry reports real
-// dimensions, which neither happy-dom nor jsdom provide. We therefore only
-// assert the chart mounts; the EMA logic is covered in ema.test.ts.
-
+// The fixtures are years old, so the whole history is drawn, not the default range
 const renderChart = (weights: MeasurementEntry[], height?: number) =>
     render(
         <QueryClientProvider client={queryClient}>
-            <WeightChart weights={weights} unit="kg" categoryUnit="kg" height={height} />
+            <WeightChart weights={weights} unit="kg" categoryUnit="kg" height={height} range="all" />
         </QueryClientProvider>
     );
 
+const lines = (container: HTMLElement) => container.querySelectorAll('.recharts-line');
+
 describe("WeightChart", () => {
-    test('mounts with weight data', () => {
-        renderChart([
+    test('draws the weights with their mean', async () => {
+        const { container } = renderChart([
             makeWeightEntry(new Date('2021-12-10'), 80, { id: 'd-1' }),
             makeWeightEntry(new Date('2021-12-20'), 90, { id: 'd-2' }),
         ]);
+
+        expect(lines(container).length).toBeGreaterThan(0);
+        expect(screen.getByText(/mean: 85/)).toBeInTheDocument();
+        expect(await hoverChart(container, 1)).toContain('measurements.indicatorRaw: 90');
     });
 
-    test('mounts with empty data', () => {
-        renderChart([]);
+    test('says there is no data without any weights', () => {
+        const { container } = renderChart([]);
+
+        expect(screen.getByText('measurements.noDataAvailable')).toBeInTheDocument();
+        expect(lines(container)).toHaveLength(0);
     });
 
-    test('mounts with a single entry', () => {
-        renderChart([makeWeightEntry(new Date('2021-12-10'), 80, { id: 'd-1' })]);
+    test('draws a single weight', async () => {
+        const { container } = renderChart([makeWeightEntry(new Date('2021-12-10'), 80, { id: 'd-1' })]);
+
+        expect(lines(container).length).toBeGreaterThan(0);
+        expect(await hoverChart(container)).toContain('measurements.indicatorRaw: 80');
     });
 
-    test('mounts with unsorted data', () => {
-        renderChart([
+    test('draws unsorted weights in date order', async () => {
+        const { container } = renderChart([
             makeWeightEntry(new Date('2021-12-20'), 90, { id: 'd-2' }),
             makeWeightEntry(new Date('2021-12-10'), 80, { id: 'd-1' }),
             makeWeightEntry(new Date('2021-12-15'), 85, { id: 'd-3' }),
         ]);
+
+        expect(await hoverChart(container, 0)).toContain('measurements.indicatorRaw: 80');
+        expect(await hoverChart(container, 1)).toContain('measurements.indicatorRaw: 90');
     });
 
     test('draws the day the range starts on whole', () => {
@@ -76,13 +88,15 @@ describe("WeightChart", () => {
     });
 
     test('respects the height prop', () => {
-        renderChart(
+        const { container } = renderChart(
             [
                 makeWeightEntry(new Date('2021-12-10'), 80, { id: 'd-1' }),
                 makeWeightEntry(new Date('2021-12-20'), 85, { id: 'd-2' }),
             ],
             500,
         );
+
+        expect(container.querySelector('.recharts-wrapper')).toHaveStyle({ height: '500px' });
     });
 });
 

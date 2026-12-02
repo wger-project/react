@@ -2,6 +2,7 @@ import { createTheme, ThemeProvider } from "@mui/material";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { CategorySeed, mockChartQueries } from "@/tests/chartQueries";
+import { hoverChart } from "@/tests/charts";
 import { getTestQueryClient } from "@/tests/queryClient";
 import { MeasurementCategory, MetricType } from "@/components/Measurements/models/Category";
 import { MeasurementEntry } from "@/components/Measurements/models/Entry";
@@ -15,15 +16,6 @@ beforeEach(() => {
 });
 
 vi.mock("@/components/Measurements/api/measurements");
-
-/**
- * Waits until the chart has its data, before asserting what it does not show.
- * React Query tells its observers a tick after the data arrived.
- */
-const settled = async () => {
-    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
-    await act(() => new Promise(resolve => setTimeout(resolve, 0)));
-};
 
 /** The chart reads its points from the aggregated queries, not as entries */
 const renderChart = (element: React.ReactElement, seeds: CategorySeed[]) => {
@@ -39,50 +31,86 @@ const entry = (id: string, date: Date, value: number) =>
 const seed = (category: MeasurementCategory, entries: MeasurementEntry[] = []): CategorySeed =>
     ({ category: category, entries: entries });
 
-// Recharts only paints SVG content once a ResizeObserver entry reports real
-// dimensions, which jsdom does not provide. We therefore only assert the
-// charts mount; the aggregation logic is covered separately below.
+/** The bars and lines recharts drew; happy-dom renders the SVG, it only lays nothing out */
+const bars = (container: HTMLElement) => container.querySelectorAll('.recharts-bar-rectangle');
+const lines = (container: HTMLElement) => container.querySelectorAll('.recharts-line');
+
 describe('MeasurementChart', () => {
-    test('mounts a line chart for a custom category', async () => {
+    test('draws a line chart for a custom category', async () => {
         const category = new MeasurementCategory('c-1', 'Biceps', 'cm');
 
-        renderChart(<MeasurementChart category={category} />, [seed(category, [
+        const { container } = renderChart(<MeasurementChart category={category} range="all" />, [seed(category, [
             entry('d-1', new Date(2023, 1, 1), 30),
             entry('d-2', new Date(2023, 1, 2), 31),
         ])]);
+
+        await waitFor(() => expect(lines(container).length).toBeGreaterThan(0));
+        expect(bars(container)).toHaveLength(0);
+        expect(await hoverChart(container)).toContain('30 cm');
     });
 
-    test('mounts a bar chart for a summed-per-day category', async () => {
+    test('draws one bar per day for a summed-per-day category', async () => {
         const category = new MeasurementCategory('c-1', 'Steps', 'steps', 'steps');
 
-        renderChart(<MeasurementChart category={category} />, [seed(category, [
+        const { container } = renderChart(<MeasurementChart category={category} range="all" />, [seed(category, [
             entry('d-1', new Date(2023, 1, 1, 8), 4000),
             entry('d-2', new Date(2023, 1, 1, 18), 6000),
         ])]);
+
+        await waitFor(() => expect(bars(container)).toHaveLength(1));
+        expect(lines(container)).toHaveLength(0);
+        // The server condenses a summed metric to the day's total
+        expect(await hoverChart(container)).toContain('10,000');
     });
 
-    test('mounts with no entries', async () => {
+    test('says there is no data instead of drawing an empty chart', async () => {
         const empty = new MeasurementCategory('c-1', 'Biceps', 'cm');
         const emptySummed = new MeasurementCategory('c-2', 'Steps', 'steps', 'steps');
 
-        renderChart(<MeasurementChart category={empty} />, [seed(empty)]);
-        renderChart(<MeasurementChart category={emptySummed} />, [seed(emptySummed)]);
+        renderChart(<MeasurementChart category={empty} range="all" />, [seed(empty)]);
+        renderChart(<MeasurementChart category={emptySummed} range="all" />, [seed(emptySummed)]);
+
+        expect(await screen.findAllByText('measurements.noDataAvailable')).toHaveLength(2);
     });
 
-    test('mounts a combined chart for a group', async () => {
+    test('draws the readings of a two-component group as range bars', async () => {
         const group = new MeasurementCategory('g-1', 'Blood pressure', 'mmHg');
         const systolic = new MeasurementCategory('c-sys', 'Systolic', 'mmHg', 'blood_pressure', false, 'g-1');
         const diastolic = new MeasurementCategory('c-dia', 'Diastolic', 'mmHg', 'blood_pressure', false, 'g-1');
         group.children = [systolic, diastolic];
 
-        renderChart(<MeasurementChart category={group} />, [
+        const { container } = renderChart(<MeasurementChart category={group} range="all" />, [
             seed(group),
             seed(systolic, [
                 new MeasurementEntry('d-1', 'c-sys', new Date(2023, 1, 1, 8), 120, ''),
                 new MeasurementEntry('d-2', 'c-sys', new Date(2023, 1, 2, 8), 125, ''),
             ]),
-            seed(diastolic, [new MeasurementEntry('d-3', 'c-dia', new Date(2023, 1, 1, 8), 80, '')]),
+            seed(diastolic, [
+                new MeasurementEntry('d-3', 'c-dia', new Date(2023, 1, 1, 8), 80, ''),
+                new MeasurementEntry('d-4', 'c-dia', new Date(2023, 1, 2, 8), 85, ''),
+            ]),
         ]);
+
+        await waitFor(() => expect(bars(container)).toHaveLength(2));
+        expect(lines(container)).toHaveLength(0);
+        // Quoted high over low, the way a blood pressure reading is written
+        expect(await hoverChart(container)).toContain('120/80 mmHg');
+    });
+
+    test('draws a group whose readings do not pair up as a line per component', async () => {
+        const group = new MeasurementCategory('g-1', 'Blood pressure', 'mmHg');
+        const systolic = new MeasurementCategory('c-sys', 'Systolic', 'mmHg', 'blood_pressure', false, 'g-1');
+        const diastolic = new MeasurementCategory('c-dia', 'Diastolic', 'mmHg', 'blood_pressure', false, 'g-1');
+        group.children = [systolic, diastolic];
+
+        const { container } = renderChart(<MeasurementChart category={group} range="all" />, [
+            seed(group),
+            seed(systolic, [new MeasurementEntry('d-1', 'c-sys', new Date(2023, 1, 1, 8), 120, '')]),
+            seed(diastolic, [new MeasurementEntry('d-2', 'c-dia', new Date(2023, 1, 2, 8), 80, '')]),
+        ]);
+
+        await waitFor(() => expect(lines(container)).toHaveLength(2));
+        expect(bars(container)).toHaveLength(0);
     });
 
     test('draws a heatmap when the category asks for one', async () => {
@@ -132,12 +160,12 @@ describe('MeasurementChart', () => {
     test('a summed metric has no level to change, so no overall change', async () => {
         const category = new MeasurementCategory('c-1', 'Steps', 'steps', 'steps', false, null, 0, 'delta');
 
-        renderChart(<MeasurementChart category={category} range="all" />, [seed(category, [
+        const { container } = renderChart(<MeasurementChart category={category} range="all" />, [seed(category, [
             entry('d-1', new Date(2026, 0, 5), 4000),
             entry('d-2', new Date(2026, 0, 12), 6000),
         ])]);
-        await settled();
 
+        await waitFor(() => expect(bars(container).length).toBeGreaterThan(0));
         expect(screen.queryByText(/overallChangeWeight/)).not.toBeInTheDocument();
     });
 
@@ -210,12 +238,12 @@ describe('MeasurementChart', () => {
             'c-1', 'Biceps', 'cm', 'custom', false, null, 0, 'distribution',
         );
 
-        renderChart(<MeasurementChart category={category} range="all" />, [seed(category, [
+        const { container } = renderChart(<MeasurementChart category={category} range="all" />, [seed(category, [
             entry('d-1', new Date(2026, 0, 5), 30),
             entry('d-2', new Date(2026, 0, 12), 31),
         ])]);
 
-        await settled();
+        await waitFor(() => expect(lines(container).length).toBeGreaterThan(0));
         expect(screen.queryByRole('img')).not.toBeInTheDocument();
     });
 
@@ -226,7 +254,7 @@ describe('MeasurementChart', () => {
             'c-1', 'Steps', 'steps', 'steps', false, null, 0, 'distribution',
         );
 
-        renderChart(<MeasurementChart category={category} range="all" />, [seed(category,
+        const { container } = renderChart(<MeasurementChart category={category} range="all" />, [seed(category,
             Array.from(
                 { length: 30 },
                 (_, i) => entry(
@@ -237,7 +265,8 @@ describe('MeasurementChart', () => {
             ),
         )]);
 
-        await settled();
+        // The daily totals as bars instead
+        await waitFor(() => expect(bars(container)).toHaveLength(4));
         expect(screen.queryByRole('img')).not.toBeInTheDocument();
     });
 
@@ -246,16 +275,16 @@ describe('MeasurementChart', () => {
         // falls back to the derived chart instead of being drawn anyway
         const category = new MeasurementCategory('c-1', 'Biceps', 'cm', 'custom', false, null, 0, 'bar');
 
-        renderChart(
+        const { container } = renderChart(
             <MeasurementChart category={category} range="all" />,
             [seed(category, [entry('d-1', new Date(2023, 1, 1), 30)])],
         );
 
-        await settled();
-        expect(screen.queryByRole('img')).not.toBeInTheDocument();
+        await waitFor(() => expect(lines(container).length).toBeGreaterThan(0));
+        expect(bars(container)).toHaveLength(0);
     });
 
-    test('mounts a stacked chart for a sleep group', async () => {
+    test('stacks the stages of a sleep group into one bar per night', async () => {
         const group = new MeasurementCategory('g-s', 'Sleep', 'min', 'sleep');
         const stage = (id: string, name: string, type: MetricType, value: number) => seed(
             new MeasurementCategory(id, name, 'min', type, false, 'g-s'),
@@ -268,6 +297,14 @@ describe('MeasurementChart', () => {
         ];
         group.children = stages.map(stage => stage.category);
 
-        renderChart(<MeasurementChart category={group} />, [seed(group), ...stages]);
+        const { container } = renderChart(<MeasurementChart category={group} range="all" />, [seed(group), ...stages]);
+
+        // A segment per stage; the total is the whole bar, not a part of it
+        await waitFor(() => expect(bars(container)).toHaveLength(2));
+        const tooltip = await hoverChart(container);
+        expect(tooltip).toContain('2:30 h');
+        expect(tooltip).toContain('sleep_deep: 1:30');
+        expect(tooltip).toContain('sleep_rem: 1:00');
+        expect(tooltip).not.toContain('sleep_total');
     });
 });

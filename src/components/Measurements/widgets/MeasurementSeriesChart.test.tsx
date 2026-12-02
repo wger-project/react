@@ -1,4 +1,5 @@
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
+import { hoverChart } from "@/tests/charts";
 import { ChartPoint, ChartSeries } from "@/components/Measurements/charts/series";
 import { bandData, MeasurementSeriesChart } from "@/components/Measurements/widgets/MeasurementSeriesChart";
 import React from 'react';
@@ -41,29 +42,41 @@ describe('bandData', () => {
     });
 });
 
-// Recharts only paints SVG content once a ResizeObserver entry reports real
-// dimensions, which jsdom does not provide, so we only assert it mounts
 describe('MeasurementSeriesChart', () => {
-    test('mounts the values with their average and trend', () => {
-        render(<MeasurementSeriesChart
+    test('draws the values with their average and trend', async () => {
+        const { container } = render(<MeasurementSeriesChart
             series={[
                 series('raw', [plain(1, 10), plain(2, 20)]),
                 series('average', [plain(1, 10), plain(2, 15)]),
                 series('trend', [plain(1, 10), plain(2, 12)]),
             ]}
             unit="cm" />);
+
+        expect(container.querySelectorAll('.recharts-line')).toHaveLength(3);
+        const tooltip = await hoverChart(container, 1);
+        expect(tooltip).toContain('measurements.indicatorRaw: 20 cm');
+        expect(tooltip).toContain('measurements.indicatorAvg: 15 cm');
+        expect(tooltip).toContain('measurements.indicatorTrend: 12 cm');
     });
 
-    test('mounts the components of a group', () => {
-        render(<MeasurementSeriesChart
+    test('draws a line per component of a group, named after it', async () => {
+        const { container } = render(<MeasurementSeriesChart
             series={[
                 series('component', [plain(1, 120)], 'Systolic'),
                 series('component', [plain(1, 80)], 'Diastolic'),
             ]}
             unit="mmHg" />);
+
+        expect(container.querySelectorAll('.recharts-line')).toHaveLength(2);
+        const tooltip = await hoverChart(container);
+        expect(tooltip).toContain('Systolic: 120 mmHg');
+        expect(tooltip).toContain('Diastolic: 80 mmHg');
     });
 
-    test('mounts without any series', () => {
-        render(<MeasurementSeriesChart series={[]} unit="cm" />);
+    test('says there is no data without any series', () => {
+        const { container } = render(<MeasurementSeriesChart series={[]} unit="cm" />);
+
+        expect(screen.getByText('measurements.noDataAvailable')).toBeInTheDocument();
+        expect(container.querySelector('.recharts-wrapper')).toBeNull();
     });
 });
