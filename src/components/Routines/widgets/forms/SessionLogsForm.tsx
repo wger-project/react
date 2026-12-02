@@ -1,9 +1,8 @@
 import {
     Exercise,
-    getLanguageByShortName,
     Language,
     NameAutocompleter,
-    useLanguageQuery
+    useCurrentLanguageQuery
 } from "@/components/Exercises";
 import { RIR_VALUES_SELECT } from "@/components/Routines/models/BaseConfig";
 import { LogEntryForm } from "@/components/Routines/models/WorkoutLog";
@@ -74,7 +73,7 @@ export const SessionLogsForm = (
         saveSession
     }: SessionLogsFormProps) => {
 
-    const { t, i18n } = useTranslation();
+    const { t } = useTranslation();
     const routineQuery = useRoutineDetailQuery(routineId);
     // Until the day's sessions are loaded and one is picked there is nothing to save into
     const {
@@ -83,15 +82,8 @@ export const SessionLogsForm = (
         isLoading: isLoadingSessions
     } = useSessionOfDay(routineId, dayId, selectedDate, chosenSessionId);
     const canSave = !isLoadingSessions && !sessionNeedsChoice(sessions, session, chosenSessionId);
-    const languageQuery = useLanguageQuery();
+    const language = useCurrentLanguageQuery().data;
 
-    let language = undefined;
-    if (languageQuery.isSuccess) {
-        language = getLanguageByShortName(
-            i18n.language,
-            languageQuery.data!
-        );
-    }
 
     if (routineQuery.isLoading) {
         return <LoadingPlaceholder />;

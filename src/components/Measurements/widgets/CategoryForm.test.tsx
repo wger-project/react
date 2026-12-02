@@ -21,7 +21,7 @@ vi.mock("@/components/User");
 // network for the language list and for every exercise a chip names
 vi.mock("@/components/Exercises", async (importOriginal) => ({
     ...await importOriginal<typeof import("@/components/Exercises")>(),
-    useLanguageQuery: vi.fn(() => ({ isSuccess: true, data: [] })),
+    useCurrentLanguageQuery: vi.fn(() => ({ isSuccess: true, data: undefined })),
     useExercisesDetailQueries: vi.fn((ids: number[]) => {
         const names: Record<number, string> = { 73: 'Bench press', 615: 'Squats', 184: 'Deadlifts' };
         return ids.map(id => ({
@@ -38,7 +38,7 @@ vi.mock("@/components/Exercises", async (importOriginal) => ({
 // The autocompleter reads the language list from the module directly
 vi.mock("@/components/Exercises/queries", async (importOriginal) => ({
     ...await importOriginal<typeof import("@/components/Exercises/queries")>(),
-    useLanguageQuery: vi.fn(() => ({ isSuccess: true, data: [] })),
+    useCurrentLanguageQuery: vi.fn(() => ({ isSuccess: true, data: undefined })),
 }));
 
 // an entry-free category, eligible as a group parent

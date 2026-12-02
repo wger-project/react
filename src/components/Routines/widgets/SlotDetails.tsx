@@ -1,4 +1,4 @@
-import { Exercise, getLanguageByShortName, NameAutocompleter, useLanguageQuery } from "@/components/Exercises";
+import { Exercise, NameAutocompleter, useCurrentLanguageQuery } from "@/components/Exercises";
 import { BaseConfig } from "@/components/Routines/models/BaseConfig";
 import { Slot } from "@/components/Routines/models/Slot";
 import { SlotEntry } from "@/components/Routines/models/SlotEntry";
@@ -80,12 +80,12 @@ export const SlotEntryDetails = (props: {
     total: number,
     isGrouped?: boolean,
 }) => {
-    const { t, i18n } = useTranslation();
+    const { t } = useTranslation();
 
     const [editExercise, setEditExercise] = useState(false);
     const toggleEditExercise = () => setEditExercise(!editExercise);
 
-    const languageQuery = useLanguageQuery();
+    const language = useCurrentLanguageQuery().data;
     const editSlotEntryQuery = useEditSlotEntryQuery(props.routineId);
     const deleteSlotEntryQuery = useDeleteSlotEntryQuery(props.routineId);
 
@@ -100,13 +100,6 @@ export const SlotEntryDetails = (props: {
         setEditExercise(false);
     };
 
-    let language = undefined;
-    if (languageQuery.isSuccess) {
-        language = getLanguageByShortName(
-            i18n.language,
-            languageQuery.data!
-        );
-    }
 
     const getForm = () => (props.simpleMode
             ? <React.Fragment>

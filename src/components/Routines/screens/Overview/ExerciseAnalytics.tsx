@@ -5,7 +5,7 @@ import {
     TextField, Tooltip, Typography,
 } from "@mui/material";
 import Grid from '@mui/material/Grid';
-import { getLanguageByShortName, useLanguageQuery } from "@/components/Exercises";
+import { useCurrentLanguageQuery } from "@/components/Exercises";
 import { ChartRange, ChartRangeSelector } from "@/components/Measurements";
 import {
     aggregateAnalytics, analyticsDateFilter, AnalyticsMetric, AnalyticsUnit,
@@ -36,11 +36,10 @@ export const ExerciseAnalytics = () => {
     const [muscle, setMuscle] = useState<Option | null>(null);
     const [table, setTable] = useState(false);
     const query = useExerciseAnalyticsQuery(analyticsDateFilter(range));
-    const languages = useLanguageQuery();
+    const language = useCurrentLanguageQuery().data;
     const logs = query.data ?? EMPTY_LOGS;
 
     const options = useMemo(() => {
-        const language = getLanguageByShortName(i18n.language, languages.data ?? []);
         const exercises = new Map<number, Option>();
         const muscles = new Map<number, Option>();
         for (const log of logs) {
@@ -54,7 +53,7 @@ export const ExerciseAnalytics = () => {
         }
         const byName = (a: Option, b: Option) => a.name.localeCompare(b.name, i18n.language);
         return { exercises: [...exercises.values()].sort(byName), muscles: [...muscles.values()].sort(byName) };
-    }, [logs, languages.data, i18n.language]);
+    }, [logs, language, i18n.language]);
 
     const result = useMemo(() => aggregateAnalytics(logs, metric, {
         exerciseId: exercise?.id ?? null, muscleId: muscle?.id ?? null,

@@ -3,7 +3,7 @@ import {
     useDeleteExerciseQuery,
     useDeleteExerciseTranslationQuery,
     useFetchExerciseQuery,
-    useLanguageQuery,
+    useCurrentLanguageQuery,
     useSearchExerciseTranslationsQuery,
 } from "@/components/Exercises/queries";
 import { ExerciseDeleteDialog } from "@/components/Exercises/screens/Detail/Head/ExerciseDeleteDialog";
@@ -11,8 +11,8 @@ import { searchResponse } from "@/tests/exercises/searchResponse";
 import {
     testExerciseBenchPress,
     testExerciseSquats,
-    testLanguageGerman,
-    testLanguages
+    testLanguageEnglish,
+    testLanguageGerman
 } from "@/tests/exerciseTestdata";
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from "@testing-library/user-event";
@@ -46,7 +46,7 @@ describe("Test the ExerciseDeleteDialog component", () => {
         (useDeleteExerciseTranslationQuery as Mock).mockImplementation(() => ({ mutateAsync: deleteTranslationMock }));
         (useFetchExerciseQuery as Mock).mockImplementation(() => fetchExerciseMock);
         (useSearchExerciseTranslationsQuery as Mock).mockImplementation(() => searchExerciseTranslations);
-        (useLanguageQuery as Mock).mockImplementation(() => ({ isSuccess: true, data: testLanguages }));
+        (useCurrentLanguageQuery as Mock).mockImplementation(() => ({ isSuccess: true, data: testLanguageEnglish }));
     });
 
     function renderWidget() {

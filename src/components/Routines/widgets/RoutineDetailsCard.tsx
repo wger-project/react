@@ -1,9 +1,8 @@
 import {
     Exercise,
     ExerciseImageAvatar,
-    getLanguageByShortName,
     Language,
-    useLanguageQuery
+    useCurrentLanguageQuery
 } from "@/components/Exercises";
 import { Day, getDayName } from "@/components/Routines/models/Day";
 import { RoutineDayData } from "@/components/Routines/models/RoutineDayData";
@@ -95,16 +94,8 @@ export function SetConfigDataDetails(props: {
     showExercise: boolean,
 }) {
 
-    const { t, i18n } = useTranslation();
-    const languageQuery = useLanguageQuery();
-
-    let language: Language | undefined = undefined;
-    if (languageQuery.isSuccess) {
-        language = getLanguageByShortName(
-            i18n.language,
-            languageQuery.data!
-        );
-    }
+    const { t } = useTranslation();
+    const language = useCurrentLanguageQuery().data;
 
     return (
         <Grid container
@@ -188,16 +179,8 @@ function SlotDataList(props: { slotData: SlotData }) {
  */
 function SlotEntryList(props: { slot: Slot }) {
 
-    const { t, i18n } = useTranslation();
-    const languageQuery = useLanguageQuery();
-
-    let language: Language | undefined = undefined;
-    if (languageQuery.isSuccess) {
-        language = getLanguageByShortName(
-            i18n.language,
-            languageQuery.data!
-        );
-    }
+    const { t } = useTranslation();
+    const language = useCurrentLanguageQuery().data;
 
     return (
         <Grid

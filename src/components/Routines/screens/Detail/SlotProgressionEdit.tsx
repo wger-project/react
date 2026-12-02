@@ -1,4 +1,4 @@
-import { getLanguageByShortName, Language, useLanguageQuery } from "@/components/Exercises";
+import { useCurrentLanguageQuery } from "@/components/Exercises";
 import { Slot } from "@/components/Routines/models/Slot";
 import { useRoutineDetailQuery } from "@/components/Routines/queries";
 import { ProgressionForm } from "@/components/Routines/widgets/forms/ProgressionForm";
@@ -19,7 +19,7 @@ export const SlotProgressionEdit = () => {
     const routineId = params.routineId ? parseInt(params.routineId) : -1;
     const slotId = params.slotId ? parseInt(params.slotId) : -1;
     const routineQuery = useRoutineDetailQuery(routineId);
-    const languageQuery = useLanguageQuery();
+    const language = useCurrentLanguageQuery().data;
 
     if (routineQuery.isLoading) {
         return <LoadingPlaceholder />;
@@ -27,13 +27,6 @@ export const SlotProgressionEdit = () => {
 
     const routine = routineQuery.data!;
 
-    let language: Language | undefined = undefined;
-    if (languageQuery.isSuccess) {
-        language = getLanguageByShortName(
-            i18n.language,
-            languageQuery.data!
-        );
-    }
 
 
     let slot: Slot | null = null;

@@ -22,8 +22,7 @@ import {
 } from "@mui/material";
 import { SearchLanguageFilter } from "@/core/ui/Widgets/SearchLanguageFilter";
 import { Exercise } from "@/components/Exercises/models/exercise";
-import { getLanguageByShortName } from "@/components/Exercises/models/language";
-import { useLanguageQuery, useSearchExerciseTranslationsQuery } from "@/components/Exercises/queries";
+import { useCurrentLanguageQuery, useSearchExerciseTranslationsQuery } from "@/components/Exercises/queries";
 import { SERVER_URL } from "@/config";
 import debounce from "lodash/debounce";
 import * as React from "react";
@@ -43,10 +42,7 @@ type NameAutocompleterProps = {
 export function NameAutocompleter({ callback }: NameAutocompleterProps) {
     const [value, setValue] = React.useState<Exercise | null>(null);
     const [t, i18n] = useTranslation();
-    const languageQuery = useLanguageQuery();
-    const language = languageQuery.isSuccess
-        ? getLanguageByShortName(i18n.language, languageQuery.data)
-        : undefined;
+    const language = useCurrentLanguageQuery().data;
     const [inputValue, setInputValue] = React.useState("");
     const defaultLanguageFilter: SearchLanguageFilter = i18n.language === LANGUAGE_SHORT_ENGLISH
         ? "current"

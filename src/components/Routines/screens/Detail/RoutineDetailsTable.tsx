@@ -1,4 +1,4 @@
-import { getLanguageByShortName, Language, useLanguageQuery } from "@/components/Exercises";
+import { useCurrentLanguageQuery } from "@/components/Exercises";
 import { Day } from "@/components/Routines/models/Day";
 import { Routine } from "@/components/Routines/models/Routine";
 import { RoutineLogData } from "@/components/Routines/models/RoutineLogData";
@@ -134,20 +134,13 @@ export const RoutineTable = (props: {
     showLogs?: boolean,
     logData?: RoutineLogData[]
 }) => {
-    const { t, i18n } = useTranslation();
+    const { t } = useTranslation();
     const theme = useTheme();
 
-    const languageQuery = useLanguageQuery();
+    const language = useCurrentLanguageQuery().data;
     const showLogs = props.showLogs ?? false;
     const routineLogData = props.logData ?? [];
 
-    let language: Language | undefined = undefined;
-    if (languageQuery.isSuccess) {
-        language = getLanguageByShortName(
-            i18n.language,
-            languageQuery.data!
-        );
-    }
 
     const groupedLogs: { [key: number]: WorkoutLog[] } = {};
     for (const logData of routineLogData) {

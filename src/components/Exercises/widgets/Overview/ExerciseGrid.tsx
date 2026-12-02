@@ -1,10 +1,8 @@
 import Grid from '@mui/material/Grid';
 import { OverviewCard } from "@/components/Exercises/screens/Detail/OverviewCard";
 import { Exercise } from "@/components/Exercises/models/exercise";
-import { getLanguageByShortName, Language } from "@/components/Exercises/models/language";
-import { useLanguageQuery } from "@/components/Exercises/queries";
+import { useCurrentLanguageQuery } from "@/components/Exercises/queries";
 import React from "react";
-import { useTranslation } from "react-i18next";
 
 type ExerciseGridProps = {
     exercises: Exercise[];
@@ -12,17 +10,7 @@ type ExerciseGridProps = {
 
 export const ExerciseGrid = ({ exercises }: ExerciseGridProps) => {
 
-    const languageQuery = useLanguageQuery();
-
-    const { i18n } = useTranslation();
-
-    let currentUserLanguage: Language | undefined;
-    if (languageQuery.isSuccess) {
-        currentUserLanguage = getLanguageByShortName(
-            i18n.language,
-            languageQuery.data
-        );
-    }
+    const currentUserLanguage = useCurrentLanguageQuery().data;
 
     return (
         (<Grid container spacing={1}>

@@ -15,7 +15,7 @@ import Grid from "@mui/material/Grid";
 import { SelectChangeEvent } from '@mui/material/Select';
 import { LoadingPlaceholder } from "@/core/ui/LoadingWidget/LoadingWidget";
 import { WgerContainerFullWidth } from "@/core/ui/Widgets/Container";
-import { getLanguageByShortName, useLanguageQuery, useMusclesQuery } from "@/components/Exercises";
+import { useCurrentLanguageQuery, useMusclesQuery } from "@/components/Exercises";
 import { useRoutineDetailQuery } from "@/components/Routines/queries";
 import { useRoutineStatsQuery } from "@/components/Routines/queries/routines";
 import {
@@ -58,7 +58,7 @@ export const WorkoutStats = () => {
     // eslint-disable-next-line react-hooks/rules-of-hooks
     const musclesQuery = useMusclesQuery();
     // eslint-disable-next-line react-hooks/rules-of-hooks
-    const languageQuery = useLanguageQuery();
+    const languageQuery = useCurrentLanguageQuery();
 
 
     if (routineStatsQuery.isLoading || routineQuery.isLoading || musclesQuery.isLoading || languageQuery.isLoading) {
@@ -66,10 +66,7 @@ export const WorkoutStats = () => {
     }
 
     // TODO: find a better solution for this...
-    const language = getLanguageByShortName(
-        i18n.language,
-        languageQuery.data!
-    )!;
+    const language = languageQuery.data!;
 
     const routine = routineQuery.data!;
 

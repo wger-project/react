@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from "@testing-library/user-event";
-import { useLanguageQuery } from "@/components/Exercises";
+import { useCurrentLanguageQuery } from "@/components/Exercises";
 import {
     useAddRoutineLogsQuery,
     useRoutineDetailQuery,
@@ -9,7 +9,7 @@ import {
 import { WorkoutSession } from "@/components/Routines/models/WorkoutSession";
 import { SessionLogsForm } from '@/components/Routines/widgets/forms/SessionLogsForm';
 import { DateTime } from "luxon";
-import { testLanguages } from "@/tests/exerciseTestdata";
+import { testLanguageEnglish } from "@/tests/exerciseTestdata";
 import { testWorkoutSession } from "@/tests/workoutLogsRoutinesTestData";
 import { testRoutine1 } from "@/tests/workoutRoutinesTestData";
 import type { Mock } from 'vitest';
@@ -20,7 +20,7 @@ vi.mock("@/components/Routines/queries");
 
 describe('SessionLogsForm', () => {
 
-    const mockUseLanguageQuery = useLanguageQuery as Mock;
+    const mockUseCurrentLanguageQuery = useCurrentLanguageQuery as Mock;
     const mockAddLogsQuery = useAddRoutineLogsQuery as Mock;
     const mockRoutineDetailQuery = useRoutineDetailQuery as Mock;
     const mockUseSessionOfDay = useSessionOfDay as Mock;
@@ -39,9 +39,9 @@ describe('SessionLogsForm', () => {
             data: {},
             mutateAsync: mockMutateAsync,
         });
-        mockUseLanguageQuery.mockReturnValue({
+        mockUseCurrentLanguageQuery.mockReturnValue({
             isLoading: false,
-            data: testLanguages,
+            data: testLanguageEnglish,
         });
         mockUseSessionOfDay.mockReturnValue({
             sessions: [testWorkoutSession],
