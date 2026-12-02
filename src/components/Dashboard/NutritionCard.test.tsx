@@ -1,9 +1,13 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { getTestQueryClient } from "@/tests/queryClient";
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from "@testing-library/user-event";
 import { NutritionCard } from "@/components/Dashboard/NutritionCard";
+import { DiaryEntry } from "@/components/Nutrition";
+import { addNutritionalDiaryEntry } from "@/components/Nutrition/api/nutritionalDiary";
 import { getLastNutritionalPlan } from "@/components/Nutrition/api/nutritionalPlan";
-import { TEST_NUTRITIONAL_PLAN_1 } from "@/tests/nutritionTestdata";
+import { TEST_DIARY_ENTRY_1 } from "@/tests/nutritionDiaryTestdata";
+import { TEST_MEAL_1, TEST_MEAL_ITEM_1, TEST_NUTRITIONAL_PLAN_1 } from "@/tests/nutritionTestdata";
 import type { Mock } from 'vitest';
 
 vi.mock("@/components/Nutrition/api/nutritionalPlan");
@@ -42,6 +46,61 @@ describe("test the NutritionCard component", () => {
             expect(await screen.findByText('Second breakfast')).toBeInTheDocument();
             expect(screen.getByText('evening snack')).toBeInTheDocument();
             expect(screen.getByText('breakfast')).toBeInTheDocument();
+        });
+    });
+
+    describe("Logging a meal item from the card", () => {
+
+        beforeEach(() => {
+            (getLastNutritionalPlan as Mock).mockResolvedValue(TEST_NUTRITIONAL_PLAN_1);
+        });
+
+        /** Opens the first meal and clicks the log button of its first item */
+        const logFirstItem = async () => {
+            const user = userEvent.setup();
+            render(
+                <QueryClientProvider client={queryClient}>
+                    <NutritionCard />
+                </QueryClientProvider>
+            );
+
+            await user.click(await screen.findByText(TEST_MEAL_1.name));
+            const item = (await screen.findByText(TEST_MEAL_ITEM_1.ingredient!.name)).closest('li')!;
+            await user.click(within(item).getByRole('button', { name: 'nutrition.logThisMealItem' }));
+        };
+
+        test('logs the item with its amount, for the meal and plan, at the current time', async () => {
+            // Arrange
+            (addNutritionalDiaryEntry as Mock).mockResolvedValue(TEST_DIARY_ENTRY_1);
+            const before = new Date();
+
+            // Act
+            await logFirstItem();
+
+            // Assert
+            await waitFor(() => expect(addNutritionalDiaryEntry).toHaveBeenCalledTimes(1));
+            const entry: DiaryEntry = (addNutritionalDiaryEntry as Mock).mock.calls[0][0];
+            expect(entry.toJson()).toMatchObject({
+                plan: TEST_NUTRITIONAL_PLAN_1.id,
+                meal: TEST_MEAL_ITEM_1.mealId,
+                ingredient: TEST_MEAL_ITEM_1.ingredientId,
+                weight_unit: TEST_MEAL_ITEM_1.weightUnitId,
+                amount: String(TEST_MEAL_ITEM_1.amount),
+            });
+            expect(entry.datetime.getTime()).toBeGreaterThanOrEqual(before.getTime());
+            expect(entry.datetime.getTime()).toBeLessThanOrEqual(Date.now());
+            expect(await screen.findByText('nutrition.diaryEntrySaved')).toBeInTheDocument();
+        });
+
+        test('shows the error when the server rejects the entry', async () => {
+            // Arrange
+            (addNutritionalDiaryEntry as Mock).mockRejectedValue(new Error('the server said no'));
+
+            // Act
+            await logFirstItem();
+
+            // Assert
+            expect(await screen.findByText('the server said no')).toBeInTheDocument();
         });
     });
 
