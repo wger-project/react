@@ -7,11 +7,7 @@ import { getTestQueryClient } from "@/tests/queryClient";
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from "@testing-library/user-event";
 import { MeasurementEntry } from "@/components/Measurements/models/Entry";
-import {
-    useAddGroupEntriesQuery,
-    useAddMeasurementEntryQuery,
-    useEditMeasurementEntryQuery
-} from "@/components/Measurements/queries";
+import { addMeasurementEntry, editMeasurementEntry } from "@/components/Measurements/api/measurements";
 import type { Mock } from 'vitest';
 import { MeasurementCategory } from "@/components/Measurements/models/Category";
 import { EntryForm, GroupEntryForm } from "@/components/Measurements/widgets/EntryForm";
@@ -20,30 +16,21 @@ import { TEST_MEASUREMENT_CATEGORY_1, TEST_MEASUREMENT_ENTRIES_1 } from "@/tests
 
 vi.mock("@/components/Measurements/api/bodyWeight");
 
-vi.mock("@/components/Measurements/queries");
+vi.mock("@/components/Measurements/api/measurements");
 
 
 describe("Test the EntryForm component", () => {
-    const queryClient = getTestQueryClient();
-    let mutate = vi.fn();
-
     const renderComponent = (props: { entry?: MeasurementEntry, category: MeasurementCategory }) => {
         return render(
-            <QueryClientProvider client={queryClient}>
+            <QueryClientProvider client={getTestQueryClient()}>
                 <EntryForm {...props} />
             </QueryClientProvider>
         );
     };
 
     beforeEach(() => {
-        mutate = vi.fn();
-
-        (useEditMeasurementEntryQuery as Mock).mockImplementation(() => ({
-            mutate: mutate
-        }));
-        (useAddMeasurementEntryQuery as Mock).mockImplementation(() => ({
-            mutate: mutate
-        }));
+        (editMeasurementEntry as Mock).mockImplementation(async (entry: MeasurementEntry) => entry);
+        (addMeasurementEntry as Mock).mockImplementation(async (entry: MeasurementEntry) => entry);
     });
 
     afterEach(() => {
@@ -83,7 +70,7 @@ describe("Test the EntryForm component", () => {
         // Assert
         expect(submitButton).toBeInTheDocument();
         await user.click(submitButton);
-        expect(mutate).toHaveBeenCalledWith(MeasurementEntry.clone(entry, { value: 25 }), expect.anything());
+        await waitFor(() => expect(editMeasurementEntry).toHaveBeenCalledWith(MeasurementEntry.clone(entry, { value: 25 })));
     });
 
     test('Creating a new entry', async () => {
@@ -107,13 +94,13 @@ describe("Test the EntryForm component", () => {
         expect(submitButton).toBeInTheDocument();
         await user.click(submitButton);
         // The submit resolves asynchronously, so the fake clock has to advance first
-        await waitFor(() => expect(mutate).toHaveBeenCalledWith(new MeasurementEntry(
+        await waitFor(() => expect(addMeasurementEntry).toHaveBeenCalledWith(new MeasurementEntry(
             null,
             TEST_MEASUREMENT_CATEGORY_1.id!,
             fakeNow,
             42.42,
             'The Shiba Inu is a breed of hunting dog from Japan.',
-        ), expect.anything()));
+        )));
 
         vi.useRealTimers();
     });
@@ -149,9 +136,6 @@ describe("Test the EntryForm component", () => {
 });
 
 describe("Test the GroupEntryForm component", () => {
-    const queryClient = getTestQueryClient();
-    let mutate = vi.fn();
-
     const group = new MeasurementCategory('g-1', 'Blood pressure', 'mmHg', 'blood_pressure');
     group.children = [
         new MeasurementCategory('c-sys', 'Systolic', 'mmHg', 'blood_pressure_systolic', false, 'g-1'),
@@ -159,15 +143,12 @@ describe("Test the GroupEntryForm component", () => {
     ];
 
     beforeEach(() => {
-        mutate = vi.fn();
-        (useAddGroupEntriesQuery as Mock).mockImplementation(() => ({
-            mutate: mutate
-        }));
+        (addMeasurementEntry as Mock).mockImplementation(async (entry: MeasurementEntry) => entry);
     });
 
     test('renders one value field per child', () => {
         render(
-            <QueryClientProvider client={queryClient}>
+            <QueryClientProvider client={getTestQueryClient()}>
                 <GroupEntryForm group={group} />
             </QueryClientProvider>
         );
@@ -179,7 +160,7 @@ describe("Test the GroupEntryForm component", () => {
     test('submits one entry per child with a shared date', async () => {
         const user = userEvent.setup();
         render(
-            <QueryClientProvider client={queryClient}>
+            <QueryClientProvider client={getTestQueryClient()}>
                 <GroupEntryForm group={group} />
             </QueryClientProvider>
         );
@@ -188,8 +169,8 @@ describe("Test the GroupEntryForm component", () => {
         await user.type(screen.getByLabelText('measurements.metricTypes.blood_pressure_diastolic (mmHg)'), '80');
         await user.click(screen.getByRole('button', { name: 'submit' }));
 
-        expect(mutate).toHaveBeenCalledTimes(1);
-        const entries = mutate.mock.calls[0][0] as MeasurementEntry[];
+        await waitFor(() => expect(addMeasurementEntry).toHaveBeenCalledTimes(2));
+        const entries = (addMeasurementEntry as Mock).mock.calls.map(call => call[0] as MeasurementEntry);
         expect(entries.map(e => [e.category, e.value])).toStrictEqual([['c-sys', 120], ['c-dia', 80]]);
         expect(entries[0].date).toStrictEqual(entries[1].date);
     });
@@ -197,7 +178,7 @@ describe("Test the GroupEntryForm component", () => {
     test('does not submit while a value is missing', async () => {
         const user = userEvent.setup();
         render(
-            <QueryClientProvider client={queryClient}>
+            <QueryClientProvider client={getTestQueryClient()}>
                 <GroupEntryForm group={group} />
             </QueryClientProvider>
         );
@@ -205,6 +186,6 @@ describe("Test the GroupEntryForm component", () => {
         await user.type(screen.getByLabelText('measurements.metricTypes.blood_pressure_systolic (mmHg)'), '120');
         await user.click(screen.getByRole('button', { name: 'submit' }));
 
-        expect(mutate).not.toHaveBeenCalled();
+        expect(addMeasurementEntry).not.toHaveBeenCalled();
     });
 });

@@ -1,8 +1,8 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { MeasurementCategory } from "@/components/Measurements/models/Category";
 import { MeasurementEntry } from "@/components/Measurements/models/Entry";
-import { useLatestMeasurementEntriesQuery } from "@/components/Measurements/queries";
+import { getLatestMeasurementEntries } from "@/components/Measurements/api/measurements";
 import {
     CategoryLatestValue,
     latestHeadline
@@ -12,7 +12,7 @@ import { getTestQueryClient } from "@/tests/queryClient";
 import { TEST_MEASUREMENT_CATEGORY_1 } from "@/tests/measurementsTestData";
 import type { Mock } from 'vitest';
 
-vi.mock("@/components/Measurements/queries");
+vi.mock("@/components/Measurements/api/measurements");
 
 const entryFor = (categoryId: string, value: number, date: Date) =>
     new MeasurementEntry('11111111-1111-4111-8111-111111111111', categoryId, date, value, '');
@@ -98,66 +98,63 @@ describe("Test the CategoryLatestValue component", () => {
         </QueryClientProvider>
     );
 
-    test('shows the newest value with how long ago it was measured', () => {
+    test('shows the newest value with how long ago it was measured', async () => {
 
         // Arrange - measured today, so the phrasing holds in any test locale
-        (useLatestMeasurementEntriesQuery as Mock).mockImplementation(() => ({
-            data: [entryFor(TEST_MEASUREMENT_CATEGORY_1.id!, 42.5, new Date())]
-        }));
+        (getLatestMeasurementEntries as Mock).mockResolvedValue([entryFor(TEST_MEASUREMENT_CATEGORY_1.id!, 42.5, new Date())]);
 
         // Act
         renderComponent(TEST_MEASUREMENT_CATEGORY_1);
 
         // Assert - the decimal separator follows the runtime locale
-        expect(useLatestMeasurementEntriesQuery).toHaveBeenCalledWith([TEST_MEASUREMENT_CATEGORY_1.id]);
-        expect(screen.getByText(/42[.,]5 cm/)).toBeInTheDocument();
+        expect(getLatestMeasurementEntries).toHaveBeenCalledWith([TEST_MEASUREMENT_CATEGORY_1.id]);
+        expect(await screen.findByText(/42[.,]5 cm/)).toBeInTheDocument();
         expect(screen.getByText(/heute|today/i)).toBeInTheDocument();
     });
 
-    test('a group asks for its components', () => {
+    test('a group asks for its components', async () => {
 
         // Arrange - unpaired halves: the time still shows, a value would lie
-        (useLatestMeasurementEntriesQuery as Mock).mockImplementation(() => ({
-            data: [
+        (getLatestMeasurementEntries as Mock).mockResolvedValue([
                 entryFor('sys', 130, new Date()),
                 entryFor('dia', 82, new Date(2026, 6, 1)),
-            ]
-        }));
+            ]);
 
         // Act
         renderComponent(bloodPressureGroup());
 
         // Assert
-        expect(useLatestMeasurementEntriesQuery).toHaveBeenCalledWith(['sys', 'dia']);
+        expect(getLatestMeasurementEntries).toHaveBeenCalledWith(['sys', 'dia']);
+        expect(await screen.findByText(/heute|today/i)).toBeInTheDocument();
         expect(screen.queryByText(/mmHg/)).toBeNull();
-        expect(screen.getByText(/heute|today/i)).toBeInTheDocument();
     });
 
-    test('a group with a roll-up component asks for it alone', () => {
+    test('a group with a roll-up component asks for it alone', async () => {
 
         // Arrange - the sibling stages can hold several rows per day, so the
         // roll-up is queried by itself
-        (useLatestMeasurementEntriesQuery as Mock).mockImplementation(() => ({
-            data: [entryFor('total', 432, new Date())]
-        }));
+        (getLatestMeasurementEntries as Mock).mockResolvedValue([entryFor('total', 432, new Date())]);
 
         // Act
         renderComponent(sleepGroup());
 
         // Assert
-        expect(useLatestMeasurementEntriesQuery).toHaveBeenCalledWith(['total']);
-        expect(screen.getByText('7:12 h')).toBeInTheDocument();
+        expect(getLatestMeasurementEntries).toHaveBeenCalledWith(['total']);
+        expect(await screen.findByText('7:12 h')).toBeInTheDocument();
     });
 
-    test('renders nothing while there are no entries', () => {
+    test('renders nothing while there are no entries', async () => {
 
         // Arrange
-        (useLatestMeasurementEntriesQuery as Mock).mockImplementation(() => ({ data: [] }));
+        (getLatestMeasurementEntries as Mock).mockResolvedValue([]);
 
         // Act
         const { container } = renderComponent(TEST_MEASUREMENT_CATEGORY_1);
 
         // Assert
+        await waitFor(() => expect(getLatestMeasurementEntries).toHaveBeenCalled());
+        // React Query tells the component a tick after the data arrived
+        await act(() => new Promise(resolve => setTimeout(resolve, 0)));
         expect(container).toBeEmptyDOMElement();
     });
 });

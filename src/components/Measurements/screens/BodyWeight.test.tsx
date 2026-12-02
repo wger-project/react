@@ -2,9 +2,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { DEFAULT_CHART_RANGE, entryFilterFor } from "@/components/Measurements";
 import { getBodyWeightCategory, getWeights } from "@/components/Measurements/api/bodyWeight";
+import { getProfile } from "@/components/User/api/profile";
 import { getTestQueryClient } from "@/tests/queryClient";
 import { resetChartRange } from "@/components/Measurements/state/chartRange";
 import { testBodyWeightCategory, makeWeightEntry } from "@/tests/weight/testData";
+import { testProfileDataVerified } from "@/tests/userTestdata";
 import { BodyWeight } from "./BodyWeight";
 import type { Mock } from 'vitest';
 
@@ -14,15 +16,14 @@ beforeEach(() => {
 });
 
 vi.mock("@/components/Measurements/api/bodyWeight");
-vi.mock('@/components/User/queries/profile', () => ({
-    useProfileQuery: () => ({ isLoading: false, data: { useMetric: true } }),
-}));
+vi.mock("@/components/User/api/profile");
 console.log = vi.fn();
 
 describe("Test BodyWeight component", () => {
 
     beforeEach(() => {
         (getBodyWeightCategory as Mock).mockImplementation(() => Promise.resolve(testBodyWeightCategory));
+        (getProfile as Mock).mockResolvedValue(testProfileDataVerified);
     });
 
     // See https://github.com/maslianok/react-resize-detector#testing-with-enzyme-and-jest

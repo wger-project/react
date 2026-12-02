@@ -1,10 +1,7 @@
 import { MeasurementBucket, MeasurementValueCount } from "@/components/Measurements/models/Bucket";
 import { isSummedPerDay, MeasurementCategory } from "@/components/Measurements/models/Category";
 import { MeasurementEntry } from "@/components/Measurements/models/Entry";
-import {
-    useMeasurementBucketsQuery,
-    useMeasurementValueCountsQuery
-} from "@/components/Measurements/queries";
+import { getMeasurementBuckets, getMeasurementValueCounts } from "@/components/Measurements/api/measurements";
 import type { Mock } from 'vitest';
 
 /** A category and the entries the server holds for it */
@@ -15,6 +12,7 @@ export type CategorySeed = {
 
 /**
  * Answers the aggregated chart reads from the entries of the seeded categories.
+ * Needs `vi.mock("@/components/Measurements/api/measurements")` in the test.
  *
  * The charts read those condensed rather than as entries, and a test that
  * seeds a history would otherwise have to build the condensed shapes by hand.
@@ -28,13 +26,11 @@ export type CategorySeed = {
 export const mockChartQueries = (seeds: CategorySeed[]) => {
     const byId = new Map(seeds.map(seed => [seed.category.id, seed]));
 
-    (useMeasurementBucketsQuery as Mock).mockImplementation((ids: string[]) => ({
-        data: ids.flatMap(id => bucketsFor(byId.get(id))),
-    }));
+    (getMeasurementBuckets as Mock).mockImplementation(async (ids: string[]) =>
+        ids.flatMap(id => bucketsFor(byId.get(id))));
 
-    (useMeasurementValueCountsQuery as Mock).mockImplementation((id: string) => ({
-        data: valueCountsFor(byId.get(id)),
-    }));
+    (getMeasurementValueCounts as Mock).mockImplementation(async (id: string) =>
+        valueCountsFor(byId.get(id)));
 };
 
 const startOf = (entry: MeasurementEntry, summed: boolean): number => {

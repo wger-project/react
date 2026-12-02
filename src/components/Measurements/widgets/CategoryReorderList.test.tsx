@@ -1,24 +1,20 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { CategoryReorderList } from "@/components/Measurements/widgets/CategoryReorderList";
-import { useReorderMeasurementCategoriesQuery } from "@/components/Measurements/queries";
+import { updateMeasurementCategoryOrder } from "@/components/Measurements/api/measurements";
 import React from 'react';
 import { getTestQueryClient } from "@/tests/queryClient";
 import { TEST_MEASUREMENT_CATEGORY_1, TEST_MEASUREMENT_CATEGORY_2 } from "@/tests/measurementsTestData";
 import type { Mock } from 'vitest';
 
-vi.mock("@/components/Measurements/queries");
+vi.mock("@/components/Measurements/api/measurements");
 
 const keyCodes = { space: 32, arrowDown: 40 };
 
 describe("Test the CategoryReorderList component", () => {
 
-    const mutateMock = vi.fn();
-
     beforeEach(() => {
-        (useReorderMeasurementCategoriesQuery as Mock).mockImplementation(() => ({
-            mutate: mutateMock
-        }));
+        (updateMeasurementCategoryOrder as Mock).mockResolvedValue(undefined);
     });
 
     afterEach(() => {
@@ -58,9 +54,8 @@ describe("Test the CategoryReorderList component", () => {
         fireEvent.keyDown(handle, { keyCode: keyCodes.space });
 
         // Assert
-        await waitFor(() => expect(mutateMock).toHaveBeenCalledWith(
-            [TEST_MEASUREMENT_CATEGORY_2, TEST_MEASUREMENT_CATEGORY_1],
-            expect.anything()
-        ));
+        await waitFor(() => expect(updateMeasurementCategoryOrder).toHaveBeenCalledTimes(2));
+        expect(updateMeasurementCategoryOrder).toHaveBeenCalledWith(TEST_MEASUREMENT_CATEGORY_2.id, 0);
+        expect(updateMeasurementCategoryOrder).toHaveBeenCalledWith(TEST_MEASUREMENT_CATEGORY_1.id, 1);
     });
 });

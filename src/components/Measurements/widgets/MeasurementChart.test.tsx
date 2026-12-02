@@ -1,6 +1,6 @@
 import { createTheme, ThemeProvider } from "@mui/material";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { CategorySeed, mockChartQueries } from "@/tests/chartQueries";
 import { getTestQueryClient } from "@/tests/queryClient";
 import { MeasurementCategory, MetricType } from "@/components/Measurements/models/Category";
@@ -14,7 +14,16 @@ beforeEach(() => {
     queryClient = getTestQueryClient();
 });
 
-vi.mock("@/components/Measurements/queries");
+vi.mock("@/components/Measurements/api/measurements");
+
+/**
+ * Waits until the chart has its data, before asserting what it does not show.
+ * React Query tells its observers a tick after the data arrived.
+ */
+const settled = async () => {
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    await act(() => new Promise(resolve => setTimeout(resolve, 0)));
+};
 
 /** The chart reads its points from the aggregated queries, not as entries */
 const renderChart = (element: React.ReactElement, seeds: CategorySeed[]) => {
@@ -34,7 +43,7 @@ const seed = (category: MeasurementCategory, entries: MeasurementEntry[] = []): 
 // dimensions, which jsdom does not provide. We therefore only assert the
 // charts mount; the aggregation logic is covered separately below.
 describe('MeasurementChart', () => {
-    test('mounts a line chart for a custom category', () => {
+    test('mounts a line chart for a custom category', async () => {
         const category = new MeasurementCategory('c-1', 'Biceps', 'cm');
 
         renderChart(<MeasurementChart category={category} />, [seed(category, [
@@ -43,7 +52,7 @@ describe('MeasurementChart', () => {
         ])]);
     });
 
-    test('mounts a bar chart for a summed-per-day category', () => {
+    test('mounts a bar chart for a summed-per-day category', async () => {
         const category = new MeasurementCategory('c-1', 'Steps', 'steps', 'steps');
 
         renderChart(<MeasurementChart category={category} />, [seed(category, [
@@ -52,7 +61,7 @@ describe('MeasurementChart', () => {
         ])]);
     });
 
-    test('mounts with no entries', () => {
+    test('mounts with no entries', async () => {
         const empty = new MeasurementCategory('c-1', 'Biceps', 'cm');
         const emptySummed = new MeasurementCategory('c-2', 'Steps', 'steps', 'steps');
 
@@ -60,7 +69,7 @@ describe('MeasurementChart', () => {
         renderChart(<MeasurementChart category={emptySummed} />, [seed(emptySummed)]);
     });
 
-    test('mounts a combined chart for a group', () => {
+    test('mounts a combined chart for a group', async () => {
         const group = new MeasurementCategory('g-1', 'Blood pressure', 'mmHg');
         const systolic = new MeasurementCategory('c-sys', 'Systolic', 'mmHg', 'blood_pressure', false, 'g-1');
         const diastolic = new MeasurementCategory('c-dia', 'Diastolic', 'mmHg', 'blood_pressure', false, 'g-1');
@@ -76,7 +85,7 @@ describe('MeasurementChart', () => {
         ]);
     });
 
-    test('draws a heatmap when the category asks for one', () => {
+    test('draws a heatmap when the category asks for one', async () => {
         const category = new MeasurementCategory('c-1', 'Steps', 'steps', 'steps', false, null, 0, 'heatmap');
 
         renderChart(
@@ -86,10 +95,10 @@ describe('MeasurementChart', () => {
 
         // Unlike the recharts charts, the grid is plain elements and does
         // render in jsdom
-        expect(screen.getByRole('img')).toBeInTheDocument();
+        expect(await screen.findByRole('img')).toBeInTheDocument();
     });
 
-    test('draws with the theme it is rendered in', () => {
+    test('draws with the theme it is rendered in', async () => {
         const category = new MeasurementCategory('c-1', 'Steps', 'steps', 'steps', false, null, 0, 'heatmap');
         const theme = createTheme({ palette: { primary: { main: 'rgb(1, 2, 3)' } } });
 
@@ -104,11 +113,11 @@ describe('MeasurementChart', () => {
 
         // The app mounts its own theme into a shadow root, so a chart reading
         // the exported one draws colours the page never set
-        const cells = [...screen.getByRole('img').querySelectorAll('div')];
+        const cells = [...(await screen.findByRole('img')).querySelectorAll('div')];
         expect(cells.some(cell => getComputedStyle(cell).backgroundColor.includes('1, 2, 3'))).toBe(true);
     });
 
-    test('mounts a change chart with the overall change under it', () => {
+    test('mounts a change chart with the overall change under it', async () => {
         // 5 January 2026 is a Monday
         const category = new MeasurementCategory('c-1', 'Biceps', 'cm', 'custom', false, null, 0, 'delta');
 
@@ -117,21 +126,22 @@ describe('MeasurementChart', () => {
             entry('d-2', new Date(2026, 0, 12), 31),
         ])]);
 
-        expect(screen.getByText(/overallChangeWeight/)).toBeInTheDocument();
+        expect(await screen.findByText(/overallChangeWeight/)).toBeInTheDocument();
     });
 
-    test('a summed metric has no level to change, so no overall change', () => {
+    test('a summed metric has no level to change, so no overall change', async () => {
         const category = new MeasurementCategory('c-1', 'Steps', 'steps', 'steps', false, null, 0, 'delta');
 
         renderChart(<MeasurementChart category={category} range="all" />, [seed(category, [
             entry('d-1', new Date(2026, 0, 5), 4000),
             entry('d-2', new Date(2026, 0, 12), 6000),
         ])]);
+        await settled();
 
         expect(screen.queryByText(/overallChangeWeight/)).not.toBeInTheDocument();
     });
 
-    test('draws a distribution histogram when the category asks for one', () => {
+    test('draws a distribution histogram when the category asks for one', async () => {
         const category = new MeasurementCategory(
             'c-1', 'Biceps', 'cm', 'custom', false, null, 0, 'distribution',
         );
@@ -144,7 +154,7 @@ describe('MeasurementChart', () => {
         )]);
 
         // Plain elements like the heatmap, so the bars render in jsdom
-        const chart = screen.getByRole('img', { name: 'measurements.chartTypes.distribution' });
+        const chart = await screen.findByRole('img', { name: 'measurements.chartTypes.distribution' });
         expect(screen.getByText(/distributionMedian/)).toBeInTheDocument();
 
         // Hovering a bin swaps the read-out to that bin's range and count
@@ -152,7 +162,7 @@ describe('MeasurementChart', () => {
         expect(screen.getByText(/distributionEntryCount/)).toBeInTheDocument();
     });
 
-    test('a summed distribution counts days and reads out as days', () => {
+    test('a summed distribution counts days and reads out as days', async () => {
         const category = new MeasurementCategory(
             'c-1', 'Steps', 'steps', 'steps', false, null, 0, 'distribution',
         );
@@ -164,12 +174,12 @@ describe('MeasurementChart', () => {
             ),
         )]);
 
-        const chart = screen.getByRole('img', { name: 'measurements.chartTypes.distribution' });
+        const chart = await screen.findByRole('img', { name: 'measurements.chartTypes.distribution' });
         fireEvent.mouseEnter(chart.firstChild!.firstChild as Element);
         expect(screen.getByText(/distributionDayCount/)).toBeInTheDocument();
     });
 
-    test('a selection from before the data changed is dropped, not read out of range', () => {
+    test('a selection from before the data changed is dropped, not read out of range', async () => {
         // 20 distinct values spread over 20 bins, then the same category
         // shrunk to a single bin while the last bin is still hovered
         const category = new MeasurementCategory(
@@ -182,23 +192,20 @@ describe('MeasurementChart', () => {
             Array.from({ length: 20 }, (_, i) => entry(`d-${i}`, new Date(2026, 0, 1 + i), 30)),
         );
 
-        const { rerender } = renderChart(<MeasurementChart category={category} range="all" />, [wide]);
-        const chart = screen.getByRole('img', { name: 'measurements.chartTypes.distribution' });
+        renderChart(<MeasurementChart category={category} range="all" />, [wide]);
+        const chart = await screen.findByRole('img', { name: 'measurements.chartTypes.distribution' });
         fireEvent.mouseEnter(chart.firstChild!.lastChild as Element);
         expect(screen.getByText(/distributionEntryCount/)).toBeInTheDocument();
 
+        // The server answers the next read with the narrow history
         mockChartQueries([narrow]);
-        rerender(
-            <QueryClientProvider client={queryClient}>
-                <MeasurementChart category={category} range="all" />
-            </QueryClientProvider>,
-        );
+        await act(() => queryClient.invalidateQueries());
 
+        expect(await screen.findByText(/distributionMedian/)).toBeInTheDocument();
         expect(screen.queryByText(/distributionEntryCount/)).not.toBeInTheDocument();
-        expect(screen.getByText(/distributionMedian/)).toBeInTheDocument();
     });
 
-    test('too few values fall back to the derived chart instead of a noise histogram', () => {
+    test('too few values fall back to the derived chart instead of a noise histogram', async () => {
         const category = new MeasurementCategory(
             'c-1', 'Biceps', 'cm', 'custom', false, null, 0, 'distribution',
         );
@@ -208,10 +215,11 @@ describe('MeasurementChart', () => {
             entry('d-2', new Date(2026, 0, 12), 31),
         ])]);
 
+        await settled();
         expect(screen.queryByRole('img')).not.toBeInTheDocument();
     });
 
-    test('a summed distribution measures its days, not its samples', () => {
+    test('a summed distribution measures its days, not its samples', async () => {
         // 30 samples on 4 days are 4 daily totals: not enough for a
         // histogram, whatever the sample count says
         const category = new MeasurementCategory(
@@ -229,10 +237,11 @@ describe('MeasurementChart', () => {
             ),
         )]);
 
+        await settled();
         expect(screen.queryByRole('img')).not.toBeInTheDocument();
     });
 
-    test('keeps the derived chart when the pick does not fit the metric type', () => {
+    test('keeps the derived chart when the pick does not fit the metric type', async () => {
         // Bars are not offered for a sample type, and a pick that does not fit
         // falls back to the derived chart instead of being drawn anyway
         const category = new MeasurementCategory('c-1', 'Biceps', 'cm', 'custom', false, null, 0, 'bar');
@@ -242,10 +251,11 @@ describe('MeasurementChart', () => {
             [seed(category, [entry('d-1', new Date(2023, 1, 1), 30)])],
         );
 
+        await settled();
         expect(screen.queryByRole('img')).not.toBeInTheDocument();
     });
 
-    test('mounts a stacked chart for a sleep group', () => {
+    test('mounts a stacked chart for a sleep group', async () => {
         const group = new MeasurementCategory('g-s', 'Sleep', 'min', 'sleep');
         const stage = (id: string, name: string, type: MetricType, value: number) => seed(
             new MeasurementCategory(id, name, 'min', type, false, 'g-s'),

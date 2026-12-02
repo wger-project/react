@@ -6,20 +6,18 @@ import { getTestQueryClient } from "@/tests/queryClient";
 import { render, screen } from '@testing-library/react';
 import userEvent from "@testing-library/user-event";
 import React from 'react';
+import { getExercise } from "@/components/Exercises/api/exercise";
+import { getLanguages } from "@/components/Exercises/api/language";
+import { testExerciseSquats, testLanguages } from "@/tests/exerciseTestdata";
+import type { Mock } from 'vitest';
 
-vi.mock("@/components/Exercises", async (importOriginal) => ({
-    ...await importOriginal<typeof import("@/components/Exercises")>(),
-    useCurrentLanguageQuery: vi.fn(() => ({ isSuccess: true, data: undefined })),
-    useExercisesDetailQueries: vi.fn((ids: number[]) => ids.map(id => ({
-        data: { id: id, getTranslation: () => ({ name: `Exercise ${id}` }) },
-    }))),
-    usePrimeExercise: vi.fn(() => vi.fn()),
-}));
-// The autocompleter reads the language list from the module directly
-vi.mock("@/components/Exercises/queries", async (importOriginal) => ({
-    ...await importOriginal<typeof import("@/components/Exercises/queries")>(),
-    useCurrentLanguageQuery: vi.fn(() => ({ isSuccess: true, data: undefined })),
-}));
+vi.mock("@/components/Exercises/api/exercise");
+vi.mock("@/components/Exercises/api/language");
+
+beforeEach(() => {
+    (getExercise as Mock).mockResolvedValue(testExerciseSquats);
+    (getLanguages as Mock).mockResolvedValue(testLanguages);
+});
 
 const WHTR = calculationType('WHTR')!;
 const ONE_REP_MAX = calculationType('ONE_REP_MAX')!;
