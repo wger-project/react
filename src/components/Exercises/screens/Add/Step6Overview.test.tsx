@@ -205,7 +205,7 @@ describe("Test the add exercise step 6 component", () => {
         expect(payload.translations[0].language).toBe(ENGLISH_LANGUAGE_ID);
     });
 
-    test("after the exercise is created, each image in state is uploaded individually", async () => {
+    const twoImages = () => {
         const file1 = new File([new Uint8Array([1])], "img1.png", { type: "image/png" });
         const file2 = new File([new Uint8Array([2])], "img2.png", { type: "image/png" });
         const image1: ImageFormData = {
@@ -220,6 +220,11 @@ describe("Test the add exercise step 6 component", () => {
             isAi: false,
         };
         const image2: ImageFormData = { ...image1, url: "blob://2", file: file2, title: "img two" };
+        return { file1, file2, image1, image2 };
+    };
+
+    test("after the exercise is created, each image in state is uploaded individually", async () => {
+        const { file1, file2, image1, image2 } = twoImages();
 
         mutateAsync.mockResolvedValue(99);
 
@@ -246,6 +251,27 @@ describe("Test the add exercise step 6 component", () => {
             image: file2,
             imageData: image2,
         });
+    });
+
+    test("a failed image upload is shown and the remaining images are not sent", async () => {
+        const { image1, image2 } = twoImages();
+        mutateAsync.mockResolvedValue(99);
+        addImageMutateAsync.mockRejectedValue(Object.assign(new Error("Image upload failed"), {
+            response: { data: { image: ["The image is too large."] } }
+        }));
+        mockedUseExerciseStateValue.mockImplementation(() => [
+            { ...baseState, images: [image1, image2] },
+        ]);
+
+        const user = userEvent.setup();
+        await renderStep();
+        await user.click(screen.getByText("exercises.submitExercise"));
+
+        // The exercise itself was saved, the error says which upload went wrong
+        expect(await screen.findByText("Image upload failed")).toBeInTheDocument();
+        expect(screen.getByText(/The image is too large/)).toBeInTheDocument();
+        expect(screen.getByText("success")).toBeInTheDocument();
+        expect(addImageMutateAsync).toHaveBeenCalledTimes(1);
     });
 
     test("passes the variation group through to the mutation when set", async () => {

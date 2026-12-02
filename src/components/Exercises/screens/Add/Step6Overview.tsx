@@ -96,11 +96,17 @@ export const Step6Overview = ({ onBack }: StepProps) => {
             if (!image.file) {
                 continue;
             }
-            await addImageMutation.mutateAsync({
+            // Stop at the first failure: the mutation only keeps the state of its last
+            // call, so a later upload would hide the error. The rest can be added on
+            // the detail page.
+            const uploaded = await addImageMutation.mutateAsync({
                 exerciseId: exerciseId,
                 image: image.file,
                 imageData: image,
-            });
+            }).then(() => true, () => false);
+            if (!uploaded) {
+                return;
+            }
         }
 
     };
@@ -241,6 +247,7 @@ export const Step6Overview = ({ onBack }: StepProps) => {
                 </Alert>}
 
                 <FormQueryErrors mutationQuery={addExerciseSubmissionMutation} />
+                <FormQueryErrors mutationQuery={addImageMutation} />
             </Box>
 
             <Grid container>
