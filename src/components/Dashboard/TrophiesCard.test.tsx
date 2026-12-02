@@ -68,28 +68,6 @@ describe("test the TrophiesCard component", () => {
             expect(screen.queryByText('New bench press record')).not.toBeInTheDocument();
         });
 
-        test('renders duplicated trophies without colliding keys', async () => {
-
-            // Arrange
-            // The server can award the same non-repeatable trophy twice
-            const trophies = testUserTrophies();
-            (getUserTrophies as Mock).mockResolvedValue([trophies[0], new UserTrophy({ ...trophies[0], id: 124 })]);
-            const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {
-            });
-
-            // Act
-            render(
-                <QueryClientProvider client={queryClient}>
-                    <TrophiesCard />
-                </QueryClientProvider>
-            );
-
-            // Assert
-            expect(await screen.findAllByText('Beginner')).toHaveLength(2);
-            expect(consoleError).not.toHaveBeenCalled();
-            consoleError.mockRestore();
-        });
-
         test('shows the empty card when the user only has PR trophies', async () => {
 
             // Arrange
@@ -149,6 +127,7 @@ describe("test the TrophiesCard component", () => {
         test('renders both awards, with unique keys', async () => {
             // Arrange
             const errorSpy = vi.spyOn(console, 'error');
+            onTestFinished(() => errorSpy.mockRestore());
 
             // Act
             render(
@@ -163,7 +142,48 @@ describe("test the TrophiesCard component", () => {
                 (args) => String(args[0]).includes('same key')
             );
             expect(duplicateKeyErrors).toHaveLength(0);
-            errorSpy.mockRestore();
+        });
+    });
+
+
+    describe("The trophies are loading", () => {
+
+        beforeEach(() => {
+            (getUserTrophies as Mock).mockReturnValue(new Promise(() => undefined));
+        });
+
+        test('shows the loading placeholder', () => {
+            // Act
+            render(
+                <QueryClientProvider client={queryClient}>
+                    <TrophiesCard />
+                </QueryClientProvider>
+            );
+
+            // Assert
+            expect(screen.getByRole('progressbar')).toBeInTheDocument();
+            expect(screen.queryByText('nothingHereYet')).not.toBeInTheDocument();
+        });
+    });
+
+
+    describe("The trophies could not be loaded", () => {
+
+        beforeEach(() => {
+            (getUserTrophies as Mock).mockRejectedValue(new Error('the server said no'));
+        });
+
+        test('falls back to the empty card instead of crashing', async () => {
+            // Act
+            render(
+                <QueryClientProvider client={queryClient}>
+                    <TrophiesCard />
+                </QueryClientProvider>
+            );
+
+            // Assert
+            expect(await screen.findByText('nothingHereYet')).toBeInTheDocument();
+            expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
         });
     });
 
