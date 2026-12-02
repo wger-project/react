@@ -37,9 +37,15 @@ describe("Test the NutritionDiaryOverview component", () => {
         // a translation tag (nutrition.valueUnitG) and that is the only thing that is
         // shown in the tests
 
-        // Only the diary entries of the date in the URL are read
+        // Only the diary entries of the date in the URL are read: the day in
+        // the browser's timezone, as the instants it begins and ends at
         expect(await screen.findByText('07/01/23')).toBeInTheDocument();
-        expect(getNutritionalPlanFull).toHaveBeenCalledWith('101', { filtersetQueryLogs: { "datetime__eq": '2023-07-01' } });
+        expect(getNutritionalPlanFull).toHaveBeenCalledWith('101', {
+            filtersetQueryLogs: {
+                "datetime__gte": new Date(2023, 6, 1).toISOString(),
+                "datetime__lt": new Date(2023, 6, 2).toISOString(),
+            },
+        });
 
         expect(screen.getByRole('cell', { name: /0% fat Greek style yogurt/i })).toBeInTheDocument();
         expect(screen.getByText(/120 g/i)).toBeInTheDocument();

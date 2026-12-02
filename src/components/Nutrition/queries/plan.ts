@@ -10,6 +10,7 @@ import {
 } from "@/components/Nutrition/api/nutritionalPlan";
 import { PlanPeriod } from "@/components/Measurements";
 import { QueryKey } from "@/core/lib/consts";
+import { shiftDays, yyyymmddToDate } from "@/core/lib/date";
 import { useTranslation } from "react-i18next";
 
 export function useFetchNutritionalPlansQuery(enabled = true) {
@@ -60,10 +61,17 @@ export function useFetchNutritionalPlanQuery(planId: string) {
 export function useFetchNutritionalPlanDateQuery(planId: string | null, dateStr: string, enabled = true) {
     return useQuery({
         queryKey: [QueryKey.NUTRITIONAL_PLAN, planId, dateStr],
-        // dateStr already is a YYYY-MM-DD string (from the URL), pass it through
-        // as-is: round-tripping it through new Date() would parse it as UTC
-        // midnight and shift the day in timezones behind UTC
-        queryFn: () => getNutritionalPlanFull(planId, { filtersetQueryLogs: { "datetime__eq": dateStr } }),
+        // The day in the browser's timezone, as the instants it begins and ends
+        // at: a YYYY-MM-DD bound would be read as a day in the server's timezone
+        queryFn: () => {
+            const day = yyyymmddToDate(dateStr);
+            return getNutritionalPlanFull(planId, {
+                filtersetQueryLogs: {
+                    "datetime__gte": day.toISOString(),
+                    "datetime__lt": shiftDays(day, 1).toISOString(),
+                },
+            });
+        },
         enabled: enabled,
     });
 }
