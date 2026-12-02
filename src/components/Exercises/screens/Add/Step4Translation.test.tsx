@@ -1,10 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { getTestQueryClient } from "@/tests/queryClient";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useLanguageCheckQuery } from "@/core/queries";
+import { checkLanguage } from "@/core/api/languageCheck";
+import { AxiosError, AxiosResponse } from "axios";
 import { Step4Translations } from "@/components/Exercises/screens/Add/Step4Translations";
-import { useLanguageQuery } from "@/components/Exercises/queries";
+import { getLanguages } from "@/components/Exercises/api/language";
 import {
     setAlternativeNamesI18n,
     setDescriptionI18n,
@@ -19,8 +20,8 @@ import type { Mock } from "vitest";
 // It seems we run into a timeout when running the tests on github actions
 vi.setConfig({ testTimeout: 30000 });
 
-vi.mock("@/components/Exercises/queries");
-vi.mock("@/core/queries");
+vi.mock("@/components/Exercises/api/language");
+vi.mock("@/core/api/languageCheck");
 
 vi.mock("@/components/Exercises/screens/Add/state/exerciseSubmissionReducer", async () => {
     const originalModule =
@@ -38,43 +39,38 @@ vi.mock("@/components/Exercises/screens/Add/state/exerciseSubmissionReducer", as
     };
 });
 
-const mockedUseLanguageQuery = useLanguageQuery as Mock;
-const mockedUseLanguageCheckQuery = useLanguageCheckQuery as Mock;
+const mutateAsync = checkLanguage as Mock;
 const mockOnContinue = vi.fn();
 const mockOnBack = vi.fn();
 let queryClient: QueryClient;
 beforeEach(() => {
     queryClient = getTestQueryClient();
 });
-let mutateAsync: Mock;
 
-function renderStep() {
+/* The language dropdown reads its options from a query, wait until they are in */
+async function renderStep() {
     render(
         <QueryClientProvider client={queryClient}>
             <Step4Translations onContinue={mockOnContinue} onBack={mockOnBack} />
         </QueryClientProvider>
     );
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    // the observers get the data one tick later
+    await act(() => new Promise(resolve => setTimeout(resolve, 0)));
 }
 
 describe("Test the add exercise step 4 component", () => {
     beforeEach(() => {
-        mockedUseLanguageQuery.mockImplementation(() => ({
-            isLoading: false,
-            data: testLanguages,
-        }));
-        mutateAsync = vi.fn().mockResolvedValue({ success: true, data: {} });
-        mockedUseLanguageCheckQuery.mockImplementation(() => ({
-            isPending: false,
-            mutateAsync,
-        }));
+        (getLanguages as Mock).mockResolvedValue(testLanguages);
+        mutateAsync.mockResolvedValue({});
     });
 
     afterEach(() => {
         vi.clearAllMocks();
     });
 
-    test("Renders without crashing", () => {
-        renderStep();
+    test("Renders without crashing", async () => {
+        await renderStep();
 
         // The translation switch is the entry point; the form fields stay hidden
         expect(screen.getByText("exercises.translateExerciseNow")).toBeInTheDocument();
@@ -85,7 +81,7 @@ describe("Test the add exercise step 4 component", () => {
 
     test("clicking 'goBack' calls onBack", async () => {
         const user = userEvent.setup();
-        renderStep();
+        await renderStep();
 
         await user.click(screen.getByText("goBack"));
         expect(mockOnBack).toHaveBeenCalled();
@@ -93,7 +89,7 @@ describe("Test the add exercise step 4 component", () => {
 
     test("Form elements are shown after clicking on the switch", async () => {
         const user = userEvent.setup();
-        renderStep();
+        await renderStep();
 
         await user.click(screen.getByRole("switch"));
 
@@ -103,7 +99,7 @@ describe("Test the add exercise step 4 component", () => {
 
     test("with the toggle off: continue submits an empty translation, dispatches null language and skips the language check", async () => {
         const user = userEvent.setup();
-        renderStep();
+        await renderStep();
 
         await user.click(screen.getByText("continue"));
 
@@ -141,7 +137,7 @@ describe("Test the add exercise step 4 component", () => {
 
     test("with translation enabled and a valid description: triggers the language check and dispatches all values", async () => {
         const user = userEvent.setup();
-        renderStep();
+        await renderStep();
 
         await fillTranslation(user);
         await user.click(screen.getByText("continue"));
@@ -163,17 +159,14 @@ describe("Test the add exercise step 4 component", () => {
     });
 
     test("with translation enabled and a failing language check: shows the server message on the description and does not continue", async () => {
-        // The mutation resolves with the 400 payload instead of rejecting
-        mutateAsync = vi.fn().mockResolvedValue({
-            check: { message: "this does not look like German" },
-        });
-        mockedUseLanguageCheckQuery.mockImplementation(() => ({
-            isPending: false,
-            mutateAsync,
-        }));
+        // The server answers 400, which the mutation hands back as the payload instead of rejecting
+        mutateAsync.mockRejectedValue(new AxiosError('Bad Request', '400', undefined, undefined, {
+            status: 400,
+            data: { check: { message: "this does not look like German" } },
+        } as AxiosResponse));
 
         const user = userEvent.setup();
-        renderStep();
+        await renderStep();
 
         await fillTranslation(user);
         await user.click(screen.getByText("continue"));
@@ -191,7 +184,7 @@ describe("Test the add exercise step 4 component", () => {
 
     test("the language dropdown excludes English (the primary language is captured in step 3)", async () => {
         const user = userEvent.setup();
-        renderStep();
+        await renderStep();
 
         await user.click(screen.getByRole("switch"));
         await user.click(screen.getByRole("combobox", { name: /language/i }));

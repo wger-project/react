@@ -1,21 +1,22 @@
 import { EditExerciseMuscle } from "@/components/Exercises/forms/Muscle";
-import { useEditExerciseQuery, useMusclesQuery } from "@/components/Exercises/queries";
+import { editExercise } from "@/components/Exercises/api/exercise";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { getTestQueryClient } from "@/tests/queryClient";
+import { getMuscles } from "@/components/Exercises/api/muscles";
 import { testMuscles } from "@/tests/exerciseTestdata";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
 import type { Mock } from "vitest";
 
-vi.mock("@/components/Exercises/queries");
+vi.mock("@/components/Exercises/api/muscles");
+vi.mock("@/components/Exercises/api/exercise");
 
 describe("Test the widget to live edit the muscles", () => {
 
-    let editMutateMock: Mock;
-
     beforeEach(() => {
-        editMutateMock = vi.fn();
-        (useMusclesQuery as Mock).mockImplementation(() => ({ isSuccess: true, data: testMuscles }));
-        (useEditExerciseQuery as Mock).mockImplementation(() => ({ mutateAsync: editMutateMock }));
+        (getMuscles as Mock).mockResolvedValue(testMuscles);
+        (editExercise as Mock).mockResolvedValue(undefined);
     });
 
     test('Clicking on a muscle immediately fires the request', async () => {
@@ -25,13 +26,15 @@ describe("Test the widget to live edit the muscles", () => {
 
         // Act
         render(
-            <EditExerciseMuscle
-                exerciseId={100}
-                value={[1, 2]}
-                setValue={vi.fn()}
-                blocked={[]}
-                isMain
-            />
+            <QueryClientProvider client={getTestQueryClient()}>
+                <EditExerciseMuscle
+                    exerciseId={100}
+                    value={[1, 2]}
+                    setValue={vi.fn()}
+                    blocked={[]}
+                    isMain
+                />
+            </QueryClientProvider>
         );
 
         // Assert
@@ -41,10 +44,7 @@ describe("Test the widget to live edit the muscles", () => {
         await user.click(screen.getByRole('combobox', { name: /exercises\.muscles/i }));
         const shoulders = await screen.findByText(/shoulders/i);
         await user.click(shoulders);
-        expect(editMutateMock).toHaveBeenCalledWith({
-            id: 100,
-            data: { "muscles": [1, 2, 3] },
-        });
+        await waitFor(() => expect(editExercise).toHaveBeenCalledWith(100, { "muscles": [1, 2, 3] }));
     });
 
     test('Correctly sets secondary muscles', async () => {
@@ -54,13 +54,15 @@ describe("Test the widget to live edit the muscles", () => {
 
         // Act
         render(
-            <EditExerciseMuscle
-                exerciseId={1234}
-                value={[1, 2]}
-                setValue={vi.fn()}
-                blocked={[]}
-                isMain={false}
-            />
+            <QueryClientProvider client={getTestQueryClient()}>
+                <EditExerciseMuscle
+                    exerciseId={1234}
+                    value={[1, 2]}
+                    setValue={vi.fn()}
+                    blocked={[]}
+                    isMain={false}
+                />
+            </QueryClientProvider>
         );
 
         // Assert
@@ -70,10 +72,6 @@ describe("Test the widget to live edit the muscles", () => {
         await user.click(screen.getByRole('combobox', { name: /exercises\.secondarymuscles/i }));
         const shoulders = await screen.findByText(/shoulders/i);
         await user.click(shoulders);
-        expect(editMutateMock).toHaveBeenCalledWith({
-            id: 1234,
-
-            data: { muscles_secondary: [1, 2, 3] },
-        });
+        await waitFor(() => expect(editExercise).toHaveBeenCalledWith(1234, { muscles_secondary: [1, 2, 3] }));
     });
 });

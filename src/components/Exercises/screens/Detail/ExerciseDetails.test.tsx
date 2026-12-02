@@ -1,10 +1,7 @@
-import {
-    useExerciseQuery,
-    useExercisesForVariationQuery,
-    useLanguageQuery,
-} from "@/components/Exercises/queries";
-import { usePermissionQuery, useProfileQuery } from "@/components/User";
+import { getExercise, getExercisesForVariation } from "@/components/Exercises/api/exercise";
 import { getLanguages } from "@/components/Exercises/api/language";
+import { checkPermission } from "@/components/User/api/permission";
+import { getProfile } from "@/components/User/api/profile";
 import {
     testExerciseCrunches,
     testExerciseCurls,
@@ -20,10 +17,10 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import type { Mock } from 'vitest';
 import { ExerciseDetails } from './ExerciseDetails';
 
+vi.mock("@/components/Exercises/api/exercise");
 vi.mock("@/components/Exercises/api/language");
-vi.mock("@/components/Exercises/queries");
-vi.mock("@/components/User/queries/profile");
-vi.mock("@/components/User/queries/permission");
+vi.mock("@/components/User/api/profile");
+vi.mock("@/components/User/api/permission");
 
 let queryClient: QueryClient;
 beforeEach(() => {
@@ -33,33 +30,11 @@ beforeEach(() => {
 describe("Render tests", () => {
 
     beforeEach(() => {
-        (useExerciseQuery as Mock).mockImplementation(() => ({
-            isLoading: false,
-            isSuccess: true,
-            isError: false,
-            data: testExerciseSquats,
-        }));
-        (useExercisesForVariationQuery as Mock).mockImplementation(() => ({
-            isLoading: false,
-            isSuccess: true,
-            isError: false,
-            data: [testExerciseCurls, testExerciseCrunches],
-        }));
-        (getLanguages as Mock).mockImplementation(() => Promise.resolve(testLanguages));
-        (useProfileQuery as Mock).mockImplementation(() => Promise.resolve({
-            isSuccess: true,
-            data: testProfileDataVerified
-        }));
-        (usePermissionQuery as Mock).mockImplementation(() => ({
-            isSuccess: true,
-            data: true
-        }));
-        (useLanguageQuery as Mock).mockImplementation(() => ({
-            isLoading: false,
-            isSuccess: true,
-            isError: false,
-            data: testLanguages
-        }));
+        (getExercise as Mock).mockResolvedValue(testExerciseSquats);
+        (getExercisesForVariation as Mock).mockResolvedValue([testExerciseCurls, testExerciseCrunches]);
+        (getLanguages as Mock).mockResolvedValue(testLanguages);
+        (getProfile as Mock).mockResolvedValue(testProfileDataVerified);
+        (checkPermission as Mock).mockResolvedValue(true);
     });
 
     test('should render the exercise to screen', async () => {
@@ -77,11 +52,7 @@ describe("Render tests", () => {
         // Wait until the page has actually rendered (not just the queries
         // firing) — the description shows up only after every query resolved.
         expect(await screen.findByText("exercises.description")).toBeInTheDocument();
-        expect(useLanguageQuery).toHaveBeenCalled();
-        expect(usePermissionQuery).toHaveBeenCalled();
-        expect(useProfileQuery).toHaveBeenCalled();
-        expect(useExerciseQuery).toHaveBeenCalled();
-        expect(useExercisesForVariationQuery).toHaveBeenCalled();
+        expect(getExercise).toHaveBeenCalledWith(9);
         expect(screen.getByText("Squats")).toBeInTheDocument();
 
         expect(screen.getByText("Biggus musculus (Big muscle)")).toBeInTheDocument();

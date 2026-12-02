@@ -84,7 +84,11 @@ export const Step6Overview = ({ onBack }: StepProps) => {
                     ]
                 }] : [])
             ],
-        });
+            // FormQueryErrors shows the error from the mutation state
+        }).catch(() => null);
+        if (exerciseId === null) {
+            return;
+        }
 
         // Post the images individually, it seems to be more reliable this way
         // and most problems were happening when creating the exercise itself

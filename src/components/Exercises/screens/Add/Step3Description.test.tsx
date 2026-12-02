@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useLanguageCheckQuery } from "@/core/queries";
+import { checkLanguage } from "@/core/api/languageCheck";
+import { AxiosError, AxiosResponse } from "axios";
 import { Step3Description } from "@/components/Exercises/screens/Add/Step3Description";
 import {
     setDescriptionEn,
@@ -16,7 +17,7 @@ beforeEach(() => {
     queryClient = getTestQueryClient();
 });
 
-vi.mock("@/core/queries");
+vi.mock("@/core/api/languageCheck");
 
 vi.mock("@/components/Exercises/screens/Add/state/exerciseSubmissionReducer", async () => {
     const originalModule =
@@ -31,10 +32,9 @@ vi.mock("@/components/Exercises/screens/Add/state/exerciseSubmissionReducer", as
     };
 });
 
-const mockedUseLanguageCheckQuery = useLanguageCheckQuery as Mock;
+const mutateAsync = checkLanguage as Mock;
 const mockOnContinue = vi.fn();
 const mockOnBack = vi.fn();
-let mutateAsync: Mock;
 
 function renderStep() {
     render(
@@ -46,11 +46,7 @@ function renderStep() {
 
 describe("Test the add exercise step 3 component", () => {
     beforeEach(() => {
-        mutateAsync = vi.fn().mockResolvedValue({ success: true, data: {} });
-        mockedUseLanguageCheckQuery.mockImplementation(() => ({
-            isPending: false,
-            mutateAsync,
-        }));
+        mutateAsync.mockResolvedValue({});
     });
 
     afterEach(() => {
@@ -73,17 +69,6 @@ describe("Test the add exercise step 3 component", () => {
         expect(mockOnBack).toHaveBeenCalled();
     });
 
-    test("the continue button is disabled while the language check is pending", () => {
-        mockedUseLanguageCheckQuery.mockImplementation(() => ({
-            isPending: true,
-            mutateAsync,
-        }));
-        renderStep();
-
-        const continueBtn = screen.getByRole("button", { name: /continue/i });
-        expect(continueBtn).toBeDisabled();
-    });
-
     // The yup validator requires at least 40 characters, so any happy-path test
     // has to fill the markdown editor before submitting.
     const VALID_DESCRIPTION =
@@ -97,6 +82,17 @@ describe("Test the add exercise step 3 component", () => {
         await user.clear(textarea);
         await user.type(textarea, value);
     }
+
+    test("the continue button is disabled while the language check is pending", async () => {
+        const user = userEvent.setup();
+        mutateAsync.mockReturnValue(new Promise(() => undefined));
+        renderStep();
+
+        await fillDescription(user, VALID_DESCRIPTION);
+        await user.click(screen.getByText("continue"));
+
+        await waitFor(() => expect(screen.getByRole("button", { name: /continue/i })).toBeDisabled());
+    });
 
     test("on success: dispatches description/notes and calls onContinue", async () => {
         const user = userEvent.setup();
@@ -122,15 +118,12 @@ describe("Test the add exercise step 3 component", () => {
     });
 
     test("on language-check failure: still dispatches but does not call onContinue", async () => {
-        // The mutation itself doesn't reject - it returns the error payload directly.
-        // The component branches on whether 'success' is in the result.
-        mutateAsync = vi.fn().mockResolvedValue({
-            check: { message: "this does not look like English" },
-        });
-        mockedUseLanguageCheckQuery.mockImplementation(() => ({
-            isPending: false,
-            mutateAsync,
-        }));
+        // The server answers 400, which the mutation hands back as the payload
+        // instead of rejecting. The component branches on whether 'success' is in the result.
+        mutateAsync.mockRejectedValue(new AxiosError('Bad Request', '400', undefined, undefined, {
+            status: 400,
+            data: { check: { message: "this does not look like English" } },
+        } as AxiosResponse));
 
         const user = userEvent.setup();
         renderStep();
@@ -138,14 +131,14 @@ describe("Test the add exercise step 3 component", () => {
         await fillDescription(user, VALID_DESCRIPTION);
         await user.click(screen.getByText("continue"));
 
-        await waitFor(() => {
-            expect(mutateAsync).toHaveBeenCalled();
-        });
         // State is still saved before the early return
-        expect(setDescriptionEn).toHaveBeenCalledWith(VALID_DESCRIPTION);
+        await waitFor(() => expect(setDescriptionEn).toHaveBeenCalledWith(VALID_DESCRIPTION));
+        expect(mutateAsync).toHaveBeenCalled();
         expect(setNotesEn).toHaveBeenCalled();
         // But the user does NOT advance to the next step
         expect(mockOnContinue).not.toHaveBeenCalled();
+        // and sees what the server said
+        expect(await screen.findByText("this does not look like English")).toBeInTheDocument();
     });
 
     test("a too short description shows the error and skips the language check", async () => {

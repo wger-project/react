@@ -1,28 +1,25 @@
 import { render, screen } from '@testing-library/react';
 import { CategoryFilter } from "@/components/Exercises/widgets/Filter/CategoryFilter";
 import { Category } from "@/components/Exercises/models/category";
-import { useCategoriesQuery } from "@/components/Exercises/queries";
+import { getCategories } from "@/components/Exercises/api/category";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { getTestQueryClient } from "@/tests/queryClient";
 import React from 'react';
 import { ExerciseFiltersContext } from './ExerciseFiltersContext';
 import type { Mock } from 'vitest';
 
 
-vi.mock("@/components/Exercises/queries");
-const mockeCategoryQuery = useCategoriesQuery as Mock;
+vi.mock("@/components/Exercises/api/category");
+const mockeCategoryQuery = getCategories as Mock;
 
 describe("Test the CategoryFilter component", () => {
 
     beforeEach(() => {
-        mockeCategoryQuery.mockImplementation(() => (
-            {
-                isLoading: false,
-                data: [
+        mockeCategoryQuery.mockResolvedValue([
                     new Category(10, "Abs"),
                     new Category(8, "Arms"),
                     new Category(12, "Back"),
-                ]
-            }
-        ));
+                ]);
     });
 
     test('renders without crashing', async () => {
@@ -32,6 +29,7 @@ describe("Test the CategoryFilter component", () => {
 
         // Act
         render(
+            <QueryClientProvider client={getTestQueryClient()}>
             <ExerciseFiltersContext.Provider value={{
                 selectedEquipment: [],
                 setSelectedEquipment: noop,
@@ -42,6 +40,7 @@ describe("Test the CategoryFilter component", () => {
             }}>
                 <CategoryFilter />
             </ExerciseFiltersContext.Provider>
+            </QueryClientProvider>
         );
 
         // Assert

@@ -1,4 +1,4 @@
-import { useExercisesQuery } from "@/components/Exercises/queries";
+import { getExercises } from "@/components/Exercises/api/exercise";
 import { ExerciseSubmissionStateProvider } from "@/components/Exercises/screens/Add/state";
 import { Step2Variations } from "@/components/Exercises/screens/Add/Step2Variations";
 import {
@@ -14,10 +14,10 @@ import userEvent from "@testing-library/user-event";
 import React from "react";
 import type { Mock } from 'vitest';
 
-vi.mock('@/components/Exercises/queries');
+vi.mock('@/components/Exercises/api/exercise');
 
 
-const mockedUseExercisesQuery = useExercisesQuery as Mock;
+const mockedGetExercises = getExercises as Mock;
 
 
 const mockOnContinue = vi.fn();
@@ -29,15 +29,11 @@ beforeEach(() => {
 describe("Test the add exercise step 2 component", () => {
 
     beforeEach(() => {
-        mockedUseExercisesQuery.mockImplementation(() => ({
-            isLoading: false,
-            isSuccess: true,
-            data: [
-                testExerciseBenchPress,
-                testExerciseCurls,
-                testExerciseCrunches
-            ]
-        }));
+        mockedGetExercises.mockResolvedValue([
+            testExerciseBenchPress,
+            testExerciseCurls,
+            testExerciseCrunches
+        ]);
 
     });
 
@@ -47,21 +43,25 @@ describe("Test the add exercise step 2 component", () => {
 
     // The step only reacts to clicks when it can dispatch to the submission state,
     // outside of the provider the dispatch is a no-op.
-    const renderStep = () => render(
-        <ExerciseSubmissionStateProvider>
-            <QueryClientProvider client={queryClient}>
-                <Step2Variations onContinue={mockOnContinue} />
-            </QueryClientProvider>
-        </ExerciseSubmissionStateProvider>
-    );
+    const renderStep = async () => {
+        render(
+            <ExerciseSubmissionStateProvider>
+                <QueryClientProvider client={queryClient}>
+                    <Step2Variations onContinue={mockOnContinue} />
+                </QueryClientProvider>
+            </ExerciseSubmissionStateProvider>
+        );
+        // every list of the tests has the crunches
+        await screen.findByText("Crunches");
+    };
 
     // Benchpress and curls share a variation group and are rendered as one entry
     const switchFor = (exerciseName: string) =>
         within(screen.getByText(exerciseName).closest('li')!).getByRole('switch');
 
-    test("Renders without crashing", () => {
+    test("Renders without crashing", async () => {
         // Act
-        renderStep();
+        await renderStep();
 
         // Assert
         expect(screen.getByText("exercises.whatVariationsExist")).toBeInTheDocument();
@@ -77,7 +77,7 @@ describe("Test the add exercise step 2 component", () => {
         const user = userEvent.setup();
 
         // Act
-        renderStep();
+        await renderStep();
         expect(switchFor("Benchpress")).not.toBeChecked();
         await user.click(screen.getByText("Benchpress"));
 
@@ -91,7 +91,7 @@ describe("Test the add exercise step 2 component", () => {
         const user = userEvent.setup();
 
         // Act
-        renderStep();
+        await renderStep();
         await user.click(screen.getByText("Benchpress"));
         await user.click(screen.getByText("Benchpress"));
 
@@ -104,7 +104,7 @@ describe("Test the add exercise step 2 component", () => {
         const user = userEvent.setup();
 
         // Act
-        renderStep();
+        await renderStep();
         expect(switchFor("Crunches")).not.toBeChecked();
         await user.click(screen.getByText("Crunches"));
 
@@ -117,7 +117,7 @@ describe("Test the add exercise step 2 component", () => {
         const user = userEvent.setup();
 
         // Act
-        renderStep();
+        await renderStep();
         await user.click(screen.getByText("Crunches"));
         await user.click(screen.getByText("Crunches"));
 
@@ -130,7 +130,7 @@ describe("Test the add exercise step 2 component", () => {
         const user = userEvent.setup();
 
         // Act
-        renderStep();
+        await renderStep();
         await user.click(screen.getByText("Benchpress"));
         await user.click(screen.getByText("Crunches"));
 
@@ -151,6 +151,7 @@ describe("Test the add exercise step 2 component", () => {
                 <Step2Variations onContinue={mockOnContinue} />
             </QueryClientProvider>
         );
+        await screen.findByText("Crunches");
         const input = screen.getByRole('textbox', { name: /name/i });
 
         // Assert
@@ -173,19 +174,15 @@ describe("Test the add exercise step 2 component", () => {
     test("can filter the exercises by alias", async () => {
         // Arrange
         const user = userEvent.setup();
-        mockedUseExercisesQuery.mockImplementation(() => ({
-            isLoading: false,
-            isSuccess: true,
-            data: [
-                testExerciseBenchPress,
-                testExerciseCurls,
-                testExerciseCrunches,
-                testExerciseSquats,
-            ]
-        }));
+        mockedGetExercises.mockResolvedValue([
+            testExerciseBenchPress,
+            testExerciseCurls,
+            testExerciseCrunches,
+            testExerciseSquats,
+        ]);
 
         // Act
-        renderStep();
+        await renderStep();
         const input = screen.getByRole('textbox', { name: /name/i });
 
         // 'Beinverdicker' is an alias of the German translation of testExerciseSquats
@@ -201,18 +198,14 @@ describe("Test the add exercise step 2 component", () => {
     test("can filter the exercises by the name of a non-English translation", async () => {
         // Arrange
         const user = userEvent.setup();
-        mockedUseExercisesQuery.mockImplementation(() => ({
-            isLoading: false,
-            isSuccess: true,
-            data: [
-                testExerciseBenchPress,
-                testExerciseCrunches,
-                testExerciseSquats,
-            ]
-        }));
+        mockedGetExercises.mockResolvedValue([
+            testExerciseBenchPress,
+            testExerciseCrunches,
+            testExerciseSquats,
+        ]);
 
         // Act
-        renderStep();
+        await renderStep();
         const input = screen.getByRole('textbox', { name: /name/i });
 
         // 'Kniebeuge' is the German translation of testExerciseSquats

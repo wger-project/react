@@ -1,10 +1,12 @@
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { getTestQueryClient } from "@/tests/queryClient";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Step1Basics } from "@/components/Exercises/screens/Add/Step1Basics";
-import { useCategoriesQuery, useEquipmentQuery, useMusclesQuery } from "@/components/Exercises/queries";
-import { useProfileQuery } from "@/components/User";
+import { getCategories } from "@/components/Exercises/api/category";
+import { getEquipment } from "@/components/Exercises/api/equipment";
+import { getMuscles } from "@/components/Exercises/api/muscles";
+import { getProfile } from "@/components/User/api/profile";
 import React from "react";
 import { ExerciseSubmissionStateProvider } from "@/components/Exercises/screens/Add/state";
 import {
@@ -23,8 +25,10 @@ import { testProfileDataVerified } from "@/tests/userTestdata";
 // It seems we run into a timeout when running the tests on GitHub actions
 vi.setConfig({ testTimeout: 15000 });
 
-vi.mock("@/components/Exercises/queries");
-vi.mock("@/components/User/queries/profile");
+vi.mock("@/components/Exercises/api/category");
+vi.mock("@/components/Exercises/api/equipment");
+vi.mock("@/components/Exercises/api/muscles");
+vi.mock("@/components/User/api/profile");
 vi.mock("@/components/Exercises/screens/Add/state/exerciseSubmissionReducer", async () => {
     const originalModule = await vi.importActual<typeof import("@/components/Exercises/screens/Add/state/exerciseSubmissionReducer")>("@/components/Exercises/screens/Add/state/exerciseSubmissionReducer");
     return {
@@ -40,46 +44,41 @@ vi.mock("@/components/Exercises/screens/Add/state/exerciseSubmissionReducer", as
     };
 });
 
-const mockedUseCategoriesQuery = useCategoriesQuery as Mock;
-const mockedMuscleQuery = useMusclesQuery as Mock;
-const mockedUseEquipmentQuery = useEquipmentQuery as Mock;
-const mockedUseProfileQuery = useProfileQuery as Mock;
-
-
 describe("<Step1Basics />", () => {
+    let queryClient: QueryClient;
 
     beforeEach(() => {
-        mockedUseCategoriesQuery.mockImplementation(() => (
-            { isLoading: false, data: testCategories }
-        ));
-        mockedMuscleQuery.mockImplementation(() => (
-            { isLoading: false, data: testMuscles }
-        ));
-        mockedUseEquipmentQuery.mockImplementation(() => (
-            { isLoading: false, data: testEquipment }
-        ));
-        mockedUseProfileQuery.mockImplementation(() => (
-            { isLoading: false, data: testProfileDataVerified }
-        ));
+        queryClient = getTestQueryClient();
+        (getCategories as Mock).mockResolvedValue(testCategories);
+        (getMuscles as Mock).mockResolvedValue(testMuscles);
+        (getEquipment as Mock).mockResolvedValue(testEquipment);
+        (getProfile as Mock).mockResolvedValue(testProfileDataVerified);
     });
 
     afterEach(() => {
         vi.clearAllMocks();
     });
 
-    test("Renders without crashing", () => {
+    /* The options and the author come from the queries, wait until they are in */
+    const renderStep = async (onContinue: () => void = vi.fn()) => {
+        render(
+            <ExerciseSubmissionStateProvider>
+                <QueryClientProvider client={queryClient}>
+                    <Step1Basics onContinue={onContinue} />
+                </QueryClientProvider>
+            </ExerciseSubmissionStateProvider>
+        );
+        await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+        // the observers get the data one tick later
+        await act(() => new Promise(resolve => setTimeout(resolve, 0)));
+    };
+
+    test("Renders without crashing", async () => {
         // Arrange
         const mockOnContinue = vi.fn();
 
         // Act
-        const queryClient = getTestQueryClient();
-        render(
-            <ExerciseSubmissionStateProvider>
-                <QueryClientProvider client={queryClient}>
-                    <Step1Basics onContinue={mockOnContinue} />
-                </QueryClientProvider>
-            </ExerciseSubmissionStateProvider>
-        );
+        await renderStep(mockOnContinue);
 
         // Assert
         expect(screen.getByText("name")).toBeInTheDocument();
@@ -95,14 +94,7 @@ describe("<Step1Basics />", () => {
         const user = userEvent.setup();
 
         // Act
-        const queryClient = getTestQueryClient();
-        render(
-            <ExerciseSubmissionStateProvider>
-                <QueryClientProvider client={queryClient}>
-                    <Step1Basics onContinue={mockOnContinue} />
-                </QueryClientProvider>
-            </ExerciseSubmissionStateProvider>
-        );
+        await renderStep(mockOnContinue);
 
         await user.type(screen.getByLabelText("name"), 'Biceps enlarger');
 
@@ -150,14 +142,7 @@ describe("<Step1Basics />", () => {
         // Arrange
         const user = userEvent.setup();
         const mockOnContinue = vi.fn();
-        const queryClient = getTestQueryClient();
-        render(
-            <ExerciseSubmissionStateProvider>
-                <QueryClientProvider client={queryClient}>
-                    <Step1Basics onContinue={mockOnContinue} />
-                </QueryClientProvider>
-            </ExerciseSubmissionStateProvider>
-        );
+        await renderStep(mockOnContinue);
 
         // Act: the validator complains about the single alias, not the list
         await user.type(screen.getByLabelText("name"), 'Biceps enlarger');
@@ -171,15 +156,8 @@ describe("<Step1Basics />", () => {
         expect(mockOnContinue).not.toHaveBeenCalled();
     });
 
-    test("the author is prefilled with the username and explained", () => {
-        const queryClient = getTestQueryClient();
-        render(
-            <ExerciseSubmissionStateProvider>
-                <QueryClientProvider client={queryClient}>
-                    <Step1Basics onContinue={vi.fn()} />
-                </QueryClientProvider>
-            </ExerciseSubmissionStateProvider>
-        );
+    test("the author is prefilled with the username and explained", async () => {
+        await renderStep();
 
         expect(screen.getByLabelText("licenses.authors")).toHaveValue('admin');
         expect(screen.getByText("exercises.authorHelpText")).toBeInTheDocument();
@@ -189,14 +167,7 @@ describe("<Step1Basics />", () => {
         // Arrange
         const user = userEvent.setup();
         const mockOnContinue = vi.fn();
-        const queryClient = getTestQueryClient();
-        render(
-            <ExerciseSubmissionStateProvider>
-                <QueryClientProvider client={queryClient}>
-                    <Step1Basics onContinue={mockOnContinue} />
-                </QueryClientProvider>
-            </ExerciseSubmissionStateProvider>
-        );
+        await renderStep(mockOnContinue);
 
         // Act
         await user.type(screen.getByLabelText("name"), 'Biceps enlarger');

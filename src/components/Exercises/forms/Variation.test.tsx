@@ -1,6 +1,6 @@
 import { EditExerciseVariation } from "@/components/Exercises/forms/Variation";
-import { useEditExerciseQuery, useExercisesQuery } from "@/components/Exercises/queries";
-import { useProfileQuery } from "@/components/User";
+import { editExercise, getExercises } from "@/components/Exercises/api/exercise";
+import { getProfile } from "@/components/User/api/profile";
 import {
     testExerciseBenchPress,
     testExerciseCrunches,
@@ -16,8 +16,8 @@ import userEvent from "@testing-library/user-event";
 import React from "react";
 import type { Mock } from "vitest";
 
-vi.mock("@/components/Exercises/queries");
-vi.mock("@/components/User/queries/profile");
+vi.mock("@/components/Exercises/api/exercise");
+vi.mock("@/components/User/api/profile");
 
 let queryClient: QueryClient;
 beforeEach(() => {
@@ -32,37 +32,31 @@ const CRUNCHES_ID = testExerciseCrunches.id as number;
 const SKULL_CRUSHER_GROUP = testExerciseSkullCrusher.variationGroup as string;
 
 
-function renderVariation(props: { exerciseId?: number; initial?: string | null } = {}) {
+async function renderVariation(props: { exerciseId?: number; initial?: string | null } = {}) {
     const { exerciseId = SQUATS_ID, initial = null } = props;
     render(
         <QueryClientProvider client={queryClient}>
             <EditExerciseVariation exerciseId={exerciseId} initial={initial} />
         </QueryClientProvider>
     );
+    await screen.findAllByRole("switch");
 }
 
 
 describe("EditExerciseVariation", () => {
-    let editMutateMock: Mock;
+    const editMutateMock = editExercise as Mock;
 
     beforeEach(() => {
-        editMutateMock = vi.fn().mockResolvedValue(200);
-        (useExercisesQuery as Mock).mockImplementation(() => ({
-            isLoading: false,
-            isSuccess: true,
-            data: [
-                testExerciseSquats,
-                testExerciseBenchPress,
-                testExerciseCurls,
-                testExerciseCrunches,
-                testExerciseSkullCrusher,
-            ],
-        }));
-        (useProfileQuery as Mock).mockImplementation(() => ({
-            isSuccess: true,
-            data: testProfileDataVerified,
-        }));
-        (useEditExerciseQuery as Mock).mockImplementation(() => ({ mutateAsync: editMutateMock }));
+        editMutateMock.mockResolvedValue(200);
+        (getExercises as Mock).mockResolvedValue([
+            testExerciseSquats,
+            testExerciseBenchPress,
+            testExerciseCurls,
+            testExerciseCrunches,
+            testExerciseSkullCrusher,
+        ]);
+        // the license author is the profile's username
+        (getProfile as Mock).mockResolvedValue(testProfileDataVerified);
 
         // Stable UUID so we can assert on the value sent to the mutation
         if (!globalThis.crypto) {
@@ -72,26 +66,22 @@ describe("EditExerciseVariation", () => {
     });
 
     afterEach(() => {
-        vi.clearAllMocks();
         vi.restoreAllMocks();
     });
 
     test("clicking on an existing variation group calls the edit mutation with that group", async () => {
         const user = userEvent.setup();
-        renderVariation({ exerciseId: SQUATS_ID, initial: null });
+        await renderVariation({ exerciseId: SQUATS_ID, initial: null });
 
         await user.click(screen.getByText("Skull crusher"));
 
         await waitFor(() => {
-            expect(editMutateMock).toHaveBeenCalledWith({
-                id: SQUATS_ID,
-                data: {
+            expect(editMutateMock).toHaveBeenCalledWith(SQUATS_ID, {
 
                     variation_group: SKULL_CRUSHER_GROUP,
 
                     license_author: testProfileDataVerified.username,
-                },
-            });
+                });
         });
         // Only the current exercise is patched - no second call
         expect(editMutateMock).toHaveBeenCalledTimes(1);
@@ -99,7 +89,7 @@ describe("EditExerciseVariation", () => {
 
     test("clicking on the currently selected variation group clears it (sets variation_group to null)", async () => {
         const user = userEvent.setup();
-        renderVariation({
+        await renderVariation({
             exerciseId: SQUATS_ID,
             initial: SKULL_CRUSHER_GROUP,
         });
@@ -107,21 +97,18 @@ describe("EditExerciseVariation", () => {
         await user.click(screen.getByText("Skull crusher"));
 
         await waitFor(() => {
-            expect(editMutateMock).toHaveBeenCalledWith({
-                id: SQUATS_ID,
-                data: {
+            expect(editMutateMock).toHaveBeenCalledWith(SQUATS_ID, {
 
                     variation_group: null,
 
                     license_author: testProfileDataVerified.username,
-                },
-            });
+                });
         });
     });
 
     test("clicking on a standalone exercise creates a new group and assigns both exercises to it", async () => {
         const user = userEvent.setup();
-        renderVariation({ exerciseId: SQUATS_ID, initial: null });
+        await renderVariation({ exerciseId: SQUATS_ID, initial: null });
 
         await user.click(screen.getByText("Crunches"));
 
@@ -129,36 +116,29 @@ describe("EditExerciseVariation", () => {
             expect(editMutateMock).toHaveBeenCalledTimes(2);
         });
         // The current exercise is patched first ...
-        expect(editMutateMock).toHaveBeenNthCalledWith(1, {
-            id: SQUATS_ID,
-            data: {
+        expect(editMutateMock).toHaveBeenNthCalledWith(1, SQUATS_ID, {
 
                 variation_group: FIXED_UUID,
 
                 license_author: testProfileDataVerified.username,
-            },
-        });
+            });
         // ... then the freshly picked exercise is added to the same UUID group.
-        expect(editMutateMock).toHaveBeenNthCalledWith(2, {
-            id: CRUNCHES_ID,
-            data: {
+        expect(editMutateMock).toHaveBeenNthCalledWith(2, CRUNCHES_ID, {
 
                 variation_group: FIXED_UUID,
 
                 license_author: testProfileDataVerified.username,
-            },
-        });
+            });
     });
 
     test("if the second mutation call fails, the state is rolled back to the previous group", async () => {
         const user = userEvent.setup();
         // First call succeeds, second fails
-        editMutateMock.mockReset();
         editMutateMock
             .mockResolvedValueOnce(200)
             .mockRejectedValueOnce(new Error("network"));
 
-        renderVariation({
+        await renderVariation({
             exerciseId: SQUATS_ID,
             initial: SKULL_CRUSHER_GROUP,
         });

@@ -5,8 +5,8 @@ import {
     STORAGE_KEY_EXERCISE_EXACT_MATCH,
     STORAGE_KEY_EXERCISE_LANGUAGE
 } from "@/components/Exercises/widgets/Filter/NameAutocompleter";
-import { useCurrentLanguageQuery, useSearchExerciseTranslationsQuery } from "@/components/Exercises/queries";
-import { testLanguageEnglish } from "@/tests/exerciseTestdata";
+import { getLanguages } from "@/components/Exercises/api/language";
+import { testLanguages } from "@/tests/exerciseTestdata";
 import { searchResponse } from "@/tests/exercises/searchResponse";
 import { getTestQueryClient } from "@/tests/queryClient";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -22,11 +22,9 @@ beforeEach(() => {
 });
 
 vi.mock("@/components/Exercises/api/exerciseTranslation");
-vi.mock("@/components/Exercises/queries");
+vi.mock("@/components/Exercises/api/language");
 
 const mockedSearchExerciseTranslations = searchExerciseTranslations as Mock;
-const mockedUseCurrentLanguageQuery = useCurrentLanguageQuery as Mock;
-const mockedUseSearchExerciseTranslationsQuery = useSearchExerciseTranslationsQuery as Mock;
 const mockCallback = vi.fn();
 
 function renderAutocompleter() {
@@ -42,9 +40,8 @@ describe("Test the NameAutocompleter component", () => {
     // Arrange
     beforeEach(() => {
         localStorage.clear();
-        mockedSearchExerciseTranslations.mockImplementation(() => Promise.resolve(searchResponse));
-        mockedUseSearchExerciseTranslationsQuery.mockImplementation(() => mockedSearchExerciseTranslations);
-        mockedUseCurrentLanguageQuery.mockImplementation(() => ({ isSuccess: true, data: testLanguageEnglish }));
+        mockedSearchExerciseTranslations.mockResolvedValue(searchResponse);
+        (getLanguages as Mock).mockResolvedValue(testLanguages);
     });
 
     test('renders correct results', async () => {

@@ -1,37 +1,39 @@
 import { EditExerciseCategory } from "@/components/Exercises/forms/Category";
-import { useCategoriesQuery, useEditExerciseQuery } from "@/components/Exercises/queries";
-import { useProfileQuery } from "@/components/User";
+import { editExercise } from "@/components/Exercises/api/exercise";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { getTestQueryClient } from "@/tests/queryClient";
+import { getCategories } from "@/components/Exercises/api/category";
+import { getProfile } from "@/components/User/api/profile";
 import { testCategories } from "@/tests/exerciseTestdata";
 import { testProfileDataVerified } from "@/tests/userTestdata";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
 import type { Mock } from 'vitest';
 
-vi.mock("@/components/User/queries/profile");
-vi.mock("@/components/Exercises/queries");
+vi.mock("@/components/User/api/profile");
+vi.mock("@/components/Exercises/api/category");
+vi.mock("@/components/Exercises/api/exercise");
 
 describe("Test the edit widget to live edit the category", () => {
 
     test('Clicking on a category immediately fires the request', async () => {
 
         // Arrange
-        const editMutateMock = vi.fn();
-        (useCategoriesQuery as Mock).mockImplementation(() => (
-            { isSuccess: true, data: testCategories }
-        ));
-        (useProfileQuery as Mock).mockImplementation(() => (
-            { isSuccess: true, data: testProfileDataVerified }
-        ));
-        (useEditExerciseQuery as Mock).mockImplementation(() => ({ mutateAsync: editMutateMock }));
+        (getCategories as Mock).mockResolvedValue(testCategories);
+        // the license author is the profile's username
+        (getProfile as Mock).mockResolvedValue(testProfileDataVerified);
+        (editExercise as Mock).mockResolvedValue(undefined);
         const user = userEvent.setup();
 
         // Act
         render(
-            <EditExerciseCategory
-                exerciseId={100}
-                initial={2}
-            />
+            <QueryClientProvider client={getTestQueryClient()}>
+                <EditExerciseCategory
+                    exerciseId={100}
+                    initial={2}
+                />
+            </QueryClientProvider>
         );
 
         // Assert
@@ -43,10 +45,6 @@ describe("Test the edit widget to live edit the category", () => {
         const chest = await screen.findByText(/chest/i);
         await user.click(chest);
 
-        expect(editMutateMock).toHaveBeenCalledWith({
-            id: 100,
-
-            data: { category: 3, license_author: "admin" },
-        });
+        await waitFor(() => expect(editExercise).toHaveBeenCalledWith(100, { category: 3, license_author: "admin" }));
     });
 });

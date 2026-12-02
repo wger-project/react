@@ -1,14 +1,12 @@
 import { Step6Overview } from "@/components/Exercises/screens/Add/Step6Overview";
 import { ImageFormData } from "@/components/Exercises/models/exercise";
 import { ImageStyle } from "@/components/Exercises/models/image";
-import {
-    useAddExerciseFullQuery,
-    useAddExerciseImageQuery,
-    useCategoriesQuery,
-    useEquipmentQuery,
-    useLanguageQuery,
-    useMusclesQuery,
-} from "@/components/Exercises/queries";
+import { getCategories } from "@/components/Exercises/api/category";
+import { getEquipment } from "@/components/Exercises/api/equipment";
+import { addFullExercise } from "@/components/Exercises/api/exercise";
+import { postExerciseImage } from "@/components/Exercises/api/image";
+import { getLanguages } from "@/components/Exercises/api/language";
+import { getMuscles } from "@/components/Exercises/api/muscles";
 import { useExerciseSubmissionStateValue } from "@/components/Exercises/screens/Add/state";
 import { testCategories, testEquipment, testLanguages, testMuscles } from "@/tests/exerciseTestdata";
 import { ENGLISH_LANGUAGE_ID } from "@/core/lib/consts";
@@ -20,18 +18,19 @@ import React from "react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import type { Mock } from "vitest";
 
-vi.mock("@/components/Exercises/queries");
+vi.mock("@/components/Exercises/api/category");
+vi.mock("@/components/Exercises/api/equipment");
+vi.mock("@/components/Exercises/api/exercise");
+vi.mock("@/components/Exercises/api/image");
+vi.mock("@/components/Exercises/api/language");
+vi.mock("@/components/Exercises/api/muscles");
 vi.mock("@/components/Exercises/screens/Add/state");
 
 const mockOnContinue = vi.fn();
 const mockOnBack = vi.fn();
-const mockedUseCategoriesQuery = useCategoriesQuery as Mock;
-const mockedMuscleQuery = useMusclesQuery as Mock;
-const mockedUseEquipmentQuery = useEquipmentQuery as Mock;
-const mockedLanguageQuery = useLanguageQuery as Mock;
 const mockedUseExerciseStateValue = useExerciseSubmissionStateValue as Mock;
-const addFullExerciseMutation = useAddExerciseFullQuery as Mock;
-const addImageMutation = useAddExerciseImageQuery as Mock;
+const mutateAsync = addFullExercise as Mock;
+const addImageMutateAsync = postExerciseImage as Mock;
 
 let queryClient: QueryClient;
 beforeEach(() => {
@@ -62,7 +61,13 @@ const baseState = {
     author: "Jane Doe",
 };
 
-function renderStep() {
+/* The overview resolves the ids through the queries, so it waits for them */
+async function renderStep() {
+    renderStepLoading();
+    await screen.findByText("exercises.step1HeaderBasics");
+}
+
+function renderStepLoading() {
     render(
         <QueryClientProvider client={queryClient}>
             <MemoryRouter initialEntries={["/exercises/9"]}>
@@ -79,17 +84,12 @@ function renderStep() {
 
 describe("Test the add exercise step 6 component", () => {
     beforeEach(() => {
-        mockedUseCategoriesQuery.mockImplementation(() => ({ isLoading: false, data: testCategories }));
-        mockedMuscleQuery.mockImplementation(() => ({ isLoading: false, data: testMuscles }));
-        mockedUseEquipmentQuery.mockImplementation(() => ({ isLoading: false, data: testEquipment }));
-        mockedLanguageQuery.mockImplementation(() => ({ isLoading: false, data: testLanguages }));
-        addFullExerciseMutation.mockImplementation(() => ({
-            isIdle: true,
-            isSuccess: false,
-            isPending: false,
-            isError: false
-        }));
-        addImageMutation.mockImplementation(() => ({ mutateAsync: vi.fn().mockResolvedValue({ id: 1 }) }));
+        (getCategories as Mock).mockResolvedValue(testCategories);
+        (getMuscles as Mock).mockResolvedValue(testMuscles);
+        (getEquipment as Mock).mockResolvedValue(testEquipment);
+        (getLanguages as Mock).mockResolvedValue(testLanguages);
+        mutateAsync.mockResolvedValue(42);
+        addImageMutateAsync.mockResolvedValue({ id: 1 });
 
         mockedUseExerciseStateValue.mockImplementation(() => [baseState]);
     });
@@ -98,8 +98,8 @@ describe("Test the add exercise step 6 component", () => {
         vi.clearAllMocks();
     });
 
-    test("Smoketest: renders the EN and translated overviews", () => {
-        renderStep();
+    test("Smoketest: renders the EN and translated overviews", async () => {
+        await renderStep();
 
         expect(screen.getByText("A new exercise")).toBeInTheDocument();
         expect(screen.getByText("This very nice exercise will blow your mind")).toBeInTheDocument();
@@ -114,26 +114,18 @@ describe("Test the add exercise step 6 component", () => {
     });
 
     test("shows the loading placeholder while one of the dependent queries is loading", () => {
-        mockedUseCategoriesQuery.mockImplementation(() => ({ isLoading: true, data: undefined }));
+        (getCategories as Mock).mockReturnValue(new Promise(() => undefined));
 
-        renderStep();
+        renderStepLoading();
 
         // The loading placeholder uses CircularProgress, which renders role="progressbar".
         expect(screen.getByRole("progressbar")).toBeInTheDocument();
     });
 
     test("clicking 'submit exercise' triggers mutateAsync with the expected payload", async () => {
-        const mutateAsync = vi.fn().mockResolvedValue(42);
-        addFullExerciseMutation.mockImplementation(() => ({
-            isIdle: true,
-            isSuccess: false,
-            isPending: false,
-            isError: false,
-            mutateAsync,
-        }));
 
         const user = userEvent.setup();
-        renderStep();
+        await renderStep();
 
         await user.click(screen.getByText("exercises.submitExercise"));
 
@@ -169,10 +161,6 @@ describe("Test the add exercise step 6 component", () => {
     });
 
     test("renders the alternative names as text and submits them as alias objects", async () => {
-        const mutateAsync = vi.fn().mockResolvedValue(42);
-        addFullExerciseMutation.mockImplementation(() => ({
-            isIdle: true, isSuccess: false, isPending: false, isError: false, mutateAsync,
-        }));
         mockedUseExerciseStateValue.mockImplementation(() => [{
             ...baseState,
             alternativeNamesEn: ["Biceps enlarger 2000", "Arms exploder"],
@@ -180,7 +168,7 @@ describe("Test the add exercise step 6 component", () => {
         }]);
 
         const user = userEvent.setup();
-        renderStep();
+        await renderStep();
 
         // The overview lists the names as readable text, not as "[object Object]"
         expect(screen.getByText("Biceps enlarger 2000, Arms exploder")).toBeInTheDocument();
@@ -200,16 +188,12 @@ describe("Test the add exercise step 6 component", () => {
     });
 
     test("when no second language is set, only the EN translation is sent", async () => {
-        const mutateAsync = vi.fn().mockResolvedValue(42);
-        addFullExerciseMutation.mockImplementation(() => ({
-            isIdle: true, isSuccess: false, isPending: false, isError: false, mutateAsync,
-        }));
         mockedUseExerciseStateValue.mockImplementation(() => [
             { ...baseState, languageId: null },
         ]);
 
         const user = userEvent.setup();
-        renderStep();
+        await renderStep();
 
         await user.click(screen.getByText("exercises.submitExercise"));
 
@@ -237,19 +221,14 @@ describe("Test the add exercise step 6 component", () => {
         };
         const image2: ImageFormData = { ...image1, url: "blob://2", file: file2, title: "img two" };
 
-        const mutateAsync = vi.fn().mockResolvedValue(99);
-        addFullExerciseMutation.mockImplementation(() => ({
-            isIdle: true, isSuccess: false, isPending: false, isError: false, mutateAsync,
-        }));
-        const addImageMutateAsync = vi.fn().mockResolvedValue({ id: 1 });
-        addImageMutation.mockImplementation(() => ({ mutateAsync: addImageMutateAsync }));
+        mutateAsync.mockResolvedValue(99);
 
         mockedUseExerciseStateValue.mockImplementation(() => [
             { ...baseState, images: [image1, image2] },
         ]);
 
         const user = userEvent.setup();
-        renderStep();
+        await renderStep();
 
         await user.click(screen.getByText("exercises.submitExercise"));
 
@@ -270,16 +249,12 @@ describe("Test the add exercise step 6 component", () => {
     });
 
     test("passes the variation group through to the mutation when set", async () => {
-        const mutateAsync = vi.fn().mockResolvedValue(42);
-        addFullExerciseMutation.mockImplementation(() => ({
-            isIdle: true, isSuccess: false, isPending: false, isError: false, mutateAsync,
-        }));
         mockedUseExerciseStateValue.mockImplementation(() => [
             { ...baseState, variationGroup: "abc-123", newVariationExerciseId: null },
         ]);
 
         const user = userEvent.setup();
-        renderStep();
+        await renderStep();
 
         await user.click(screen.getByText("exercises.submitExercise"));
 
@@ -292,52 +267,41 @@ describe("Test the add exercise step 6 component", () => {
         });
     });
 
-    test("after success: shows the success alert and the 'see details' button instead of submit/back", () => {
-        addFullExerciseMutation.mockImplementation(() => ({
-            isIdle: false,
-            isSuccess: true,
-            isPending: false,
-            isError: false,
-            data: 42,
-            mutateAsync: vi.fn(),
-        }));
+    test("after success: shows the success alert and the 'see details' button instead of submit/back", async () => {
+        const user = userEvent.setup();
+        await renderStep();
 
-        renderStep();
+        await user.click(screen.getByText("exercises.submitExercise"));
 
-        expect(screen.getByText("success")).toBeInTheDocument();
+        expect(await screen.findByText("success")).toBeInTheDocument();
         expect(screen.getByText("seeDetails")).toBeInTheDocument();
         expect(screen.queryByText("exercises.submitExercise")).not.toBeInTheDocument();
         expect(screen.queryByText("goBack")).not.toBeInTheDocument();
     });
 
-    test("the submit button is disabled when the mutation is pending", () => {
-        addFullExerciseMutation.mockImplementation(() => ({
-            isIdle: false, isSuccess: false, isPending: true, isError: false, mutateAsync: vi.fn(),
-        }));
+    test("the submit button is disabled when the mutation is pending", async () => {
+        const user = userEvent.setup();
+        mutateAsync.mockReturnValue(new Promise(() => undefined));
+        await renderStep();
 
-        renderStep();
+        await user.click(screen.getByText("exercises.submitExercise"));
 
-        expect(screen.getByRole("button", { name: /exercises\.submitExercise/i })).toBeDisabled();
+        await waitFor(() => expect(screen.getByRole("button", { name: /exercises\.submitExercise/i })).toBeDisabled());
     });
 
-    test("the submit button is disabled when the mutation has errored", () => {
-        addFullExerciseMutation.mockImplementation(() => ({
-            isIdle: false,
-            isSuccess: false,
-            isPending: false,
-            isError: true,
-            error: { message: "boom", response: { data: {} } },
-            mutateAsync: vi.fn(),
-        }));
+    test("the submit button is disabled when the mutation has errored", async () => {
+        const user = userEvent.setup();
+        mutateAsync.mockRejectedValue(Object.assign(new Error("boom"), { response: { data: {} } }));
+        await renderStep();
 
-        renderStep();
+        await user.click(screen.getByText("exercises.submitExercise"));
 
-        expect(screen.getByRole("button", { name: /exercises\.submitExercise/i })).toBeDisabled();
+        await waitFor(() => expect(screen.getByRole("button", { name: /exercises\.submitExercise/i })).toBeDisabled());
     });
 
     test("clicking 'go back' calls onBack while the form is still idle", async () => {
         const user = userEvent.setup();
-        renderStep();
+        await renderStep();
 
         await user.click(screen.getByText("goBack"));
         expect(mockOnBack).toHaveBeenCalled();
