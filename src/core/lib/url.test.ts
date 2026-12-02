@@ -86,8 +86,12 @@ describe("test the header utility", () => {
     test('no CSRF token outside of the django application', () => {
         document.cookie = 'csrftoken=abc123';
 
-        // IS_PROD is false in the test setup
-        expect(makeHeader()).not.toHaveProperty('X-CSRFToken');
+        try {
+            // IS_PROD is false in the test setup
+            expect(makeHeader()).not.toHaveProperty('X-CSRFToken');
+        } finally {
+            document.cookie = 'csrftoken=; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+        }
     });
 });
 

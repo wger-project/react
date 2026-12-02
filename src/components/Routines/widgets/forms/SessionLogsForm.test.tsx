@@ -29,6 +29,8 @@ describe('SessionLogsForm', () => {
 
     beforeEach(() => {
         vi.clearAllMocks();
+        // clearAllMocks keeps implementations, the error test makes this one reject
+        mockMutateAsync.mockReset();
         mockSaveSession.mockResolvedValue(testWorkoutSession.id);
         mockRoutineDetailQuery.mockReturnValue({
             isLoading: false,
