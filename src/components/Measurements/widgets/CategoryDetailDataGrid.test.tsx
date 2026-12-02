@@ -2,14 +2,19 @@ import { MeasurementCategory } from "@/components/Measurements/models/Category";
 import { MeasurementEntry } from "@/components/Measurements/models/Entry";
 import { useDeleteMeasurementEntryQuery, useEditMeasurementEntryQuery } from "@/components/Measurements/queries";
 import { CategoryDetailDataGrid } from "@/components/Measurements/widgets/CategoryDetailDataGrid";
-import { testQueryClient } from "@/tests/queryClient";
+import { getTestQueryClient } from "@/tests/queryClient";
 import { makeWeightEntry, testBodyWeightCategory } from "@/tests/weight/testData";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from '@testing-library/react';
 import userEvent from "@testing-library/user-event";
 import i18n from "i18next";
 import React from 'react';
 import type { Mock } from 'vitest';
+
+let queryClient: QueryClient;
+beforeEach(() => {
+    queryClient = getTestQueryClient();
+});
 
 vi.mock("@/components/Measurements/queries");
 
@@ -42,7 +47,7 @@ describe('CategoryDetailDataGrid', () => {
         ];
 
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <CategoryDetailDataGrid category={category} entries={entries} />
             </QueryClientProvider>
         );
@@ -120,7 +125,7 @@ describe('CategoryDetailDataGrid', () => {
         ];
 
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <CategoryDetailDataGrid category={category} entries={entries} />
             </QueryClientProvider>
         );
@@ -149,7 +154,7 @@ describe('CategoryDetailDataGrid', () => {
         ];
 
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <CategoryDetailDataGrid
                     category={category}
                     entries={page}
@@ -186,7 +191,7 @@ describe('CategoryDetailDataGrid', () => {
         ];
 
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <CategoryDetailDataGrid category={category} entries={entries} />
             </QueryClientProvider>
         );
@@ -209,7 +214,7 @@ describe('CategoryDetailDataGrid', () => {
         const ENTRY_UUID_2 = 'dddddddd-dddd-dddd-dddd-000000000012';
 
         const renderGrid = (entries: MeasurementEntry[]) => render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <CategoryDetailDataGrid
                     category={testBodyWeightCategory}
                     entries={entries}

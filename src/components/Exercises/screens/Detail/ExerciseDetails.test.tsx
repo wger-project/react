@@ -13,6 +13,7 @@ import {
 } from "@/tests/exerciseTestdata";
 import { testProfileDataVerified } from "@/tests/userTestdata";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { getTestQueryClient } from "@/tests/queryClient";
 import { render, screen } from '@testing-library/react';
 import React from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -24,7 +25,10 @@ vi.mock("@/components/Exercises/queries");
 vi.mock("@/components/User/queries/profile");
 vi.mock("@/components/User/queries/permission");
 
-const queryClient = new QueryClient();
+let queryClient: QueryClient;
+beforeEach(() => {
+    queryClient = getTestQueryClient();
+});
 
 describe("Render tests", () => {
 

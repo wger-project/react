@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { getTestQueryClient } from "@/tests/queryClient";
 import { render, screen, within } from '@testing-library/react';
 import { MeasurementCard } from "@/components/Dashboard/MeasurementCard";
 import {
@@ -20,7 +21,10 @@ import { mockChartQueries } from "@/tests/chartQueries";
 vi.mock("@/components/Measurements/queries");
 vi.useFakeTimers();
 
-const queryClient = new QueryClient();
+let queryClient: QueryClient;
+beforeEach(() => {
+    queryClient = getTestQueryClient();
+});
 
 /** Answers the entry reads of the table under each chart, by category */
 const mockEntryQueries = (byCategory: Record<string, MeasurementEntry[]>) => {

@@ -1,5 +1,5 @@
 import { MeasurementEntry } from "@/components/Measurements";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from "@testing-library/user-event";
 import i18n from "i18next";
@@ -8,9 +8,14 @@ import { WeightForm } from "@/components/Measurements/widgets/WeightForm";
 import { useAddMeasurementEntryQuery, useEditMeasurementEntryQuery } from "@/components/Measurements/queries";
 import { useBodyWeightCategoryQuery, useDisplayWeightUnit } from "@/components/Measurements/queries/bodyWeight";
 import React from 'react';
-import { testQueryClient } from "@/tests/queryClient";
+import { getTestQueryClient } from "@/tests/queryClient";
 import { testBodyWeightCategory, makeWeightEntry } from "@/tests/weight/testData";
 import type { Mock } from 'vitest';
+
+let queryClient: QueryClient;
+beforeEach(() => {
+    queryClient = getTestQueryClient();
+});
 
 vi.mock("@/components/Measurements/queries/bodyWeight");
 vi.mock("@/components/Measurements/queries");
@@ -39,7 +44,7 @@ describe("Test WeightForm component", () => {
 
         // Act
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <WeightForm />
             </QueryClientProvider>
         );
@@ -56,7 +61,7 @@ describe("Test WeightForm component", () => {
 
         // Act
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <WeightForm weightEntry={weightEntry} />
             </QueryClientProvider>
         );
@@ -79,7 +84,7 @@ describe("Test WeightForm component", () => {
 
         // Act
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <WeightForm weightEntry={weightEntry} />
             </QueryClientProvider>
         );
@@ -110,7 +115,7 @@ describe("Test WeightForm component", () => {
 
         try {
             render(
-                <QueryClientProvider client={testQueryClient}>
+                <QueryClientProvider client={queryClient}>
                     <WeightForm weightEntry={makeWeightEntry(new Date('2022-02-28'), 80.5, { id: ENTRY_UUID })} />
                 </QueryClientProvider>
             );
@@ -133,7 +138,7 @@ describe("Test WeightForm component", () => {
         // Arrange
         const user = userEvent.setup();
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <WeightForm />
             </QueryClientProvider>
         );
@@ -164,7 +169,7 @@ describe("Test WeightForm component", () => {
         const mutateAddMock = vi.fn();
         (useAddMeasurementEntryQuery as Mock).mockImplementation(() => ({ mutate: mutateAddMock }));
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <WeightForm />
             </QueryClientProvider>
         );
@@ -188,7 +193,7 @@ describe("Test WeightForm component", () => {
         const mutateAddMock = vi.fn();
         (useAddMeasurementEntryQuery as Mock).mockImplementation(() => ({ mutate: mutateAddMock }));
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <WeightForm />
             </QueryClientProvider>
         );
@@ -211,7 +216,7 @@ describe("Test WeightForm component", () => {
         // Arrange
         const user = userEvent.setup();
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <WeightForm weightEntry={makeWeightEntry(new Date('2022-02-28'), 80, { id: ENTRY_UUID })} />
             </QueryClientProvider>
         );
@@ -236,7 +241,7 @@ describe("Test WeightForm component", () => {
         const mutateAddMock = vi.fn();
         (useAddMeasurementEntryQuery as Mock).mockImplementation(() => ({ mutate: mutateAddMock }));
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <WeightForm />
             </QueryClientProvider>
         );

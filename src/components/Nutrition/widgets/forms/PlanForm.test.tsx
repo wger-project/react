@@ -2,7 +2,8 @@ import { useAddNutritionalPlanQuery, useEditNutritionalPlanQuery } from "@/compo
 import { PlanForm } from "@/components/Nutrition/widgets/forms/PlanForm";
 import { mutateMock } from "@/tests/mutationMock";
 import { TEST_NUTRITIONAL_PLAN_1 } from "@/tests/nutritionTestdata";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { getTestQueryClient } from "@/tests/queryClient";
 import { render, screen, within } from '@testing-library/react';
 import userEvent from "@testing-library/user-event";
 import React from 'react';
@@ -12,7 +13,7 @@ vi.mock("@/components/Measurements/api/bodyWeight");
 vi.mock("@/components/Nutrition/queries");
 
 describe("Test the PlanForm component", () => {
-    const queryClient = new QueryClient();
+    const queryClient = getTestQueryClient();
     // Separate mocks, a single one could not tell the add and edit branch apart
     let addMutate = mutateMock();
     let editMutate = mutateMock();

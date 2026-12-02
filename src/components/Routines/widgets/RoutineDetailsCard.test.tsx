@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { getTestQueryClient } from "@/tests/queryClient";
 import { render, screen } from '@testing-library/react';
 import { useRoutineDetailQuery } from "@/components/Routines/queries";
 import { RoutineDetailsCard } from "@/components/Routines/widgets/RoutineDetailsCard";
@@ -11,7 +12,10 @@ import type { Mock } from 'vitest';
 vi.mock("@/components/Exercises/api/language");
 vi.mock("@/components/Routines/queries");
 
-const queryClient = new QueryClient();
+let queryClient: QueryClient;
+beforeEach(() => {
+    queryClient = getTestQueryClient();
+});
 
 describe("Test the RoutineDetail component", () => {
 

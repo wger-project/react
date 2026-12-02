@@ -1,4 +1,5 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { getTestQueryClient } from "@/tests/queryClient";
 import { render, screen } from '@testing-library/react';
 import userEvent from "@testing-library/user-event";
 import {
@@ -23,7 +24,7 @@ vi.mock("@/components/User");
 const LocationDisplay = () => <div data-testid="location">{useLocation().pathname}</div>;
 
 describe("Test the NewCategoryPicker component", () => {
-    const queryClient = new QueryClient();
+    const queryClient = getTestQueryClient();
     let mutate = vi.fn();
 
     beforeEach(() => {

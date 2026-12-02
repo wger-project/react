@@ -25,15 +25,20 @@ import {
     testLanguageGerman,
     testMuscles
 } from "@/tests/exerciseTestdata";
-import { testQueryClient } from "@/tests/queryClient";
+import { getTestQueryClient } from "@/tests/queryClient";
 import { testProfileDataVerified } from "@/tests/userTestdata";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from "@testing-library/user-event";
 import type { Mock } from 'vitest';
 import { Exercise } from "../../models/exercise";
 import { ExerciseImage } from "../../models/image";
 import { Translation } from "../../models/translation";
+
+let queryClient: QueryClient;
+beforeEach(() => {
+    queryClient = getTestQueryClient();
+});
 
 // It seems we run into a timeout when running the tests on GitHub actions
 vi.setConfig({ testTimeout: 15000 });
@@ -154,7 +159,7 @@ describe("Exercise translation edit tests", () => {
     test('correctly renders the form', () => {
         // Act
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <ExerciseDetailEdit
                     exerciseId={345}
                     language={testLanguageGerman}
@@ -178,7 +183,7 @@ describe("Exercise translation edit tests", () => {
     test('renders notes section with existing notes', () => {
         // Act
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <ExerciseDetailEdit
                     exerciseId={345}
                     language={testLanguageGerman}
@@ -202,7 +207,7 @@ describe("Exercise translation edit tests", () => {
 
         // Act
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <ExerciseDetailEdit
                     exerciseId={345}
                     language={testLanguageGerman}
@@ -235,7 +240,7 @@ describe("Exercise translation edit tests", () => {
         grantPermissions(WgerPermissions.DELETE_EXERCISE);
 
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <ExerciseDetailEdit
                     exerciseId={345}
                     language={testLanguageGerman}
@@ -263,7 +268,7 @@ describe("Exercise translation edit tests", () => {
 
         // Act
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <ExerciseDetailEdit
                     exerciseId={345}
                     language={testLanguageGerman}
@@ -296,7 +301,7 @@ describe("Exercise translation edit tests", () => {
 
         // Act
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <ExerciseDetailEdit
                     exerciseId={345}
                     language={testLanguageGerman}
@@ -326,7 +331,7 @@ describe("Exercise translation edit tests", () => {
 
         // Act
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <ExerciseDetailEdit
                     exerciseId={345}
                     language={testLanguageGerman}
@@ -364,7 +369,7 @@ describe("Exercise translation edit tests", () => {
 
         // Act
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <ExerciseDetailEdit
                     exerciseId={345}
                     language={testLanguageFrench}
@@ -514,7 +519,7 @@ describe("Exercise image tests", () => {
         }));
 
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <ExerciseDetailEdit exerciseId={345} language={testLanguageGerman} />
             </QueryClientProvider>
         );

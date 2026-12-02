@@ -4,11 +4,16 @@ import {
     ConfigDetailsRequirementsField,
     SlotBaseConfigValueField
 } from '@/components/Routines/widgets/forms/BaseConfigForm';
-import { testQueryClient } from "@/tests/queryClient";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { getTestQueryClient } from "@/tests/queryClient";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from "@testing-library/user-event";
 import React from 'react';
+
+let queryClient: QueryClient;
+beforeEach(() => {
+    queryClient = getTestQueryClient();
+});
 
 
 vi.mock('@/core/lib/consts', () => {
@@ -87,7 +92,7 @@ describe('EntryDetailsField Component', () => {
                 const user = userEvent.setup();
 
                 render(
-                    <QueryClientProvider client={testQueryClient}>
+                    <QueryClientProvider client={queryClient}>
                         <SlotBaseConfigValueField config={mockConfig} routineId={routineId} slotEntryId={slotEntryId}
                                                   type={type} />
                     </QueryClientProvider>
@@ -110,7 +115,7 @@ describe('EntryDetailsField Component', () => {
                 const user = userEvent.setup();
 
                 render(
-                    <QueryClientProvider client={testQueryClient}>
+                    <QueryClientProvider client={queryClient}>
                         <SlotBaseConfigValueField routineId={routineId} slotEntryId={slotEntryId} type={type} />
                     </QueryClientProvider>
                 );
@@ -145,7 +150,7 @@ describe('EntryDetailsField Component', () => {
                     requirements: null,
                 });
                 render(
-                    <QueryClientProvider client={testQueryClient}>
+                    <QueryClientProvider client={queryClient}>
                         <SlotBaseConfigValueField config={mockConfig} routineId={routineId} slotEntryId={slotEntryId}
                                                   type={type} />
                     </QueryClientProvider>
@@ -164,7 +169,7 @@ describe('EntryDetailsField Component', () => {
     test('reads a decimal comma instead of cutting it off', async () => {
         const user = userEvent.setup();
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <SlotBaseConfigValueField routineId={routineId} slotEntryId={slotEntryId} type="weight" />
             </QueryClientProvider>
         );
@@ -177,7 +182,7 @@ describe('EntryDetailsField Component', () => {
     test('refuses a decimal for an integer field', async () => {
         const user = userEvent.setup();
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <SlotBaseConfigValueField routineId={routineId} slotEntryId={slotEntryId} type="sets" />
             </QueryClientProvider>
         );
@@ -191,7 +196,7 @@ describe('EntryDetailsField Component', () => {
     test('refuses an infinite value', async () => {
         const user = userEvent.setup();
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <SlotBaseConfigValueField routineId={routineId} slotEntryId={slotEntryId} type="weight" />
             </QueryClientProvider>
         );

@@ -1,11 +1,16 @@
 import { chartPointsFor, measurementSeries, MeasurementEntry } from "@/components/Measurements";
 import { makeWeightEntry } from "@/tests/weight/testData";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from '@testing-library/react';
 import React from 'react';
 import { describe, expect, test } from 'vitest';
-import { testQueryClient } from "@/tests/queryClient";
+import { getTestQueryClient } from "@/tests/queryClient";
 import { WeightChart } from "./WeightChart";
+
+let queryClient: QueryClient;
+beforeEach(() => {
+    queryClient = getTestQueryClient();
+});
 
 // See https://github.com/maslianok/react-resize-detector#testing-with-enzyme-and-jest
 // Recharts only paints SVG content once a ResizeObserver entry reports real
@@ -14,7 +19,7 @@ import { WeightChart } from "./WeightChart";
 
 const renderChart = (weights: MeasurementEntry[], height?: number) =>
     render(
-        <QueryClientProvider client={testQueryClient}>
+        <QueryClientProvider client={queryClient}>
             <WeightChart weights={weights} unit="kg" categoryUnit="kg" height={height} />
         </QueryClientProvider>
     );
@@ -50,7 +55,7 @@ describe("WeightChart", () => {
         vi.setSystemTime(new Date(2026, 5, 15, 12, 0));
 
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <WeightChart
                     weights={[
                         makeWeightEntry(new Date(2026, 5, 9, 9, 0), 80, { id: 'd-1' }),

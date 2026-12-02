@@ -13,6 +13,7 @@ import { useExerciseSubmissionStateValue } from "@/components/Exercises/screens/
 import { testCategories, testEquipment, testLanguages, testMuscles } from "@/tests/exerciseTestdata";
 import { ENGLISH_LANGUAGE_ID } from "@/core/lib/consts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { getTestQueryClient } from "@/tests/queryClient";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
@@ -32,7 +33,10 @@ const mockedUseExerciseStateValue = useExerciseSubmissionStateValue as Mock;
 const addFullExerciseMutation = useAddExerciseFullQuery as Mock;
 const addImageMutation = useAddExerciseImageQuery as Mock;
 
-const queryClient = new QueryClient();
+let queryClient: QueryClient;
+beforeEach(() => {
+    queryClient = getTestQueryClient();
+});
 
 const baseState = {
     category: 1,

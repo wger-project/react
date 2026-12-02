@@ -1,10 +1,15 @@
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from '@testing-library/react';
 import { useBodyWeightCategoryQuery, useBodyWeightQuery, useDisplayWeightUnit } from "@/components/Measurements";
 import { WeightCard } from "@/components/Dashboard/WeightCard";
-import { testQueryClient } from "@/tests/queryClient";
+import { getTestQueryClient } from "@/tests/queryClient";
 import { testBodyWeightCategory, testWeightEntries } from "@/tests/weight/testData";
 import type { Mock } from 'vitest';
+
+let queryClient: QueryClient;
+beforeEach(() => {
+    queryClient = getTestQueryClient();
+});
 
 vi.mock("@/components/Measurements/queries/bodyWeight");
 
@@ -31,7 +36,7 @@ describe("test the WeightCard component", () => {
         test('renders the weights correctly', async () => {
             // Act
             render(
-                <QueryClientProvider client={testQueryClient}>
+                <QueryClientProvider client={queryClient}>
                     <WeightCard />
                 </QueryClientProvider>
             );
@@ -59,7 +64,7 @@ describe("test the WeightCard component", () => {
 
             // Act
             render(
-                <QueryClientProvider client={testQueryClient}>
+                <QueryClientProvider client={queryClient}>
                     <WeightCard />
                 </QueryClientProvider>
             );

@@ -2,7 +2,8 @@ import { addNutritionalDiaryEntry } from "@/components/Nutrition/api/nutritional
 import { useAddDiaryEntriesQuery } from "@/components/Nutrition/queries/diary";
 import { QueryKey } from "@/core/lib/consts";
 import { TEST_DIARY_ENTRY_1, TEST_DIARY_ENTRY_2 } from "@/tests/nutritionDiaryTestdata";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { getTestQueryClient } from "@/tests/queryClient";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import React from "react";
 import type { Mock } from "vitest";
@@ -11,7 +12,7 @@ vi.mock("@/components/Nutrition/api/nutritionalDiary");
 
 describe('Adding several diary entries at once', () => {
     test('a partial failure waits for every request and refreshes the plan', async () => {
-        const queryClient = new QueryClient();
+        const queryClient = getTestQueryClient();
         const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
         const wrapper = ({ children }: { children: React.ReactNode }) =>
             <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;

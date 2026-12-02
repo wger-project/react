@@ -1,13 +1,18 @@
 import { createTheme, ThemeProvider } from "@mui/material";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from '@testing-library/react';
 import { CategorySeed, mockChartQueries } from "@/tests/chartQueries";
-import { testQueryClient } from "@/tests/queryClient";
+import { getTestQueryClient } from "@/tests/queryClient";
 import { MeasurementCategory, MetricType } from "@/components/Measurements/models/Category";
 import { MeasurementEntry } from "@/components/Measurements/models/Entry";
 import { MeasurementChart } from "@/components/Measurements/widgets/MeasurementChart";
 import React from 'react';
 import { describe, test } from 'vitest';
+
+let queryClient: QueryClient;
+beforeEach(() => {
+    queryClient = getTestQueryClient();
+});
 
 vi.mock("@/components/Measurements/queries");
 
@@ -15,7 +20,7 @@ vi.mock("@/components/Measurements/queries");
 const renderChart = (element: React.ReactElement, seeds: CategorySeed[]) => {
     mockChartQueries(seeds);
 
-    return render(<QueryClientProvider client={testQueryClient}>{element}</QueryClientProvider>);
+    return render(<QueryClientProvider client={queryClient}>{element}</QueryClientProvider>);
 };
 
 const entry = (id: string, date: Date, value: number) =>
@@ -90,7 +95,7 @@ describe('MeasurementChart', () => {
 
         mockChartQueries([seed(category, [entry('d-1', new Date(2023, 1, 1), 4000)])]);
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <ThemeProvider theme={theme}>
                     <MeasurementChart category={category} range="all" />
                 </ThemeProvider>
@@ -184,7 +189,7 @@ describe('MeasurementChart', () => {
 
         mockChartQueries([narrow]);
         rerender(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <MeasurementChart category={category} range="all" />
             </QueryClientProvider>,
         );

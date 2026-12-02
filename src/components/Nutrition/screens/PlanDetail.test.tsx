@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { getTestQueryClient } from "@/tests/queryClient";
 import { render, screen } from '@testing-library/react';
 import { PlanDetail } from "@/components/Nutrition/screens/PlanDetail";
 import { useFetchNutritionalPlanQuery } from "@/components/Nutrition/queries";
@@ -12,7 +13,10 @@ vi.mock("@/components/Nutrition/queries");
 vi.mock("@/components/Measurements/queries/bodyWeight");
 vi.useFakeTimers();
 
-const queryClient = new QueryClient();
+let queryClient: QueryClient;
+beforeEach(() => {
+    queryClient = getTestQueryClient();
+});
 
 describe("Test the PlanDetail component", () => {
 

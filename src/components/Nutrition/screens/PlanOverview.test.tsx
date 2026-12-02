@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { getTestQueryClient } from "@/tests/queryClient";
 import { render, screen } from '@testing-library/react';
 import { PlansOverview } from "@/components/Nutrition/screens/PlansOverview";
 import { useFetchNutritionalPlansQuery } from "@/components/Nutrition/queries";
@@ -7,7 +8,10 @@ import type { Mock } from 'vitest';
 
 vi.mock("@/components/Nutrition/queries");
 
-const queryClient = new QueryClient();
+let queryClient: QueryClient;
+beforeEach(() => {
+    queryClient = getTestQueryClient();
+});
 
 describe("Test the PlansOverview component", () => {
 

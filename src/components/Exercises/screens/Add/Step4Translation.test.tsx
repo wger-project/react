@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { getTestQueryClient } from "@/tests/queryClient";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLanguageCheckQuery } from "@/core/queries";
@@ -41,7 +42,10 @@ const mockedUseLanguageQuery = useLanguageQuery as Mock;
 const mockedUseLanguageCheckQuery = useLanguageCheckQuery as Mock;
 const mockOnContinue = vi.fn();
 const mockOnBack = vi.fn();
-const queryClient = new QueryClient();
+let queryClient: QueryClient;
+beforeEach(() => {
+    queryClient = getTestQueryClient();
+});
 let mutateAsync: Mock;
 
 function renderStep() {

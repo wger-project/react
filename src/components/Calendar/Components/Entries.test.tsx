@@ -1,10 +1,10 @@
-import { QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MeasurementEntry } from "@/components/Measurements";
 import { deleteSession } from "@/components/Routines/api/session";
 import { WorkoutSession } from "@/components/Routines/models/WorkoutSession";
-import { testQueryClient } from "@/tests/queryClient";
+import { getTestQueryClient } from "@/tests/queryClient";
 import { makeWeightEntry } from "@/tests/weight/testData";
 import React from 'react';
 import { TEST_INGREDIENT_1 } from "@/tests/ingredientTestdata";
@@ -13,6 +13,11 @@ import { testWorkoutLogs, testWorkoutSession } from "@/tests/workoutLogsRoutines
 import { dateToLocale } from "@/core/lib/date";
 import { DayProps } from './CalendarComponent';
 import Entries from './Entries';
+
+let queryClient: QueryClient;
+beforeEach(() => {
+    queryClient = getTestQueryClient();
+});
 
 vi.mock("@/components/Measurements/api/bodyWeight");
 vi.mock("@/components/Routines/api/session");
@@ -35,7 +40,7 @@ describe('Entries Component', () => {
 
     test('Correctly shows date and title', () => {
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <Entries selectedDay={defaultProps} />
             </QueryClientProvider>
         );
@@ -51,7 +56,7 @@ describe('Entries Component', () => {
         };
 
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <Entries selectedDay={propsWithWeight} />
             </QueryClientProvider>
         );
@@ -69,7 +74,7 @@ describe('Entries Component', () => {
         };
 
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <Entries selectedDay={propsWithOneMeasurement} />
             </QueryClientProvider>
         );
@@ -88,7 +93,7 @@ describe('Entries Component', () => {
         };
 
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <Entries selectedDay={propsWithMultipleMeasurements} />
             </QueryClientProvider>
         );
@@ -112,7 +117,7 @@ describe('Entries Component', () => {
         };
 
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <Entries selectedDay={propsWithSession} />
             </QueryClientProvider>
         );
@@ -139,7 +144,7 @@ describe('Entries Component', () => {
         };
 
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <Entries selectedDay={propsWithSession} />
             </QueryClientProvider>
         );
@@ -164,7 +169,7 @@ describe('Entries Component', () => {
         };
 
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <Entries selectedDay={propsWithSession} />
             </QueryClientProvider>
         );
@@ -191,7 +196,7 @@ describe('Entries Component', () => {
         };
 
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <Entries selectedDay={propsWithSessions} />
             </QueryClientProvider>
         );
@@ -214,7 +219,7 @@ describe('Entries Component', () => {
         };
 
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <Entries selectedDay={propsWithNutrition} />
             </QueryClientProvider>
         );

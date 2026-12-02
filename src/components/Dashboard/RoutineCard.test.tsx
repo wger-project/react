@@ -1,10 +1,15 @@
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from '@testing-library/react';
 import { RoutineCard } from "@/components/Dashboard/RoutineCard";
 import { useActiveRoutineQuery } from "@/components/Routines";
-import { testQueryClient } from "@/tests/queryClient";
+import { getTestQueryClient } from "@/tests/queryClient";
 import { testRoutine1 } from "@/tests/workoutRoutinesTestData";
 import type { Mock } from 'vitest';
+
+let queryClient: QueryClient;
+beforeEach(() => {
+    queryClient = getTestQueryClient();
+});
 
 vi.mock("@/components/Routines/queries");
 vi.useFakeTimers();
@@ -23,7 +28,7 @@ describe("test the RoutineCard component", () => {
         test('renders the current routine correctly', async () => {
             // Act
             render(
-                <QueryClientProvider client={testQueryClient}>
+                <QueryClientProvider client={queryClient}>
                     <RoutineCard />
                 </QueryClientProvider>
             );
@@ -50,7 +55,7 @@ describe("test the RoutineCard component", () => {
 
             // Act
             render(
-                <QueryClientProvider client={testQueryClient}>
+                <QueryClientProvider client={queryClient}>
                     <RoutineCard />
                 </QueryClientProvider>
             );
@@ -78,7 +83,7 @@ describe("test the RoutineCard component", () => {
 
             // Act
             render(
-                <QueryClientProvider client={testQueryClient}>
+                <QueryClientProvider client={queryClient}>
                     <RoutineCard />
                 </QueryClientProvider>
             );
@@ -102,7 +107,7 @@ describe("test the RoutineCard component", () => {
 
             // Act
             render(
-                <QueryClientProvider client={testQueryClient}>
+                <QueryClientProvider client={queryClient}>
                     <RoutineCard />
                 </QueryClientProvider>
             );

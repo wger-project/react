@@ -1,12 +1,17 @@
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { DEFAULT_CHART_RANGE, entryFilterFor } from "@/components/Measurements";
 import { getBodyWeightCategory, getWeights } from "@/components/Measurements/api/bodyWeight";
-import { testQueryClient } from "@/tests/queryClient";
+import { getTestQueryClient } from "@/tests/queryClient";
 import { resetChartRange } from "@/components/Measurements/state/chartRange";
 import { testBodyWeightCategory, makeWeightEntry } from "@/tests/weight/testData";
 import { BodyWeight } from "./BodyWeight";
 import type { Mock } from 'vitest';
+
+let queryClient: QueryClient;
+beforeEach(() => {
+    queryClient = getTestQueryClient();
+});
 
 vi.mock("@/components/Measurements/api/bodyWeight");
 vi.mock('@/components/User/queries/profile', () => ({
@@ -17,7 +22,6 @@ console.log = vi.fn();
 describe("Test BodyWeight component", () => {
 
     beforeEach(() => {
-        testQueryClient.clear();
         (getBodyWeightCategory as Mock).mockImplementation(() => Promise.resolve(testBodyWeightCategory));
     });
 
@@ -46,7 +50,7 @@ describe("Test BodyWeight component", () => {
 
         // Act
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <BodyWeight />
             </QueryClientProvider>
         );
@@ -69,7 +73,7 @@ describe("Test BodyWeight component", () => {
         (getWeights as Mock).mockImplementation(() => Promise.resolve(weightData));
 
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <BodyWeight />
             </QueryClientProvider>
         );

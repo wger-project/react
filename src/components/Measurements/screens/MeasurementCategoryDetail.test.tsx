@@ -11,6 +11,7 @@ import {
     TEST_MEASUREMENT_SEED_1
 } from "@/tests/measurementsTestData";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { getTestQueryClient } from "@/tests/queryClient";
 import { render, screen } from '@testing-library/react';
 import React from 'react';
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -18,7 +19,10 @@ import type { Mock } from 'vitest';
 
 vi.mock("@/components/Measurements/queries");
 
-const queryClient = new QueryClient();
+let queryClient: QueryClient;
+beforeEach(() => {
+    queryClient = getTestQueryClient();
+});
 
 describe("Test the MeasurementCategoryDetail component", () => {
 

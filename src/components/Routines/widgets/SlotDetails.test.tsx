@@ -1,10 +1,15 @@
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from '@testing-library/react';
 import { Slot } from '@/components/Routines/models/Slot';
 import { SlotEntry } from "@/components/Routines/models/SlotEntry";
 import { SlotDetails } from '@/components/Routines/widgets/SlotDetails';
 import React from 'react';
-import { testQueryClient } from "@/tests/queryClient";
+import { getTestQueryClient } from "@/tests/queryClient";
+
+let queryClient: QueryClient;
+beforeEach(() => {
+    queryClient = getTestQueryClient();
+});
 
 vi.mock("@/components/Exercises/api/language");
 vi.mock("@/components/Routines/api/workoutUnits");
@@ -39,7 +44,7 @@ describe('SlotDetails Component', () => {
 
     test('renders only sets, weight, and reps fields in simpleMode', () => {
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <SlotDetails slot={testSlot} routineId={1} simpleMode={true} />
             </QueryClientProvider>
         );
@@ -59,7 +64,7 @@ describe('SlotDetails Component', () => {
 
     test('renders all config fields when not in simpleMode', () => {
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <SlotDetails slot={testSlot} routineId={1} simpleMode={false} />
             </QueryClientProvider>
         );
@@ -76,7 +81,7 @@ describe('SlotDetails Component', () => {
 
     test('hides edit/delete icons and exercise name when isGrouped', () => {
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <SlotDetails slot={testSlot} routineId={1} simpleMode={true} isGrouped={true} />
             </QueryClientProvider>
         );

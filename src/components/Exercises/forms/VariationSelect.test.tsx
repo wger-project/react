@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { getTestQueryClient } from "@/tests/queryClient";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { VariationSelect } from "@/components/Exercises/forms/VariationSelect";
@@ -16,7 +17,10 @@ import type { Mock } from "vitest";
 vi.mock("@/components/Exercises/queries");
 
 const mockedUseExercisesQuery = useExercisesQuery as Mock;
-const queryClient = new QueryClient();
+let queryClient: QueryClient;
+beforeEach(() => {
+    queryClient = getTestQueryClient();
+});
 
 // Exercise.id / variationGroup are typed as nullable; the fixtures always set
 // them, so narrow once here for use as concrete prop values.

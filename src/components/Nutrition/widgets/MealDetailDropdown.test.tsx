@@ -5,7 +5,8 @@ import { TEST_MEAL_1 } from "@/tests/nutritionTestdata";
 import { Meal } from "@/components/Nutrition/models/meal";
 import { DiaryEntry } from "@/components/Nutrition/models/diaryEntry";
 import { mutateMock } from "@/tests/mutationMock";
-import { QueryClient, QueryClientProvider, useMutation } from "@tanstack/react-query";
+import { QueryClientProvider, useMutation } from "@tanstack/react-query";
+import { getTestQueryClient } from "@/tests/queryClient";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Mock } from "vitest";
@@ -20,7 +21,7 @@ describe('Meal logging actions', () => {
     });
 
     const renderDropdown = (meal: Meal = TEST_MEAL_1, onlyLogging = false) => render(
-        <QueryClientProvider client={new QueryClient()}>
+        <QueryClientProvider client={getTestQueryClient()}>
             <MealDetailDropdown meal={meal} planId="plan-1" onlyLogging={onlyLogging}
                                 isExpanded={false} handleExpanded={vi.fn()} />
         </QueryClientProvider>

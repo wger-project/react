@@ -1,19 +1,24 @@
-import { QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import { useBodyWeightCategoryQuery, useBodyWeightQuery } from "@/components/Measurements";
 import { BmiCalculator } from "@/components/Nutrition/screens/BmiCalculator";
 import { useProfileQuery } from "@/components/User";
 import i18n from 'i18next';
 import { BrowserRouter } from 'react-router-dom';
-import { testQueryClient } from "@/tests/queryClient";
+import { getTestQueryClient } from "@/tests/queryClient";
 import { makeWeightEntry, testBodyWeightCategory } from "@/tests/weight/testData";
 import type { Mock } from 'vitest';
+
+let queryClient: QueryClient;
+beforeEach(() => {
+    queryClient = getTestQueryClient();
+});
 
 vi.mock('@/components/Measurements/queries/bodyWeight');
 vi.mock('@/components/User/queries/profile');
 
 const wrapper = ({ children }: { children: React.ReactNode }) => (
-    <QueryClientProvider client={testQueryClient}>
+    <QueryClientProvider client={queryClient}>
         <BrowserRouter>
             {children}
         </BrowserRouter>

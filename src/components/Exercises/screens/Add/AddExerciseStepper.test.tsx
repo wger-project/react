@@ -1,6 +1,7 @@
 import React from "react";
 import { render, screen } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { getTestQueryClient } from "@/tests/queryClient";
 import { AddExerciseStepper } from "@/components/Exercises/screens/Add/AddExerciseStepper";
 
 vi.mock("@/components/Exercises/api/category");
@@ -15,7 +16,7 @@ describe("Test the add-exercise stepper component", () => {
 
     test("Renders without crashing", () => {
         // Act
-        const queryClient = new QueryClient();
+        const queryClient = getTestQueryClient();
         render(
             <QueryClientProvider client={queryClient}>
                 <AddExerciseStepper />
@@ -33,7 +34,7 @@ describe("Test the add-exercise stepper component", () => {
 
     test("Warns against adding personal exercises", () => {
         // Act
-        const queryClient = new QueryClient();
+        const queryClient = getTestQueryClient();
         render(
             <QueryClientProvider client={queryClient}>
                 <AddExerciseStepper />

@@ -1,12 +1,17 @@
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { RoutineForm } from "@/components/Routines/widgets/forms/RoutineForm";
 import { BrowserRouter } from "react-router-dom";
 import { addRoutine, editRoutine } from "@/components/Routines/api/routine";
-import { testQueryClient } from "@/tests/queryClient";
+import { getTestQueryClient } from "@/tests/queryClient";
 import { testRoutine1 } from "@/tests/workoutRoutinesTestData";
 import type { Mock } from 'vitest';
+
+let queryClient: QueryClient;
+beforeEach(() => {
+    queryClient = getTestQueryClient();
+});
 
 
 vi.mock("@/components/Routines/api/routine");
@@ -27,7 +32,7 @@ describe('RoutineForm', () => {
         // Act
         render(
             <BrowserRouter>
-                <QueryClientProvider client={testQueryClient}>
+                <QueryClientProvider client={queryClient}>
                     <RoutineForm existingRoutine={testRoutine1} />
                 </QueryClientProvider>
             </BrowserRouter>
@@ -48,7 +53,7 @@ describe('RoutineForm', () => {
         // Act
         render(
             <BrowserRouter>
-                <QueryClientProvider client={testQueryClient}>
+                <QueryClientProvider client={queryClient}>
                     <RoutineForm existingRoutine={testRoutine1} />
                 </QueryClientProvider>
             </BrowserRouter>
@@ -74,7 +79,7 @@ describe('RoutineForm', () => {
         // Act
         render(
             <BrowserRouter>
-                <QueryClientProvider client={testQueryClient}>
+                <QueryClientProvider client={queryClient}>
                     <RoutineForm />
                 </QueryClientProvider>
             </BrowserRouter>
@@ -98,7 +103,7 @@ describe('RoutineForm', () => {
         // Act
         render(
             <BrowserRouter>
-                <QueryClientProvider client={testQueryClient}>
+                <QueryClientProvider client={queryClient}>
                     <RoutineForm existingRoutine={testRoutine1} />
                 </QueryClientProvider>
             </BrowserRouter>

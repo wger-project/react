@@ -8,7 +8,7 @@ import { deleteSession, getSessions } from "@/components/Routines/api/session";
 import { WorkoutSession } from "@/components/Routines/models/WorkoutSession";
 import { getBodyWeightCategory, getWeights } from "@/components/Measurements/api/bodyWeight";
 import { TEST_DIARY_ENTRY_1, TEST_DIARY_ENTRY_2 } from "@/tests/nutritionDiaryTestdata";
-import { testQueryClient } from "@/tests/queryClient";
+import { getTestQueryClient } from "@/tests/queryClient";
 import {
     makeWeightEntry,
     TEST_BODY_WEIGHT_CATEGORY_UUID,
@@ -16,7 +16,7 @@ import {
 } from "@/tests/weight/testData";
 import { testWorkoutSession } from "@/tests/workoutLogsRoutinesTestData";
 import { dateToLocale, dateToYYYYMMDD } from "@/core/lib/date";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import i18n from "i18next";
@@ -25,6 +25,11 @@ import { I18nextProvider } from "react-i18next";
 import { BrowserRouter } from "react-router-dom";
 import type { Mock } from 'vitest';
 import CalendarComponent from "./CalendarComponent";
+
+let queryClient: QueryClient;
+beforeEach(() => {
+    queryClient = getTestQueryClient();
+});
 
 vi.mock("@/components/Measurements/api/measurements");
 vi.mock("@/components/Nutrition/api/nutritionalDiary");
@@ -108,7 +113,6 @@ describe('CalendarComponent', () => {
             TEST_DIARY_ENTRY_2,
         ]));
 
-        testQueryClient.clear();
     });
 
     afterEach(() => {
@@ -120,7 +124,7 @@ describe('CalendarComponent', () => {
         render(
             <BrowserRouter>
                 <I18nextProvider i18n={i18n}>
-                    <QueryClientProvider client={testQueryClient}>
+                    <QueryClientProvider client={queryClient}>
                         <CalendarComponent />
                     </QueryClientProvider>
                 </I18nextProvider>

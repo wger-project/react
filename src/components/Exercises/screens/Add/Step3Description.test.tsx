@@ -1,4 +1,4 @@
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLanguageCheckQuery } from "@/core/queries";
@@ -8,8 +8,13 @@ import {
     setNotesEn,
 } from "@/components/Exercises/screens/Add/state/exerciseSubmissionReducer";
 import React from "react";
-import { testQueryClient } from "@/tests/queryClient";
+import { getTestQueryClient } from "@/tests/queryClient";
 import type { Mock } from "vitest";
+
+let queryClient: QueryClient;
+beforeEach(() => {
+    queryClient = getTestQueryClient();
+});
 
 vi.mock("@/core/queries");
 
@@ -33,7 +38,7 @@ let mutateAsync: Mock;
 
 function renderStep() {
     render(
-        <QueryClientProvider client={testQueryClient}>
+        <QueryClientProvider client={queryClient}>
             <Step3Description onBack={mockOnBack} onContinue={mockOnContinue} />
         </QueryClientProvider>
     );

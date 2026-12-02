@@ -1,4 +1,4 @@
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from '@testing-library/react';
 import { RoutineEdit } from "@/components/Routines/screens/Detail/RoutineEdit";
 import React from "react";
@@ -7,10 +7,15 @@ import { getLanguages } from "@/components/Exercises/api/language";
 import { getRoutine } from "@/components/Routines/api/routine";
 import { getProfile } from "@/components/User/api/profile";
 import { testLanguages } from "@/tests/exerciseTestdata";
-import { testQueryClient } from "@/tests/queryClient";
+import { getTestQueryClient } from "@/tests/queryClient";
 import { testProfileDataVerified } from "@/tests/userTestdata";
 import { testRoutine1 } from "@/tests/workoutRoutinesTestData";
 import type { Mock } from 'vitest';
+
+let queryClient: QueryClient;
+beforeEach(() => {
+    queryClient = getTestQueryClient();
+});
 
 vi.mock("@/components/Exercises/api/language");
 vi.mock("@/components/Routines/api/routine");
@@ -28,7 +33,7 @@ describe("Smoke tests the RoutineEdit component", () => {
 
         // Act
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <MemoryRouter initialEntries={['/test/101']}>
                     <Routes>
                         <Route path="/test/:routineId" element={<RoutineEdit />} />

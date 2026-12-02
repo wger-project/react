@@ -3,11 +3,16 @@ import { ExerciseSubmissionStateContext } from "@/components/Exercises/screens/A
 import { Step5Images } from "@/components/Exercises/screens/Add/Step5Images";
 import { ImageFormData } from "@/components/Exercises/models/exercise";
 import { ImageStyle } from "@/components/Exercises/models/image";
-import { testQueryClient } from "@/tests/queryClient";
+import { getTestQueryClient } from "@/tests/queryClient";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
+
+let queryClient: QueryClient;
+beforeEach(() => {
+    queryClient = getTestQueryClient();
+});
 
 const mockOnContinue = vi.fn();
 const mockOnBack = vi.fn();
@@ -25,7 +30,6 @@ const initialImage: ImageFormData = {
 };
 
 function renderStep(initialImages: ImageFormData[] = []) {
-    const queryClient = new QueryClient();
     const dispatch = vi.fn();
     const state = { ...exerciseSubmissionInitialState, images: initialImages };
     render(
@@ -55,7 +59,7 @@ describe("Test the add exercise step 5 component", () => {
 
     test("renders the upload prompt and continue/back buttons", () => {
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <Step5Images onContinue={mockOnContinue} onBack={mockOnBack} />
             </QueryClientProvider>
         );

@@ -1,12 +1,17 @@
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from '@testing-library/react';
 import userEvent from "@testing-library/user-event";
 import { Slot } from "@/components/Routines/models/Slot";
 import { SlotForm } from "@/components/Routines/widgets/forms/SlotForm";
 import { editSlot } from "@/components/Routines/api/slot";
-import { testQueryClient } from "@/tests/queryClient";
+import { getTestQueryClient } from "@/tests/queryClient";
 import { testDayLegs } from "@/tests/workoutRoutinesTestData";
 import type { Mock } from 'vitest';
+
+let queryClient: QueryClient;
+beforeEach(() => {
+    queryClient = getTestQueryClient();
+});
 
 
 vi.mock("@/components/Routines/api/slot");
@@ -23,7 +28,7 @@ describe('SlotForm', () => {
 
     test('correctly updates the slot entry on change', async () => {
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <SlotForm
                     slot={testDayLegs.slots[0]}
                     routineId={1}

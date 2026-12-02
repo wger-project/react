@@ -1,13 +1,18 @@
-import { QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from "@testing-library/user-event";
 import { useProfileQuery } from "@/components/User";
 import { DayForm } from "@/components/Routines/widgets/forms/DayForm";
 import { editDay } from "@/components/Routines/api/day";
-import { testQueryClient } from "@/tests/queryClient";
+import { getTestQueryClient } from "@/tests/queryClient";
 import { testProfileDataVerified } from "@/tests/userTestdata";
 import { testRoutine1 } from "@/tests/workoutRoutinesTestData";
 import type { Mock } from 'vitest';
+
+let queryClient: QueryClient;
+beforeEach(() => {
+    queryClient = getTestQueryClient();
+});
 
 
 vi.mock("@/components/Routines/api/day");
@@ -31,7 +36,7 @@ describe('Tests for the DayForm', () => {
 
     function renderWidget() {
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <DayForm
                     day={testRoutine1.days[0]}
                     routineId={1}

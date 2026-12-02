@@ -2,7 +2,8 @@
 // (happy-dom has interaction quirks with MUI X DateTimePicker + Luxon that
 // prevent the create-mode form submission. The rest of the suite runs on
 // happy-dom for speed.)
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { getTestQueryClient } from "@/tests/queryClient";
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from "@testing-library/user-event";
 import { MeasurementEntry } from "@/components/Measurements/models/Entry";
@@ -23,7 +24,7 @@ vi.mock("@/components/Measurements/queries");
 
 
 describe("Test the EntryForm component", () => {
-    const queryClient = new QueryClient();
+    const queryClient = getTestQueryClient();
     let mutate = vi.fn();
 
     const renderComponent = (props: { entry?: MeasurementEntry, category: MeasurementCategory }) => {
@@ -148,7 +149,7 @@ describe("Test the EntryForm component", () => {
 });
 
 describe("Test the GroupEntryForm component", () => {
-    const queryClient = new QueryClient();
+    const queryClient = getTestQueryClient();
     let mutate = vi.fn();
 
     const group = new MeasurementCategory('g-1', 'Blood pressure', 'mmHg', 'blood_pressure');

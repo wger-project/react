@@ -1,4 +1,5 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { getTestQueryClient } from "@/tests/queryClient";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Step1Basics } from "@/components/Exercises/screens/Add/Step1Basics";
@@ -71,7 +72,7 @@ describe("<Step1Basics />", () => {
         const mockOnContinue = vi.fn();
 
         // Act
-        const queryClient = new QueryClient();
+        const queryClient = getTestQueryClient();
         render(
             <ExerciseSubmissionStateProvider>
                 <QueryClientProvider client={queryClient}>
@@ -94,7 +95,7 @@ describe("<Step1Basics />", () => {
         const user = userEvent.setup();
 
         // Act
-        const queryClient = new QueryClient();
+        const queryClient = getTestQueryClient();
         render(
             <ExerciseSubmissionStateProvider>
                 <QueryClientProvider client={queryClient}>
@@ -149,7 +150,7 @@ describe("<Step1Basics />", () => {
         // Arrange
         const user = userEvent.setup();
         const mockOnContinue = vi.fn();
-        const queryClient = new QueryClient();
+        const queryClient = getTestQueryClient();
         render(
             <ExerciseSubmissionStateProvider>
                 <QueryClientProvider client={queryClient}>
@@ -171,7 +172,7 @@ describe("<Step1Basics />", () => {
     });
 
     test("the author is prefilled with the username and explained", () => {
-        const queryClient = new QueryClient();
+        const queryClient = getTestQueryClient();
         render(
             <ExerciseSubmissionStateProvider>
                 <QueryClientProvider client={queryClient}>
@@ -188,7 +189,7 @@ describe("<Step1Basics />", () => {
         // Arrange
         const user = userEvent.setup();
         const mockOnContinue = vi.fn();
-        const queryClient = new QueryClient();
+        const queryClient = getTestQueryClient();
         render(
             <ExerciseSubmissionStateProvider>
                 <QueryClientProvider client={queryClient}>

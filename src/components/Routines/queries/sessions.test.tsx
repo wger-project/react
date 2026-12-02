@@ -7,7 +7,8 @@ import {
     useSessionsQuery
 } from "@/components/Routines/queries";
 import { testWorkoutSession } from "@/tests/workoutLogsRoutinesTestData";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { getTestQueryClient } from "@/tests/queryClient";
 import { DateTime } from "luxon";
 import { WorkoutSession } from "@/components/Routines/models/WorkoutSession";
 import { act, renderHook, waitFor } from '@testing-library/react';
@@ -41,7 +42,7 @@ describe("session queries", () => {
     describe('useSessionOfDay', () => {
 
         const wrapper = () => {
-            const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+            const queryClient = getTestQueryClient();
             return ({ children }: { children: React.ReactNode }) =>
                 <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
         };
@@ -109,7 +110,7 @@ describe("session queries", () => {
     // answering "none" after a write is what makes it save a second session
     test.each(sessionMutations)('a session %s invalidates the session search', async (_name, useWrite) => {
 
-        const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+        const queryClient = getTestQueryClient();
         const wrapper = ({ children }: { children: React.ReactNode }) =>
             <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
 
@@ -132,7 +133,7 @@ describe("session queries", () => {
     // the pre-write state until the staleTime runs out
     test.each(sessionMutations)('a session %s refreshes the full session list', async (_name, useWrite) => {
 
-        const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+        const queryClient = getTestQueryClient();
         const wrapper = ({ children }: { children: React.ReactNode }) =>
             <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
 

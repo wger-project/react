@@ -6,7 +6,8 @@ import { MealItemForm } from "@/components/Nutrition/widgets/forms/MealItemForm"
 import { TEST_INGREDIENT_1, TEST_INGREDIENT_2 } from "@/tests/ingredientTestdata";
 import { mutateMock } from "@/tests/mutationMock";
 import { TEST_MEAL_ITEM_1, TEST_WEIGHT_UNIT_SLICE } from "@/tests/nutritionTestdata";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { getTestQueryClient } from "@/tests/queryClient";
 import { render, screen, within } from "@testing-library/react";
 import userEvent, { UserEvent } from "@testing-library/user-event";
 import type { Mock } from 'vitest';
@@ -37,7 +38,7 @@ async function fillInEntry(user: UserEvent, ingredientName: string) {
 }
 
 describe('Test the MealItemForm component', () => {
-    const queryClient = new QueryClient();
+    const queryClient = getTestQueryClient();
     let mutateAddMock = mutateMock();
     let mutateEditMock = mutateMock();
     let closeFnMock = vi.fn();

@@ -1,11 +1,16 @@
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from '@testing-library/react';
 import { PrivateTemplateOverview } from "@/components/Routines/screens/Overview/PrivateTemplateOverview";
 import { BrowserRouter } from "react-router-dom";
 import { getPrivateTemplatesShallow } from "@/components/Routines/api/routine";
-import { testQueryClient } from "@/tests/queryClient";
+import { getTestQueryClient } from "@/tests/queryClient";
 import { testPrivateTemplate1 } from "@/tests/workoutRoutinesTestData";
 import type { Mock } from 'vitest';
+
+let queryClient: QueryClient;
+beforeEach(() => {
+    queryClient = getTestQueryClient();
+});
 
 vi.mock("@/components/Routines/api/routine");
 
@@ -20,7 +25,7 @@ describe("Smoke tests the PrivateTemplateOverview component", () => {
         // Act
         render(
             <BrowserRouter>
-                <QueryClientProvider client={testQueryClient}>
+                <QueryClientProvider client={queryClient}>
                     <PrivateTemplateOverview />
                 </QueryClientProvider>
             </BrowserRouter>

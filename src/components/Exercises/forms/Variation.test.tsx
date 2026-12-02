@@ -10,6 +10,7 @@ import {
 } from "@/tests/exerciseTestdata";
 import { testProfileDataVerified } from "@/tests/userTestdata";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { getTestQueryClient } from "@/tests/queryClient";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
@@ -18,7 +19,10 @@ import type { Mock } from "vitest";
 vi.mock("@/components/Exercises/queries");
 vi.mock("@/components/User/queries/profile");
 
-const queryClient = new QueryClient();
+let queryClient: QueryClient;
+beforeEach(() => {
+    queryClient = getTestQueryClient();
+});
 const FIXED_UUID = "11111111-2222-3333-4444-555555555555";
 
 // Exercise.id is typed as `number | null`, but EditExerciseVariation requires a

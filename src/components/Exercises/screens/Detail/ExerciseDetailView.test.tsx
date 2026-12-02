@@ -5,6 +5,7 @@ import { usePermissionQuery, useProfileQuery } from "@/components/User";
 import { testExerciseCrunches, testLanguageEnglish, testLanguageFrench } from "@/tests/exerciseTestdata";
 import { testProfileDataNotVerified, testProfileDataVerified } from "@/tests/userTestdata";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { getTestQueryClient } from "@/tests/queryClient";
 import { render, screen } from '@testing-library/react';
 import React from 'react';
 import type { Mock } from 'vitest';
@@ -12,7 +13,10 @@ import type { Mock } from 'vitest';
 vi.mock("@/components/User/queries/profile");
 vi.mock("@/components/User/queries/permission");
 
-const queryClient = new QueryClient();
+let queryClient: QueryClient;
+beforeEach(() => {
+    queryClient = getTestQueryClient();
+});
 
 describe("Contribute banner tests", () => {
 

@@ -8,6 +8,7 @@ import {
     testExerciseSquats
 } from "@/tests/exerciseTestdata";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { getTestQueryClient } from "@/tests/queryClient";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
@@ -20,7 +21,10 @@ const mockedUseExercisesQuery = useExercisesQuery as Mock;
 
 
 const mockOnContinue = vi.fn();
-const queryClient = new QueryClient();
+let queryClient: QueryClient;
+beforeEach(() => {
+    queryClient = getTestQueryClient();
+});
 
 describe("Test the add exercise step 2 component", () => {
 

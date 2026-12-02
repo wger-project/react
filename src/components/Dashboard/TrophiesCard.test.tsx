@@ -1,10 +1,15 @@
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from '@testing-library/react';
 import { TrophiesCard } from "@/components/Dashboard/TrophiesCard";
 import { Trophy, UserTrophy, useUserTrophiesQuery } from "@/components/Trophies";
-import { testQueryClient } from "@/tests/queryClient";
+import { getTestQueryClient } from "@/tests/queryClient";
 import { testTrophies, testUserTrophies } from "@/tests/trophies/trophiesTestData";
 import type { Mock } from 'vitest';
+
+let queryClient: QueryClient;
+beforeEach(() => {
+    queryClient = getTestQueryClient();
+});
 
 vi.mock("@/components/Trophies/queries/trophies");
 
@@ -22,7 +27,7 @@ describe("test the TrophiesCard component", () => {
         test('renders the trophies correctly', async () => {
             // Act
             render(
-                <QueryClientProvider client={testQueryClient}>
+                <QueryClientProvider client={queryClient}>
                     <TrophiesCard />
                 </QueryClientProvider>
             );
@@ -61,7 +66,7 @@ describe("test the TrophiesCard component", () => {
 
             // Act
             render(
-                <QueryClientProvider client={testQueryClient}>
+                <QueryClientProvider client={queryClient}>
                     <TrophiesCard />
                 </QueryClientProvider>
             );
@@ -86,7 +91,7 @@ describe("test the TrophiesCard component", () => {
 
             // Act
             render(
-                <QueryClientProvider client={testQueryClient}>
+                <QueryClientProvider client={queryClient}>
                     <TrophiesCard />
                 </QueryClientProvider>
             );
@@ -124,7 +129,7 @@ describe("test the TrophiesCard component", () => {
 
             // Act
             render(
-                <QueryClientProvider client={testQueryClient}>
+                <QueryClientProvider client={queryClient}>
                     <TrophiesCard />
                 </QueryClientProvider>
             );
@@ -167,7 +172,7 @@ describe("test the TrophiesCard component", () => {
 
             // Act
             render(
-                <QueryClientProvider client={testQueryClient}>
+                <QueryClientProvider client={queryClient}>
                     <TrophiesCard />
                 </QueryClientProvider>
             );
@@ -197,7 +202,7 @@ describe("test the TrophiesCard component", () => {
 
             // Act
             render(
-                <QueryClientProvider client={testQueryClient}>
+                <QueryClientProvider client={queryClient}>
                     <TrophiesCard />
                 </QueryClientProvider>
             );

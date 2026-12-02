@@ -16,7 +16,8 @@ import {
     testMuscles
 } from "@/tests/exerciseTestdata";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { getTestQueryClient } from "@/tests/queryClient";
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import React from 'react';
 import { BrowserRouter } from 'react-router-dom';
 
@@ -28,7 +29,10 @@ vi.mock("@/components/Exercises/api/exercise");
 vi.mock("@/components/Exercises/api/language");
 vi.mock("@/components/Exercises/api/muscles");
 
-const queryClient = new QueryClient();
+let queryClient: QueryClient;
+beforeEach(() => {
+    queryClient = getTestQueryClient();
+});
 
 describe("Test the ExerciseOverview component", () => {
 
@@ -81,9 +85,9 @@ describe("Test the ExerciseOverview component", () => {
                 </QueryClientProvider>
             </BrowserRouter>
         );
-        await act(() => Promise.resolve());
-        const { getByText: categoriesComponent } = within(screen.getByTestId('categories'));
-        fireEvent.click(categoriesComponent("Arms"));
+        await screen.findByText('Benchpress');
+        const { findByText: categoriesComponent } = within(await screen.findByTestId('categories'));
+        fireEvent.click(await categoriesComponent("Arms"));
 
         // Assert
         expect(screen.queryByText('Benchpress')).not.toBeInTheDocument();
@@ -103,10 +107,10 @@ describe("Test the ExerciseOverview component", () => {
                 </QueryClientProvider>
             </BrowserRouter>
         );
-        await act(() => Promise.resolve());
-        const { getByText: categoriesComponent } = within(screen.getByTestId('categories'));
-        fireEvent.click(categoriesComponent("Arms"));
-        fireEvent.click(categoriesComponent("Legs"));
+        await screen.findByText('Benchpress');
+        const { findByText: categoriesComponent } = within(await screen.findByTestId('categories'));
+        fireEvent.click(await categoriesComponent("Arms"));
+        fireEvent.click(await categoriesComponent("Legs"));
 
         // Assert
         expect(screen.getByText('Squats')).toBeInTheDocument();
@@ -126,9 +130,9 @@ describe("Test the ExerciseOverview component", () => {
                 </QueryClientProvider>
             </BrowserRouter>
         );
-        await act(() => Promise.resolve());
-        const { getByText: equipmentComponent } = within(screen.getByTestId('equipment'));
-        fireEvent.click(equipmentComponent("Barbell"));
+        await screen.findByText('Benchpress');
+        const { findByText: equipmentComponent } = within(await screen.findByTestId('equipment'));
+        fireEvent.click(await equipmentComponent("Barbell"));
 
         // Assert
         expect(screen.getByText('Squats')).toBeInTheDocument();
@@ -148,9 +152,9 @@ describe("Test the ExerciseOverview component", () => {
                 </QueryClientProvider>
             </BrowserRouter>
         );
-        await act(() => Promise.resolve());
-        const { getByText: musclesComponent } = within(screen.getByTestId('muscles'));
-        fireEvent.click(musclesComponent("Biggus musculus"));
+        await screen.findByText('Benchpress');
+        const { findByText: musclesComponent } = within(await screen.findByTestId('muscles'));
+        fireEvent.click(await musclesComponent("Biggus musculus"));
 
         // Assert
         expect(screen.getByText('Squats')).toBeInTheDocument();
@@ -170,13 +174,13 @@ describe("Test the ExerciseOverview component", () => {
                 </QueryClientProvider>
             </BrowserRouter>
         );
-        await act(() => Promise.resolve());
+        await screen.findByText('Benchpress');
 
-        const { getByText: categoryComponent } = within(screen.getByTestId('categories'));
-        fireEvent.click(categoryComponent('Legs'));
+        const { findByText: categoryComponent } = within(await screen.findByTestId('categories'));
+        fireEvent.click(await categoryComponent('Legs'));
 
-        const { getByText: equipmentComponent } = within(screen.getByTestId('equipment'));
-        fireEvent.click(equipmentComponent('Rocks'));
+        const { findByText: equipmentComponent } = within(await screen.findByTestId('equipment'));
+        fireEvent.click(await equipmentComponent('Rocks'));
 
         // Assert
         expect(screen.getByText('Squats')).toBeInTheDocument();
