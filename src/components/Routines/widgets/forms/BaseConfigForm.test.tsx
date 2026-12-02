@@ -1,3 +1,4 @@
+import { addBaseConfig, deleteBaseConfig, editBaseConfig } from '@/components/Routines/api/baseConfig';
 import { BaseConfig, OPERATION_REPLACE } from '@/components/Routines/models/BaseConfig';
 
 import {
@@ -9,6 +10,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from "@testing-library/user-event";
 import React from 'react';
+import type { Mock } from 'vitest';
 
 let queryClient: QueryClient;
 beforeEach(() => {
@@ -16,61 +18,30 @@ beforeEach(() => {
 });
 
 
-vi.mock('@/core/lib/consts', () => {
-    return {
-        DEBOUNCE_ROUTINE_FORMS: '5'
-    };
-});
-
-
-vi.mock('@/components/Routines/queries', () => ({
-    useEditWeightConfigQuery: vi.fn(() => ({ mutate: editMutation })),
-    useAddWeightConfigQuery: vi.fn(() => ({ mutate: addMutation })),
-    useDeleteWeightConfigQuery: vi.fn(() => ({ mutate: deleteMutation })),
-    useEditMaxWeightConfigQuery: vi.fn(() => ({ mutate: editMutation })),
-    useAddMaxWeightConfigQuery: vi.fn(() => ({ mutate: addMutation })),
-    useDeleteMaxWeightConfigQuery: vi.fn(() => ({ mutate: deleteMutation })),
-    useEditRepsConfigQuery: vi.fn(() => ({ mutate: editMutation })),
-    useAddRepsConfigQuery: vi.fn(() => ({ mutate: addMutation })),
-    useDeleteRepsConfigQuery: vi.fn(() => ({ mutate: deleteMutation })),
-    useEditMaxRepsConfigQuery: vi.fn(() => ({ mutate: editMutation })),
-    useAddMaxRepsConfigQuery: vi.fn(() => ({ mutate: addMutation })),
-    useDeleteMaxRepsConfigQuery: vi.fn(() => ({ mutate: deleteMutation })),
-    useEditNrOfSetsConfigQuery: vi.fn(() => ({ mutate: editMutation })),
-    useAddNrOfSetsConfigQuery: vi.fn(() => ({ mutate: addMutation })),
-    useDeleteNrOfSetsConfigQuery: vi.fn(() => ({ mutate: deleteMutation })),
-    useEditMaxNrOfSetsConfigQuery: vi.fn(() => ({ mutate: editMutation })),
-    useAddMaxNrOfSetsConfigQuery: vi.fn(() => ({ mutate: addMutation })),
-    useDeleteMaxNrOfSetsConfigQuery: vi.fn(() => ({ mutate: deleteMutation })),
-    useEditRestConfigQuery: vi.fn(() => ({ mutate: editMutation })),
-    useAddRestConfigQuery: vi.fn(() => ({ mutate: addMutation })),
-    useDeleteRestConfigQuery: vi.fn(() => ({ mutate: deleteMutation })),
-    useEditMaxRestConfigQuery: vi.fn(() => ({ mutate: editMutation })),
-    useAddMaxRestConfigQuery: vi.fn(() => ({ mutate: addMutation })),
-    useDeleteMaxRestConfigQuery: vi.fn(() => ({ mutate: deleteMutation })),
-    useEditRiRConfigQuery: vi.fn(() => ({ mutate: editMutation })),
-    useAddRiRConfigQuery: vi.fn(() => ({ mutate: addMutation })),
-    useDeleteRiRConfigQuery: vi.fn(() => ({ mutate: deleteMutation })),
-    useEditMaxRiRConfigQuery: vi.fn(() => ({ mutate: editMutation })),
-    useAddMaxRiRConfigQuery: vi.fn(() => ({ mutate: addMutation })),
-    useDeleteMaxRiRConfigQuery: vi.fn(() => ({ mutate: deleteMutation })),
+vi.mock(import('@/core/lib/consts'), async importOriginal => ({
+    ...await importOriginal(),
+    // the literal type of the real one is 500
+    DEBOUNCE_ROUTINE_FORMS: 5 as 500,
 }));
 
-
-const editMutation = vi.fn();
-const addMutation = vi.fn();
-const deleteMutation = vi.fn();
+// Every config type goes through these, only the url differs
+vi.mock('@/components/Routines/api/baseConfig');
+const editMutation = editBaseConfig as Mock;
+const addMutation = addBaseConfig as Mock;
+const deleteMutation = deleteBaseConfig as Mock;
 
 describe('EntryDetailsField Component', () => {
     const routineId = 1;
     const slotEntryId = 2;
 
     beforeEach(() => {
-        vi.clearAllMocks();
-    });
-
-    afterEach(() => {
-        vi.restoreAllMocks();
+        // The field does not read the answer, any config does
+        const saved = new BaseConfig({
+            id: 123, slotEntryId, iteration: 1, value: 5, operation: '+', step: 'abs', repeat: false, requirements: null,
+        });
+        editMutation.mockResolvedValue(saved);
+        addMutation.mockResolvedValue(saved);
+        deleteMutation.mockResolvedValue(undefined);
     });
 
     const testConfigTypes = ['weight', 'max-weight', 'reps', 'max-reps', 'sets', 'rest', 'max-rest', 'rir'] as const;
@@ -107,7 +78,7 @@ describe('EntryDetailsField Component', () => {
 
                     slot_entry: slotEntryId,
                     value: 52,
-                });
+                }, expect.any(String));
                 expect(deleteMutation).toHaveBeenCalledTimes(0);
             });
 
@@ -131,7 +102,7 @@ describe('EntryDetailsField Component', () => {
                     operation: OPERATION_REPLACE,
                     step: 'abs',
                     requirements: null,
-                });
+                }, expect.any(String));
                 expect(editMutation).toHaveBeenCalledTimes(0);
                 expect(deleteMutation).toHaveBeenCalledTimes(0);
             });
@@ -161,7 +132,7 @@ describe('EntryDetailsField Component', () => {
                 await waitFor(() => expect(deleteMutation).toHaveBeenCalledTimes(1));
                 expect(addMutation).toHaveBeenCalledTimes(0);
                 expect(editMutation).toHaveBeenCalledTimes(0);
-                expect(deleteMutation).toHaveBeenCalledWith(mockConfig.id);
+                expect(deleteMutation).toHaveBeenCalledWith(mockConfig.id, expect.any(String));
             });
         });
     });
@@ -176,7 +147,7 @@ describe('EntryDetailsField Component', () => {
 
         await user.type(screen.getByTestId('weight-field'), '2,5');
 
-        await waitFor(() => expect(addMutation).toHaveBeenLastCalledWith(expect.objectContaining({ value: 2.5 })));
+        await waitFor(() => expect(addMutation).toHaveBeenLastCalledWith(expect.objectContaining({ value: 2.5 }), expect.any(String)));
     });
 
     test('refuses a decimal for an integer field', async () => {
@@ -190,7 +161,7 @@ describe('EntryDetailsField Component', () => {
         await user.type(screen.getByTestId('sets-field'), '2,5');
 
         expect(await screen.findByText('forms.enterInteger')).toBeInTheDocument();
-        expect(addMutation).not.toHaveBeenCalledWith(expect.objectContaining({ value: 2.5 }));
+        expect(addMutation).not.toHaveBeenCalledWith(expect.objectContaining({ value: 2.5 }), expect.anything());
     });
 
     test('refuses an infinite value', async () => {

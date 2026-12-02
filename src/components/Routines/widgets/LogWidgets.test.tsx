@@ -1,33 +1,37 @@
-import { render, screen } from '@testing-library/react';
+import { QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from "@testing-library/user-event";
-import { useDeleteRoutineLogQuery, useEditRoutineLogQuery } from '@/components/Routines/queries';
+import { deleteLog, editLog } from '@/components/Routines/api/workoutLogs';
+import { getProfile } from '@/components/User/api/profile';
 import { WorkoutLog } from "@/components/Routines/models/WorkoutLog";
 import { ExerciseLog, formatData } from "@/components/Routines/widgets/LogWidgets";
 import { WEIGHT_UNIT_KG, WEIGHT_UNIT_LB } from "@/core/lib/consts";
 import { testExerciseBenchPress } from "@/tests/exerciseTestdata";
 import { testWorkoutLogs } from "@/tests/workoutLogsRoutinesTestData";
+import { getTestQueryClient } from "@/tests/queryClient";
+import { testProfileDataVerified } from "@/tests/userTestdata";
 import type { Mock } from 'vitest';
 
-vi.mock('@/components/Routines/queries', () => ({
-    useDeleteRoutineLogQuery: vi.fn(),
-    useEditRoutineLogQuery: vi.fn()
-}));
-vi.mock('@/components/User/queries/profile', () => ({
-    useProfileQuery: () => ({ isLoading: false, data: { useMetric: true } }),
-}));
+vi.mock('@/components/Routines/api/workoutLogs');
+vi.mock('@/components/User/api/profile');
 
 describe('ExerciseLog', () => {
-    let mockDeleteMutate: Mock;
-    let mockEditMutate: Mock;
-
     beforeEach(() => {
-        vi.clearAllMocks();
-
-        mockDeleteMutate = vi.fn();
-        mockEditMutate = vi.fn();
-        (useDeleteRoutineLogQuery as Mock).mockReturnValue({ mutate: mockDeleteMutate });
-        (useEditRoutineLogQuery as Mock).mockReturnValue({ mutate: mockEditMutate });
+        (deleteLog as Mock).mockResolvedValue(204);
+        (editLog as Mock).mockImplementation(async (log: WorkoutLog) => log);
+        // metric
+        (getProfile as Mock).mockResolvedValue(testProfileDataVerified);
     });
+
+    const renderLog = (logEntries: WorkoutLog[] = testWorkoutLogs) => render(
+        <QueryClientProvider client={getTestQueryClient()}>
+            <ExerciseLog
+                exercise={testExerciseBenchPress}
+                routineId={mockRoutineId}
+                logEntries={logEntries}
+            />
+        </QueryClientProvider>
+    );
 
     afterEach(() => {
         vi.restoreAllMocks();
@@ -36,59 +40,35 @@ describe('ExerciseLog', () => {
     const user = userEvent.setup();
 
     test('renders the DataGrid table correctly', () => {
-        render(
-            <ExerciseLog
-                exercise={testExerciseBenchPress}
-                routineId={mockRoutineId}
-                logEntries={testWorkoutLogs}
-            />
-        );
+        renderLog();
 
         expect(screen.getByRole('grid')).toBeInTheDocument();
         expect(screen.getByText('Benchpress')).toBeInTheDocument();
-        expect(mockDeleteMutate).not.toHaveBeenCalled();
-        expect(mockEditMutate).not.toHaveBeenCalled();
+        expect(deleteLog).not.toHaveBeenCalled();
+        expect(editLog).not.toHaveBeenCalled();
     });
 
     test('calls deleteLogQuery when DeleteIcon is clicked', async () => {
-        render(
-            <ExerciseLog
-                exercise={testExerciseBenchPress}
-                routineId={mockRoutineId}
-                logEntries={testWorkoutLogs}
-            />
-        );
+        renderLog();
 
         await user.click(screen.getAllByRole('button', { name: /delete/i })[0]);
-        expect(mockDeleteMutate).toHaveBeenCalledWith('aaaaaaaa-aaaa-aaaa-aaaa-000000000005');
-        expect(mockEditMutate).not.toHaveBeenCalled();
+        await waitFor(() => expect(deleteLog).toHaveBeenCalledWith('aaaaaaaa-aaaa-aaaa-aaaa-000000000005'));
+        expect(editLog).not.toHaveBeenCalled();
 
     });
 
     test('calls editLogQuery when SaveIcon is clicked', async () => {
-        render(
-            <ExerciseLog
-                exercise={testExerciseBenchPress}
-                routineId={mockRoutineId}
-                logEntries={testWorkoutLogs}
-            />
-        );
+        renderLog();
 
         await user.click(screen.getAllByRole('button', { name: /edit/i })[0]);
         await user.click(screen.getAllByRole('button', { name: /save/i })[0]);
 
-        expect(mockDeleteMutate).not.toHaveBeenCalled();
-        expect(mockEditMutate).toHaveBeenCalled();
+        await waitFor(() => expect(editLog).toHaveBeenCalled());
+        expect(deleteLog).not.toHaveBeenCalled();
     });
 
     test('reads a decimal comma in the weight cell', async () => {
-        render(
-            <ExerciseLog
-                exercise={testExerciseBenchPress}
-                routineId={mockRoutineId}
-                logEntries={testWorkoutLogs}
-            />
-        );
+        renderLog();
 
         await user.click(screen.getAllByRole('button', { name: /edit/i })[0]);
         const weightInput = screen.getByRole('textbox', { name: 'weight' });
@@ -96,17 +76,11 @@ describe('ExerciseLog', () => {
         await user.type(weightInput, '82,5');
         await user.click(screen.getAllByRole('button', { name: /save/i })[0]);
 
-        expect(mockEditMutate).toHaveBeenCalledWith(expect.objectContaining({ weight: 82.5 }));
+        await waitFor(() => expect(editLog).toHaveBeenCalledWith(expect.objectContaining({ weight: 82.5 })));
     });
 
     test('keeps a weight it cannot read in edit mode instead of clearing it', async () => {
-        render(
-            <ExerciseLog
-                exercise={testExerciseBenchPress}
-                routineId={mockRoutineId}
-                logEntries={testWorkoutLogs}
-            />
-        );
+        renderLog();
 
         await user.click(screen.getAllByRole('button', { name: /edit/i })[0]);
         const weightInput = screen.getByRole('textbox', { name: 'weight' });
@@ -114,8 +88,8 @@ describe('ExerciseLog', () => {
         await user.type(weightInput, 'heavy');
         await user.click(screen.getAllByRole('button', { name: /save/i })[0]);
 
-        expect(mockEditMutate).not.toHaveBeenCalled();
         expect(await screen.findByText('forms.enterNumber')).toBeInTheDocument();
+        expect(editLog).not.toHaveBeenCalled();
         expect(screen.getByRole('textbox', { name: 'weight' })).toBeInTheDocument();
     });
 
@@ -124,13 +98,7 @@ describe('ExerciseLog', () => {
             new WorkoutLog({ ...testWorkoutLogs[0], notes: 'Grip slipped' }),
             ...testWorkoutLogs.slice(1),
         ];
-        render(
-            <ExerciseLog
-                exercise={testExerciseBenchPress}
-                routineId={mockRoutineId}
-                logEntries={logs}
-            />
-        );
+        renderLog(logs);
 
         expect(screen.queryByText('Grip slipped')).not.toBeInTheDocument();
         await user.hover(screen.getByLabelText('Grip slipped'));

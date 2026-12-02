@@ -1,67 +1,62 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from "@testing-library/user-event";
-import { useCurrentLanguageQuery } from "@/components/Exercises";
-import {
-    useAddRoutineLogsQuery,
-    useRoutineDetailQuery,
-    useSessionOfDay
-} from "@/components/Routines/queries";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { getLanguages } from "@/components/Exercises/api/language";
+import { getRoutine } from "@/components/Routines/api/routine";
+import { searchSessions } from "@/components/Routines/api/session";
+import { addLogs } from "@/components/Routines/api/workoutLogs";
+import { getTestQueryClient } from "@/tests/queryClient";
 import { WorkoutSession } from "@/components/Routines/models/WorkoutSession";
 import { SessionLogsForm } from '@/components/Routines/widgets/forms/SessionLogsForm';
 import { DateTime } from "luxon";
-import { testLanguageEnglish } from "@/tests/exerciseTestdata";
+import { testLanguages } from "@/tests/exerciseTestdata";
+import React from 'react';
 import { testWorkoutSession } from "@/tests/workoutLogsRoutinesTestData";
 import { testRoutine1 } from "@/tests/workoutRoutinesTestData";
 import type { Mock } from 'vitest';
 
 
-vi.mock("@/components/Exercises/queries");
-vi.mock("@/components/Routines/queries");
+vi.mock("@/components/Exercises/api/language");
+vi.mock("@/components/Routines/api/routine");
+vi.mock("@/components/Routines/api/session");
+vi.mock("@/components/Routines/api/workoutLogs");
 
 describe('SessionLogsForm', () => {
 
-    const mockUseCurrentLanguageQuery = useCurrentLanguageQuery as Mock;
-    const mockAddLogsQuery = useAddRoutineLogsQuery as Mock;
-    const mockRoutineDetailQuery = useRoutineDetailQuery as Mock;
-    const mockUseSessionOfDay = useSessionOfDay as Mock;
-    const mockMutateAsync = vi.fn();
+    const mockMutateAsync = addLogs as Mock;
     const mockSaveSession = vi.fn();
+    let queryClient: QueryClient;
 
     beforeEach(() => {
-        vi.clearAllMocks();
-        // clearAllMocks keeps implementations, the error test makes this one reject
-        mockMutateAsync.mockReset();
+        queryClient = getTestQueryClient();
+        mockSaveSession.mockReset();
         mockSaveSession.mockResolvedValue(testWorkoutSession.id);
-        mockRoutineDetailQuery.mockReturnValue({
-            isLoading: false,
-            data: testRoutine1,
-        });
-        mockAddLogsQuery.mockReturnValue({
-            isPending: false,
-            data: {},
-            mutateAsync: mockMutateAsync,
-        });
-        mockUseCurrentLanguageQuery.mockReturnValue({
-            isLoading: false,
-            data: testLanguageEnglish,
-        });
-        mockUseSessionOfDay.mockReturnValue({
-            sessions: [testWorkoutSession],
-            session: testWorkoutSession,
-            isLoading: false,
-            isSuccess: true,
-        });
+        mockMutateAsync.mockResolvedValue([]);
+        (getRoutine as Mock).mockResolvedValue(testRoutine1);
+        (getLanguages as Mock).mockResolvedValue(testLanguages);
+        (searchSessions as Mock).mockResolvedValue([testWorkoutSession]);
     });
+
+    const renderForm = (ui: React.ReactElement) => render(
+        <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>
+    );
+
+    /* The routine is shown and the day's sessions are known, so saving is possible */
+    const formLoaded = async () => {
+        await screen.findByText('Squats');
+        await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    };
 
 
     test('renders correct exercises from routine', async () => {
-        render(<SessionLogsForm
+        renderForm(<SessionLogsForm
             dayId={5}
             routineId={1}
             selectedDate={DateTime.now()}
             chosenSessionId={null}
             saveSession={mockSaveSession}
         />);
+        await formLoaded();
 
         expect(screen.getByText('Squats')).toBeInTheDocument();
     });
@@ -85,13 +80,14 @@ describe('SessionLogsForm', () => {
         };
 
         // Act
-        render(<SessionLogsForm
+        renderForm(<SessionLogsForm
             dayId={5}
             routineId={1}
             selectedDate={DateTime.fromISO('2024-05-05T12:00:00')}
             chosenSessionId={null}
             saveSession={mockSaveSession}
         />);
+        await formLoaded();
 
         const weightElements = screen.getAllByRole('textbox').filter(input => (input as HTMLInputElement).value === '20');
         await user.click(weightElements[0]);
@@ -119,13 +115,14 @@ describe('SessionLogsForm', () => {
         const user = userEvent.setup();
 
         // Act
-        render(<SessionLogsForm
+        renderForm(<SessionLogsForm
             dayId={5}
             routineId={1}
             selectedDate={DateTime.fromISO('2024-05-05T12:00:00')}
             chosenSessionId={testWorkoutSession.id}
             saveSession={mockSaveSession}
         />);
+        await formLoaded();
         await user.click(screen.getByRole('button', { name: /^save$/i }));
 
         // Assert
@@ -139,13 +136,14 @@ describe('SessionLogsForm', () => {
         const user = userEvent.setup();
 
         // Act
-        render(<SessionLogsForm
+        renderForm(<SessionLogsForm
             dayId={5}
             routineId={1}
             selectedDate={DateTime.fromISO('2024-05-05T12:00:00')}
             chosenSessionId={null}
             saveSession={mockSaveSession}
         />);
+        await formLoaded();
         await user.click(screen.getByRole('button', { name: 'routines.addSet' }));
         await user.click(screen.getByRole('button', { name: /^save$/i }));
 
@@ -159,13 +157,14 @@ describe('SessionLogsForm', () => {
         const user = userEvent.setup();
 
         // Act
-        render(<SessionLogsForm
+        renderForm(<SessionLogsForm
             dayId={5}
             routineId={1}
             selectedDate={DateTime.now()}
             chosenSessionId={null}
             saveSession={mockSaveSession}
         />);
+        await formLoaded();
         await user.click(screen.getByRole('button', { name: 'actions' }));
         await user.click(screen.getByRole('menuitem', { name: 'delete' }));
 
@@ -178,13 +177,14 @@ describe('SessionLogsForm', () => {
         const user = userEvent.setup();
 
         // Act
-        render(<SessionLogsForm
+        renderForm(<SessionLogsForm
             dayId={5}
             routineId={1}
             selectedDate={DateTime.fromISO('2024-05-05T12:00:00')}
             chosenSessionId={null}
             saveSession={mockSaveSession}
         />);
+        await formLoaded();
         await user.click(screen.getAllByRole('button', { name: 'routines.setNr: delete' })[0]);
         await user.click(screen.getByRole('button', { name: /^save$/i }));
 
@@ -199,13 +199,14 @@ describe('SessionLogsForm', () => {
         const user = userEvent.setup();
 
         // Act
-        render(<SessionLogsForm
+        renderForm(<SessionLogsForm
             dayId={5}
             routineId={1}
             selectedDate={DateTime.fromISO('2024-05-05T12:00:00')}
             chosenSessionId={null}
             saveSession={mockSaveSession}
         />);
+        await formLoaded();
         const weightInput = screen.getAllByRole('textbox').filter(input => (input as HTMLInputElement).value === '20')[0];
         await user.clear(weightInput);
         await user.type(weightInput, 'heavy');
@@ -219,13 +220,14 @@ describe('SessionLogsForm', () => {
 
     test('opens the note field of a set on request', async () => {
         const user = userEvent.setup();
-        render(<SessionLogsForm
+        renderForm(<SessionLogsForm
             dayId={5}
             routineId={1}
             selectedDate={DateTime.now()}
             chosenSessionId={null}
             saveSession={mockSaveSession}
         />);
+        await formLoaded();
 
         expect(screen.queryByRole('textbox', { name: /notes/i })).not.toBeInTheDocument();
         await user.click(screen.getAllByRole('button', { name: 'routines.setNr: notes' })[0]);
@@ -235,7 +237,7 @@ describe('SessionLogsForm', () => {
     test('a note on a set without values shows the error and blocks the submit', async () => {
         const user = userEvent.setup();
 
-        render(<SessionLogsForm
+        renderForm(<SessionLogsForm
             dayId={5}
             routineId={1}
             // No iteration planned for this date, so the sets start without values
@@ -243,6 +245,7 @@ describe('SessionLogsForm', () => {
             chosenSessionId={null}
             saveSession={mockSaveSession}
         />);
+        await formLoaded();
         await user.click(screen.getAllByRole('button', { name: 'routines.setNr: notes' })[0]);
         const notesField = screen.getByRole('textbox', { name: /notes/i });
         await user.type(notesField, 'Grip slipped');
@@ -255,13 +258,14 @@ describe('SessionLogsForm', () => {
     test('submits notes value with log entry', async () => {
         const user = userEvent.setup();
 
-        render(<SessionLogsForm
+        renderForm(<SessionLogsForm
             dayId={5}
             routineId={1}
             selectedDate={DateTime.fromISO('2024-05-05T12:00:00')}
             chosenSessionId={null}
             saveSession={mockSaveSession}
         />);
+        await formLoaded();
 
         await user.click(screen.getAllByRole('button', { name: 'routines.setNr: notes' })[0]);
         await user.type(screen.getByRole('textbox', { name: /notes/i }), 'Good session');
@@ -275,13 +279,14 @@ describe('SessionLogsForm', () => {
         const user = userEvent.setup();
         mockSaveSession.mockResolvedValue(false);
 
-        render(<SessionLogsForm
+        renderForm(<SessionLogsForm
             dayId={5}
             routineId={1}
             selectedDate={DateTime.fromISO('2024-05-05T12:00:00')}
             chosenSessionId={null}
             saveSession={mockSaveSession}
         />);
+        await formLoaded();
         await user.click(screen.getByRole('button', { name: /^save$/i }));
 
         await waitFor(() => expect(mockSaveSession).toHaveBeenCalled());
@@ -292,7 +297,7 @@ describe('SessionLogsForm', () => {
     test('saves just the session when no set is filled in', async () => {
         const user = userEvent.setup();
 
-        render(<SessionLogsForm
+        renderForm(<SessionLogsForm
             dayId={5}
             routineId={1}
             // No iteration planned for this date, so the sets start without values
@@ -300,6 +305,7 @@ describe('SessionLogsForm', () => {
             chosenSessionId={null}
             saveSession={mockSaveSession}
         />);
+        await formLoaded();
         await user.click(screen.getByRole('button', { name: /^save$/i }));
 
         expect(await screen.findByText('success')).toBeInTheDocument();
@@ -310,13 +316,14 @@ describe('SessionLogsForm', () => {
     test('a second save does not post the already saved logs again', async () => {
         const user = userEvent.setup();
 
-        render(<SessionLogsForm
+        renderForm(<SessionLogsForm
             dayId={5}
             routineId={1}
             selectedDate={DateTime.fromISO('2024-05-05T12:00:00')}
             chosenSessionId={null}
             saveSession={mockSaveSession}
         />);
+        await formLoaded();
         await user.click(screen.getByRole('button', { name: /^save$/i }));
         await waitFor(() => expect(mockMutateAsync).toHaveBeenCalledTimes(1));
 
@@ -331,61 +338,49 @@ describe('SessionLogsForm', () => {
     test('shows the error when saving the logs fails', async () => {
         const user = userEvent.setup();
         mockMutateAsync.mockRejectedValue(new Error('Server error'));
-        mockAddLogsQuery.mockReturnValue({
-            isPending: false,
-            isError: true,
-            error: new Error('Server error'),
-            mutateAsync: mockMutateAsync,
-        });
 
-        render(<SessionLogsForm
+        renderForm(<SessionLogsForm
             dayId={5}
             routineId={1}
             selectedDate={DateTime.fromISO('2024-05-05T12:00:00')}
             chosenSessionId={null}
             saveSession={mockSaveSession}
         />);
+        await formLoaded();
         await user.click(screen.getByRole('button', { name: /^save$/i }));
 
-        await waitFor(() => expect(mockMutateAsync).toHaveBeenCalled());
-        expect(screen.getByText('Server error')).toBeInTheDocument();
+        expect(await screen.findByText('Server error')).toBeInTheDocument();
         expect(screen.queryByText('success')).not.toBeInTheDocument();
     });
 
     test('can not save while the day\'s sessions are loading', async () => {
-        mockUseSessionOfDay.mockReturnValue({
-            sessions: [],
-            session: undefined,
-            isLoading: true,
-            isSuccess: false,
-        });
+        (searchSessions as Mock).mockReturnValue(new Promise(() => undefined));
 
-        render(<SessionLogsForm
+        renderForm(<SessionLogsForm
             dayId={5}
             routineId={1}
             selectedDate={DateTime.now()}
             chosenSessionId={null}
             saveSession={mockSaveSession}
         />);
+        await screen.findByText('Squats');
 
         expect(screen.getByRole('button', { name: /^save$/i })).toBeDisabled();
     });
 
     test('can not save while the user still has to pick one of the day\'s sessions', async () => {
-        mockUseSessionOfDay.mockReturnValue({
-            sessions: [testWorkoutSession, new WorkoutSession({ ...testWorkoutSession, id: 'other' })],
-            session: undefined,
-            isLoading: false,
-            isSuccess: true,
-        });
+        (searchSessions as Mock).mockResolvedValue(
+            [testWorkoutSession, new WorkoutSession({ ...testWorkoutSession, id: 'other' })]
+        );
 
-        render(<SessionLogsForm
+        renderForm(<SessionLogsForm
             dayId={5}
             routineId={1}
             selectedDate={DateTime.now()}
             chosenSessionId={null}
             saveSession={mockSaveSession}
         />);
+        await formLoaded();
 
         expect(screen.getByRole('button', { name: /^save$/i })).toBeDisabled();
     });

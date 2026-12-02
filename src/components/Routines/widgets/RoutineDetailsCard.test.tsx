@@ -1,7 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { getTestQueryClient } from "@/tests/queryClient";
 import { render, screen } from '@testing-library/react';
-import { useRoutineDetailQuery } from "@/components/Routines/queries";
+import { getRoutine } from "@/components/Routines/api/routine";
+import { getLanguages } from "@/components/Exercises/api/language";
+import { testLanguages } from "@/tests/exerciseTestdata";
 import { RoutineDetailsCard } from "@/components/Routines/widgets/RoutineDetailsCard";
 import React from 'react';
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -10,7 +12,7 @@ import { Routine } from "@/components/Routines/models/Routine";
 import type { Mock } from 'vitest';
 
 vi.mock("@/components/Exercises/api/language");
-vi.mock("@/components/Routines/queries");
+vi.mock("@/components/Routines/api/routine");
 
 let queryClient: QueryClient;
 beforeEach(() => {
@@ -20,11 +22,8 @@ beforeEach(() => {
 describe("Test the RoutineDetail component", () => {
 
     beforeEach(() => {
-        (useRoutineDetailQuery as Mock).mockImplementation(() => ({
-            isSuccess: true,
-            isLoading: false,
-            data: testRoutine1
-        }));
+        (getRoutine as Mock).mockResolvedValue(testRoutine1);
+        (getLanguages as Mock).mockResolvedValue(testLanguages);
     });
 
     test('renders a specific routine', async () => {
@@ -41,8 +40,8 @@ describe("Test the RoutineDetail component", () => {
         );
 
         // Assert
-        expect(useRoutineDetailQuery).toHaveBeenCalledWith(101);
-        expect(screen.getByText('Full body routine')).toBeInTheDocument();
+        expect(await screen.findByText('Full body routine')).toBeInTheDocument();
+        expect(getRoutine).toHaveBeenCalledWith(101);
         expect(screen.getByText('Every day is leg day 🦵🏻')).toBeInTheDocument();
         expect(screen.getByText('Squats')).toBeInTheDocument();
     });
@@ -61,7 +60,7 @@ describe("Test the RoutineDetail component", () => {
         );
 
         // Assert: only the leg day has data, the other two are in the structure only
-        expect(screen.getByText('Pull day')).toBeInTheDocument();
+        expect(await screen.findByText('Pull day')).toBeInTheDocument();
         expect(screen.getByText('routines.restDay')).toBeInTheDocument();
     });
 
@@ -71,11 +70,7 @@ describe("Test the RoutineDetail component", () => {
     ])('links the exercises to their detail page (%s)', async (_, routine) => {
 
         // Arrange
-        (useRoutineDetailQuery as Mock).mockImplementation(() => ({
-            isSuccess: true,
-            isLoading: false,
-            data: routine
-        }));
+        (getRoutine as Mock).mockResolvedValue(routine);
 
         // Act
         render(
@@ -89,7 +84,7 @@ describe("Test the RoutineDetail component", () => {
         );
 
         // Assert
-        expect(screen.getByRole('link', { name: 'Squats' })).toHaveAttribute(
+        expect(await screen.findByRole('link', { name: 'Squats' })).toHaveAttribute(
             'href',
             expect.stringMatching(/\/exercise\/345\/view\/squats$/)
         );

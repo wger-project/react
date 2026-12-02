@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from "@testing-library/user-event";
-import { useProfileQuery } from "@/components/User";
+import { getProfile } from "@/components/User/api/profile";
 import { DayForm } from "@/components/Routines/widgets/forms/DayForm";
 import { editDay } from "@/components/Routines/api/day";
 import { getTestQueryClient } from "@/tests/queryClient";
@@ -16,9 +16,8 @@ beforeEach(() => {
 
 
 vi.mock("@/components/Routines/api/day");
-vi.mock("@/components/User/queries/profile");
+vi.mock("@/components/User/api/profile");
 const mockEditDay = editDay as Mock;
-const mockUseProfileQuery = useProfileQuery as Mock;
 
 
 describe('Tests for the DayForm', () => {
@@ -27,11 +26,8 @@ describe('Tests for the DayForm', () => {
 
     beforeEach(() => {
         user = userEvent.setup();
-        mockEditDay.mockClear();
-
-        mockUseProfileQuery.mockImplementation(() => (
-            { isLoading: false, data: testProfileDataVerified }
-        ));
+        mockEditDay.mockImplementation(async day => day);
+        (getProfile as Mock).mockResolvedValue(testProfileDataVerified);
     });
 
     function renderWidget() {
@@ -76,7 +72,7 @@ describe('Tests for the DayForm', () => {
         await user.click(screen.getByRole('button', { name: /save/i }));
 
         // Assert
-        expect(mockEditDay).toHaveBeenCalledTimes(1);
+        await waitFor(() => expect(mockEditDay).toHaveBeenCalledTimes(1));
         expect(mockEditDay).toHaveBeenCalledWith(
             expect.objectContaining({
                 id: 5,

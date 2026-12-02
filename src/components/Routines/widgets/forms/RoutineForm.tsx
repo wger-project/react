@@ -289,6 +289,12 @@ export const DefaultRoundingMenu = (props: { routineId: number }) => {
         setAnchorEl(null);
     };
 
+    // The fields start with the profile's rounding
+    const profile = userProfileQuery.data;
+    if (!profile) {
+        return null;
+    }
+
     return (
         <Stack direction={"row"}>
             <Button
@@ -318,7 +324,7 @@ export const DefaultRoundingMenu = (props: { routineId: number }) => {
                         routineId={props.routineId}
                         rounding="weight"
                         editProfile={true}
-                        initialValue={userProfileQuery.data!.weightRounding}
+                        initialValue={profile.weightRounding}
                     />
                 </MenuItem>
                 <MenuItem>
@@ -326,7 +332,7 @@ export const DefaultRoundingMenu = (props: { routineId: number }) => {
                         routineId={props.routineId}
                         rounding="reps"
                         editProfile={true}
-                        initialValue={userProfileQuery.data!.repetitionsRounding}
+                        initialValue={profile.repetitionsRounding}
                     />
                 </MenuItem>
             </Menu>

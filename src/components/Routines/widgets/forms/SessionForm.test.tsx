@@ -2,39 +2,30 @@ import React from 'react';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { IMPRESSION_GOOD, WorkoutSession } from "@/components/Routines/models/WorkoutSession";
-import { useAddSessionQuery, useEditSessionQuery, useSessionOfDay } from "@/components/Routines/queries";
+import { addSession, editSession, searchSessions } from "@/components/Routines/api/session";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { getTestQueryClient } from "@/tests/queryClient";
 import { DateTime } from 'luxon';
 import { BrowserRouter } from "react-router-dom";
 import { SessionForm, SessionFormHandle } from './SessionForm';
 import type { Mock } from 'vitest';
 
 
-vi.mock("@/components/Routines/queries");
-const mockUseSessionOfDay = useSessionOfDay as Mock;
-const mockUseAddSessionQuery = useAddSessionQuery as Mock;
-const mockUseEditSessionQuery = useEditSessionQuery as Mock;
+vi.mock("@/components/Routines/api/session");
+const addMutateAsync = addSession as Mock;
+const editMutateAsync = editSession as Mock;
+const mockSearchSessions = searchSessions as Mock;
 
 describe('SessionForm', () => {
     const routineId = 1;
     const dayId = 2;
 
-    let addMutateAsync: Mock;
-    let editMutateAsync: Mock;
+    let queryClient: QueryClient;
 
     beforeEach(() => {
-        mockUseSessionOfDay.mockClear();
-        addMutateAsync = vi.fn().mockResolvedValue(undefined);
-        editMutateAsync = vi.fn().mockResolvedValue(undefined);
-        mockUseAddSessionQuery.mockReturnValue({
-            data: null,
-            isPending: false,
-            mutateAsync: addMutateAsync,
-        });
-        mockUseEditSessionQuery.mockReturnValue({
-            data: null,
-            isPending: false,
-            mutateAsync: editMutateAsync,
-        });
+        queryClient = getTestQueryClient();
+        addMutateAsync.mockImplementation(async (session: WorkoutSession) => session);
+        editMutateAsync.mockImplementation(async (session: WorkoutSession) => session);
     });
 
     /* Stands in for the screen, which owns the session the form works on and saves it */
@@ -58,62 +49,53 @@ describe('SessionForm', () => {
 
     const renderForm = (selectedDate: DateTime, setSelectedDate: (date: DateTime) => void = () => {
     }) => render(
-        <BrowserRouter>
-            <Harness selectedDate={selectedDate} setSelectedDate={setSelectedDate} />
-        </BrowserRouter>
+        <QueryClientProvider client={queryClient}>
+            <BrowserRouter>
+                <Harness selectedDate={selectedDate} setSelectedDate={setSelectedDate} />
+            </BrowserRouter>
+        </QueryClientProvider>
     );
 
-    /* What the real hook does: a lone session is the one, several wait for a pick */
-    const lookupReturning = (sessions: WorkoutSession[]) =>
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (...args: any[]) => ({
-            sessions: sessions,
-            session: sessions.length === 1 ? sessions[0] : sessions.find(entry => entry.id === args[3]),
-            isLoading: false,
-            isSuccess: true,
-        });
+    /* The sessions the server finds for the day */
+    const lookupReturning = (sessions: WorkoutSession[]) => mockSearchSessions.mockResolvedValue(sessions);
 
     test('looks up the session for the currently selected date', async () => {
         // Arrange
-        mockUseSessionOfDay.mockImplementation(lookupReturning([]));
+        lookupReturning([]);
 
         // Act
         const { rerender } = renderForm(DateTime.fromISO('2024-05-01'));
 
         // Assert
-        expect(mockUseSessionOfDay).toHaveBeenCalledWith(
-            routineId,
-            dayId,
-            DateTime.fromISO('2024-05-01'),
-            null
-        );
+        await waitFor(() => expect(mockSearchSessions).toHaveBeenCalledWith(
+            { routine: routineId, datetime_start__date: '2024-05-01', day: dayId }
+        ));
 
         // Act - the parent selects another date
         rerender(
-            <BrowserRouter>
-                <Harness selectedDate={DateTime.fromISO('2024-05-08')} setSelectedDate={() => {
-                }} />
-            </BrowserRouter>
+            <QueryClientProvider client={queryClient}>
+                <BrowserRouter>
+                    <Harness selectedDate={DateTime.fromISO('2024-05-08')} setSelectedDate={() => {
+                    }} />
+                </BrowserRouter>
+            </QueryClientProvider>
         );
 
         // Assert
-        expect(mockUseSessionOfDay).toHaveBeenLastCalledWith(
-            routineId,
-            dayId,
-            DateTime.fromISO('2024-05-08'),
-            null
-        );
+        await waitFor(() => expect(mockSearchSessions).toHaveBeenLastCalledWith(
+            { routine: routineId, datetime_start__date: '2024-05-08', day: dayId }
+        ));
     });
 
     test('reports a date picked in the form back to the parent', async () => {
         // Arrange
         const user = userEvent.setup();
         const setSelectedDate = vi.fn();
-        mockUseSessionOfDay.mockImplementation(lookupReturning([]));
+        lookupReturning([]);
 
         // Act
         renderForm(DateTime.fromISO('2024-05-01'), setSelectedDate);
-        const dateGroup = screen.getByRole('group', { name: /date/i });
+        const dateGroup = await screen.findByRole('group', { name: /date/i });
         await user.click(within(dateGroup).getByRole('spinbutton', { name: /year/i }));
         await user.keyboard('2025');
 
@@ -153,7 +135,7 @@ describe('SessionForm', () => {
             datetimeEnd: timeEnd.toJSDate()
         });
 
-        mockUseSessionOfDay.mockImplementation(lookupReturning([mockSession]));
+        lookupReturning([mockSession]);
 
         // Act
         renderForm(DateTime.now());
@@ -176,7 +158,7 @@ describe('SessionForm', () => {
     });
 
     test('sets default values when no session is found', async () => {
-        mockUseSessionOfDay.mockImplementation(lookupReturning([]));
+        lookupReturning([]);
 
         renderForm(DateTime.now());
 
@@ -189,11 +171,11 @@ describe('SessionForm', () => {
 
         // Arrange
         const user = userEvent.setup();
-        mockUseSessionOfDay.mockImplementation(lookupReturning([]));
+        lookupReturning([]);
 
         // Act
         renderForm(DateTime.fromISO('2024-05-01'));
-        await user.type(screen.getByRole('textbox', { name: /notes/i }), 'Great session');
+        await user.type(await screen.findByRole('textbox', { name: /notes/i }), 'Great session');
         await user.click(screen.getByRole('button', { name: /submit/i }));
 
         // Assert
@@ -209,23 +191,19 @@ describe('SessionForm', () => {
     test('shows what the server rejected', async () => {
 
         // Arrange
-        mockUseSessionOfDay.mockImplementation(lookupReturning([]));
-        mockUseAddSessionQuery.mockReturnValue({
-            data: null,
-            isPending: false,
-            mutateAsync: addMutateAsync,
-            isError: true,
-            error: {
-                message: 'Request failed with status code 400',
-                response: { data: { datetime_end: ['A session cannot be longer than 5 hours.'] } }
-            },
-        });
+        const user = userEvent.setup();
+        lookupReturning([]);
+        addMutateAsync.mockRejectedValue(Object.assign(new Error('Request failed with status code 400'), {
+            response: { data: { datetime_end: ['A session cannot be longer than 5 hours.'] } }
+        }));
 
         // Act
         renderForm(DateTime.fromISO('2024-05-01'));
+        await screen.findByRole('textbox', { name: /notes/i });
+        await user.click(screen.getByRole('button', { name: /submit/i }));
 
         // Assert
-        expect(screen.getByText(/A session cannot be longer than 5 hours/)).toBeInTheDocument();
+        expect(await screen.findByText(/A session cannot be longer than 5 hours/)).toBeInTheDocument();
     });
 
     /* Two sessions on the same day, which the server allows since 2.7 */
@@ -253,14 +231,14 @@ describe('SessionForm', () => {
     test('lets the user pick when the day has several sessions', async () => {
 
         // Arrange
-        mockUseSessionOfDay.mockImplementation(lookupReturning(twoSessions()));
+        lookupReturning(twoSessions());
 
         // Act
         renderForm(DateTime.fromISO('2024-05-01'));
 
         // Assert
         // Both are offered, and nothing is edited until one is chosen
-        expect(screen.getByText('routines.multipleSessions')).toBeInTheDocument();
+        expect(await screen.findByText('routines.multipleSessions')).toBeInTheDocument();
         expect(screen.getByText(/morning workout/)).toBeInTheDocument();
         expect(screen.getByText(/evening workout/)).toBeInTheDocument();
         expect(screen.getByText('routines.newSession')).toBeInTheDocument();
@@ -271,11 +249,11 @@ describe('SessionForm', () => {
 
         // Arrange
         const user = userEvent.setup();
-        mockUseSessionOfDay.mockImplementation(lookupReturning(twoSessions()));
+        lookupReturning(twoSessions());
 
         // Act
         renderForm(DateTime.fromISO('2024-05-01'));
-        await user.click(screen.getByText(/evening workout/));
+        await user.click(await screen.findByText(/evening workout/));
 
         // Assert
         await waitFor(() =>
@@ -293,11 +271,11 @@ describe('SessionForm', () => {
 
         // Arrange
         const user = userEvent.setup();
-        mockUseSessionOfDay.mockImplementation(lookupReturning(twoSessions()));
+        lookupReturning(twoSessions());
 
         // Act
         renderForm(DateTime.fromISO('2024-05-01'));
-        await user.click(screen.getByText('routines.newSession'));
+        await user.click(await screen.findByText('routines.newSession'));
 
         // Assert
         await waitFor(() =>
@@ -313,11 +291,11 @@ describe('SessionForm', () => {
 
         // Arrange
         const user = userEvent.setup();
-        mockUseSessionOfDay.mockImplementation(lookupReturning(twoSessions()));
+        lookupReturning(twoSessions());
 
         // Act
         renderForm(DateTime.fromISO('2024-05-01'));
-        await user.click(screen.getByText(/evening workout/));
+        await user.click(await screen.findByText(/evening workout/));
         await waitFor(() => expect(screen.getByRole('textbox', { name: /notes/i })).toBeInTheDocument());
         await user.click(screen.getByText('routines.changeSession'));
 
@@ -330,7 +308,7 @@ describe('SessionForm', () => {
 
         // Arrange
         const user = userEvent.setup();
-        mockUseSessionOfDay.mockImplementation(lookupReturning([new WorkoutSession({
+        lookupReturning([new WorkoutSession({
             id: null,
             dayId: dayId,
             routineId: routineId,
@@ -338,10 +316,11 @@ describe('SessionForm', () => {
             impression: '2',
             datetimeStart: DateTime.fromISO('2024-05-01T23:00').toJSDate(),
             datetimeEnd: DateTime.fromISO('2024-05-01T01:30').toJSDate(),
-        })]));
+        })]);
 
         // Act
         renderForm(DateTime.fromISO('2024-05-01'));
+        await screen.findByRole('textbox', { name: /notes/i });
         await user.click(screen.getByRole('button', { name: /submit/i }));
 
         // Assert
@@ -365,7 +344,7 @@ describe('SessionForm', () => {
             datetimeStart: DateTime.fromISO('2024-05-01').toJSDate(),
             datetimeEnd: null
         });
-        mockUseSessionOfDay.mockImplementation(lookupReturning([mockSession]));
+        lookupReturning([mockSession]);
 
         // Act
         renderForm(DateTime.fromISO('2024-05-01'));
@@ -386,11 +365,11 @@ describe('SessionForm', () => {
 
         // Arrange
         const user = userEvent.setup();
-        mockUseSessionOfDay.mockImplementation(lookupReturning([]));
+        lookupReturning([]);
 
         // Act
         renderForm(DateTime.fromISO('2024-05-01'));
-        await user.click(screen.getByRole('button', { name: /routines\.impressiongood/i }));
+        await user.click(await screen.findByRole('button', { name: /routines\.impressiongood/i }));
         await user.click(screen.getByRole('button', { name: /submit/i }));
 
         // Assert
@@ -412,11 +391,12 @@ describe('SessionForm', () => {
             datetimeStart: DateTime.fromISO('2024-05-01').toJSDate(),
             datetimeEnd: null,
         }));
-        mockUseSessionOfDay.mockImplementation(lookupReturning([]));
+        lookupReturning([]);
         submitResult = undefined;
 
         // Act
         renderForm(DateTime.fromISO('2024-05-01'));
+        await screen.findByRole('textbox', { name: /notes/i });
         await user.click(screen.getByRole('button', { name: /submit/i }));
 
         // Assert
@@ -427,11 +407,12 @@ describe('SessionForm', () => {
 
         // Arrange
         const user = userEvent.setup();
-        mockUseSessionOfDay.mockImplementation(lookupReturning(twoSessions()));
+        lookupReturning(twoSessions());
         submitResult = undefined;
 
         // Act
         renderForm(DateTime.fromISO('2024-05-01'));
+        await screen.findByText('routines.multipleSessions');
         await user.click(screen.getByRole('button', { name: /submit/i }));
 
         // Assert
@@ -445,11 +426,12 @@ describe('SessionForm', () => {
         // Arrange
         const user = userEvent.setup();
         addMutateAsync.mockRejectedValue(new Error('Request failed with status code 400'));
-        mockUseSessionOfDay.mockImplementation(lookupReturning([]));
+        lookupReturning([]);
         submitResult = undefined;
 
         // Act
         renderForm(DateTime.fromISO('2024-05-01'));
+        await screen.findByRole('textbox', { name: /notes/i });
         await user.click(screen.getByRole('button', { name: /submit/i }));
 
         // Assert

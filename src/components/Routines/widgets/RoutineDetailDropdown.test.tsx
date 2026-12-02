@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from "@testing-library/user-event";
-import { useDeleteRoutineQuery } from "@/components/Routines/queries";
+import { deleteRoutine } from "@/components/Routines/api/routine";
 import { RoutineDetailDropdown } from "@/components/Routines/widgets/RoutineDetailDropdown";
 import React from 'react';
 import { MemoryRouter } from "react-router-dom";
@@ -15,19 +15,15 @@ beforeEach(() => {
     queryClient = getTestQueryClient();
 });
 
-vi.mock("@/components/Routines/queries");
+vi.mock("@/components/Routines/api/routine");
 
 describe("Test the RoutineDetailDropdown component", () => {
 
     let user: ReturnType<typeof userEvent.setup>;
-    let deleteMutateAsync: Mock;
 
     beforeEach(() => {
         user = userEvent.setup();
-        vi.resetAllMocks();
-
-        deleteMutateAsync = vi.fn().mockResolvedValue(204);
-        (useDeleteRoutineQuery as Mock).mockReturnValue({ mutateAsync: deleteMutateAsync });
+        (deleteRoutine as Mock).mockResolvedValue(204);
     });
 
     const renderAndOpenMenu = async (routine: Routine) => {
@@ -71,14 +67,14 @@ describe("Test the RoutineDetailDropdown component", () => {
 
         // Assert - the dialog is open, but nothing was deleted yet
         expect(await screen.findByRole('dialog')).toBeInTheDocument();
-        expect(deleteMutateAsync).not.toHaveBeenCalled();
+        expect(deleteRoutine).not.toHaveBeenCalled();
 
         // Act - confirm
         const dialog = screen.getByRole('dialog');
         await user.click(within(dialog).getByRole('button', { name: 'delete' }));
 
         // Assert
-        await waitFor(() => expect(deleteMutateAsync).toHaveBeenCalledTimes(1));
+        await waitFor(() => expect(deleteRoutine).toHaveBeenCalledWith(testRoutine1.id));
     });
 
     test('cancelling the delete dialog does not delete the routine', async () => {
@@ -90,7 +86,7 @@ describe("Test the RoutineDetailDropdown component", () => {
         await user.click(within(dialog).getByRole('button', { name: 'cancel' }));
 
         // Assert
-        expect(deleteMutateAsync).not.toHaveBeenCalled();
+        expect(deleteRoutine).not.toHaveBeenCalled();
     });
 
     test('mark as template opens the template form', async () => {
@@ -102,6 +98,6 @@ describe("Test the RoutineDetailDropdown component", () => {
         // Assert
         const dialog = await screen.findByRole('dialog');
         expect(within(dialog).getByText('routines.markAsTemplate')).toBeInTheDocument();
-        expect(deleteMutateAsync).not.toHaveBeenCalled();
+        expect(deleteRoutine).not.toHaveBeenCalled();
     });
 });
