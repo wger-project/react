@@ -177,7 +177,7 @@ describe('SlotEntryRoundingField', () => {
         }, { timeout: DEBOUNCE_ROUTINE_FORMS + 100 });
     });
 
-    test('correctly updates the weight rounding for the slot entry and the user profile', async () => {
+    test('with editProfile the weight rounding goes to the user profile, not the slot entry', async () => {
         // Arrange
         render(
             <QueryClientProvider client={getTestQueryClient()}>

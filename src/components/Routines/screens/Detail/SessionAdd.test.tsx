@@ -32,7 +32,11 @@ describe("Smoke tests the SessionAdd component", () => {
         (searchSessions as Mock).mockResolvedValue([testWorkoutSession]);
     });
 
-    test('renders the form page', async () => {
+    test('works on the routine and day from the URL', async () => {
+        // Arrange - only that routine and day have a session
+        (searchSessions as Mock).mockImplementation(async (params: { routine: number, day: number }) =>
+            params.routine === 101 && params.day === 5 ? [testWorkoutSession] : []
+        );
 
         // Act
         render(
@@ -46,12 +50,9 @@ describe("Smoke tests the SessionAdd component", () => {
         );
 
         // Assert
-        await waitFor(() => {
-            expect(getRoutine).toHaveBeenCalled();
-            expect(getLanguages).toHaveBeenCalled();
-            expect(searchSessions).toHaveBeenCalled();
-        });
-        expect(screen.getByText('routines.addWeightLog')).toBeInTheDocument();
+        // The day's session is looked up and loaded into the form
+        await waitFor(() => expect(document.getElementById('notes')).toHaveValue(testWorkoutSession.notes));
+        expect(getRoutine).toHaveBeenCalledWith(101);
     });
 
     test('asks which session to work on again after the date changed', async () => {

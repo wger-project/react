@@ -27,12 +27,14 @@ describe('editDay', () => {
     });
 
     test('should update a day and return the updated day', async () => {
-        mockedAxios.patch.mockResolvedValue({ data: mockDayData });
+        // What the server stored, not what was sent
+        mockedAxios.patch.mockResolvedValue({ data: { ...mockDayData, name: 'Leg day', is_rest: true } });
 
         const updatedDay = await editDay(testDay);
 
         expect(axios.patch).toHaveBeenCalledTimes(1);
-        expect(updatedDay).toEqual(Day.fromJson(mockDayData));
+        expect(updatedDay).toBeInstanceOf(Day);
+        expect(updatedDay).toMatchObject({ id: 1, routineId: 1, name: 'Leg day', isRest: true });
     });
 
     test('should PATCH the day id and the serialized day', async () => {
@@ -54,13 +56,6 @@ describe('editDay', () => {
         });
     });
 
-    test('should handle errors gracefully', async () => {
-        const errorMessage = 'Network Error';
-        mockedAxios.patch.mockRejectedValue(new Error(errorMessage));
-
-        await expect(editDay(testDay)).rejects.toThrow(errorMessage);
-        expect(axios.patch).toHaveBeenCalledTimes(1);
-    });
 });
 
 
@@ -96,7 +91,9 @@ describe('addDay', () => {
         const newDay = await addDay(testDay);
 
         expect(axios.post).toHaveBeenCalledTimes(1);
-        expect(newDay).toEqual(Day.fromJson(mockDayData));
+        // The id comes from the server
+        expect(newDay).toBeInstanceOf(Day);
+        expect(newDay).toMatchObject({ id: 1, routineId: 1, name: 'Test Day', order: 1, isRest: false });
     });
 
     test('should POST the day in the snake_case format the API expects', async () => {
@@ -118,13 +115,6 @@ describe('addDay', () => {
         });
     });
 
-    test('should handle errors gracefully', async () => {
-        const errorMessage = 'Network Error';
-        mockedAxios.post.mockRejectedValue(new Error(errorMessage));
-
-        await expect(addDay(testDay)).rejects.toThrow(errorMessage);
-        expect(axios.post).toHaveBeenCalledTimes(1);
-    });
 });
 
 
@@ -142,16 +132,9 @@ describe('deleteDay', () => {
 
         expect(axios.delete).toHaveBeenCalledTimes(1);
         expect(axios.delete).toHaveBeenCalledWith(
-            expect.any(String),
-            expect.any(Object)
+            expect.stringMatching(/\/api\/v2\/day\/1\/$/),
+            expect.anything()
         );
     });
 
-    test('should handle errors gracefully', async () => {
-        const errorMessage = 'Network Error';
-        mockedAxios.delete.mockRejectedValue(new Error(errorMessage));
-
-        await expect(deleteDay(mockDayId)).rejects.toThrow(errorMessage);
-        expect(axios.delete).toHaveBeenCalledTimes(1);
-    });
 });

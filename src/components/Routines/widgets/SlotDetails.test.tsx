@@ -5,10 +5,21 @@ import { SlotEntry } from "@/components/Routines/models/SlotEntry";
 import { SlotDetails } from '@/components/Routines/widgets/SlotDetails';
 import React from 'react';
 import { getTestQueryClient } from "@/tests/queryClient";
+import { getLanguages } from "@/components/Exercises/api/language";
+import { getRoutineRepUnits, getRoutineWeightUnits } from "@/components/Routines/api/workoutUnits";
+import { getProfile } from "@/components/User/api/profile";
+import { testExerciseCurls, testLanguages } from "@/tests/exerciseTestdata";
+import { testProfileDataVerified } from "@/tests/userTestdata";
+import { testRepUnit1, testWeightUnit1 } from "@/tests/workoutRoutinesTestData";
+import type { Mock } from "vitest";
 
 let queryClient: QueryClient;
 beforeEach(() => {
     queryClient = getTestQueryClient();
+    (getLanguages as Mock).mockResolvedValue(testLanguages);
+    (getRoutineRepUnits as Mock).mockResolvedValue([testRepUnit1]);
+    (getRoutineWeightUnits as Mock).mockResolvedValue([testWeightUnit1]);
+    (getProfile as Mock).mockResolvedValue(testProfileDataVerified);
 });
 
 vi.mock("@/components/Exercises/api/language");
@@ -21,7 +32,8 @@ describe('SlotDetails Component', () => {
             {
                 id: 1,
                 slotId: 1,
-                exerciseId: 1,
+                exerciseId: testExerciseCurls.id!,
+                exercise: testExerciseCurls,
                 repetitionUnitId: 1,
                 repetitionRounding: 1,
                 weightUnitId: 1,
@@ -50,16 +62,17 @@ describe('SlotDetails Component', () => {
         );
 
         expect(screen.getByTestId('sets-field')).toBeInTheDocument();
-        expect(screen.getByTestId('sets-field')).toBeInTheDocument();
         expect(screen.getByTestId('weight-field')).toBeInTheDocument();
         expect(screen.getByTestId('reps-field')).toBeInTheDocument();
 
         // Assert that other config fields are NOT rendered
+        expect(screen.queryByTestId('max-sets-field')).not.toBeInTheDocument();
         expect(screen.queryByTestId('max-weight-field')).not.toBeInTheDocument();
         expect(screen.queryByTestId('max-reps-field')).not.toBeInTheDocument();
-        expect(screen.queryByTestId('rir-field')).not.toBeInTheDocument();
         expect(screen.queryByTestId('rest-field')).not.toBeInTheDocument();
         expect(screen.queryByTestId('max-rest-field')).not.toBeInTheDocument();
+        expect(screen.queryByRole('combobox', { name: 'RiR' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('combobox', { name: 'routines.set.type' })).not.toBeInTheDocument();
     });
 
     test('renders all config fields when not in simpleMode', () => {
@@ -71,12 +84,27 @@ describe('SlotDetails Component', () => {
 
         // Assert that all config fields are rendered
         expect(screen.getByTestId('sets-field')).toBeInTheDocument();
+        expect(screen.getByTestId('max-sets-field')).toBeInTheDocument();
+        expect(screen.getByRole('combobox', { name: 'RiR' })).toBeInTheDocument();
+        expect(screen.getByRole('combobox', { name: 'routines.set.type' })).toBeInTheDocument();
         expect(screen.getByTestId('weight-field')).toBeInTheDocument();
         expect(screen.getByTestId('max-weight-field')).toBeInTheDocument();
         expect(screen.getByTestId('reps-field')).toBeInTheDocument();
         expect(screen.getByTestId('max-reps-field')).toBeInTheDocument();
         expect(screen.getByTestId('rest-field')).toBeInTheDocument();
         expect(screen.getByTestId('max-rest-field')).toBeInTheDocument();
+    });
+
+    test('shows edit/delete icons and the exercise name when not grouped', () => {
+        render(
+            <QueryClientProvider client={queryClient}>
+                <SlotDetails slot={testSlot} routineId={1} simpleMode={true} />
+            </QueryClientProvider>
+        );
+
+        expect(screen.getByTestId('EditIcon')).toBeInTheDocument();
+        expect(screen.getByTestId('DeleteOutlinedIcon')).toBeInTheDocument();
+        expect(screen.getByText('Curls')).toBeInTheDocument();
     });
 
     test('hides edit/delete icons and exercise name when isGrouped', () => {
@@ -94,5 +122,6 @@ describe('SlotDetails Component', () => {
         // Edit/delete icons and exercise name should be hidden
         expect(screen.queryByTestId('EditIcon')).not.toBeInTheDocument();
         expect(screen.queryByTestId('DeleteOutlinedIcon')).not.toBeInTheDocument();
+        expect(screen.queryByText('Curls')).not.toBeInTheDocument();
     });
 });

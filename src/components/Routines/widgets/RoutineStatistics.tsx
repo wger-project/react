@@ -70,7 +70,7 @@ export const StatsOptionDropdown: React.FC<DropdownProps> = ({ label, options, v
 export function getHumanReadableHeaders(exerciseList: Exercise[], language: Language, muscleList: Muscle[], groupBy: StatGroupBy, logData: LogData,) {
     switch (groupBy) {
         case StatGroupBy.Exercises: {
-            const exercises = Object.keys(logData.exercises).map(e => exerciseList.find(ex => ex.id === parseInt(e))?.getTranslation(language)?.name);
+            const exercises = Object.keys(logData.exercises).map(e => exerciseList.find(ex => ex.id === parseInt(e))?.getTranslation(language)?.name ?? '');
             const exercisesIds = Object.keys(logData.exercises).map(Number);
             return { headers: exercises as string[], data: exercisesIds.map(ex => logData.exercises[ex]) };
         }

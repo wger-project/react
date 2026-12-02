@@ -225,9 +225,10 @@ describe("workout logs service tests", () => {
             repetitions: "10.00",
             repetitions_target: "10.00",
             weight_unit: 1,
-            weight: "20.00",
+            // What the server stored, not what was sent
+            weight: "22.50",
             weight_target: "20.00",
-            rir: "1.0",
+            rir: "1.5",
             rir_target: null,
             rest: 90,
             rest_target: null,
@@ -258,15 +259,24 @@ describe("workout logs service tests", () => {
         expect(url).toMatch(new RegExp(`/api/v2/workoutlog/${LOG_UUID}/$`));
         expect(body).toMatchObject({
             id: LOG_UUID,
+            iteration: 1,
+            date: "2024-08-01T08:00:00.000Z",
             exercise: 100,
 
             slot_entry: 2,
             routine: 1,
 
             repetitions_unit: 1,
+            repetitions: 10,
+            repetitions_target: 10,
+            weight_unit: 1,
+            weight: 20,
+            weight_target: 20,
+            rir: 1,
+            rest: 90,
         });
         expect(result).toBeInstanceOf(WorkoutLog);
-        expect(result.id).toBe(LOG_UUID);
+        expect(result).toMatchObject({ id: LOG_UUID, weight: 22.5, weightTarget: 20, repetitions: 10, rir: 1.5 });
     });
 
     test('addLogs POSTs each entry sequentially and collects the parsed responses', async () => {
@@ -320,11 +330,17 @@ describe("workout logs service tests", () => {
         ]);
 
         expect(axios.post).toHaveBeenCalledTimes(2);
-        const url = (axios.post as Mock).mock.calls[0][0] as string;
-        expect(url).toMatch(/\/api\/v2\/workoutlog\/$/);
+        const calls = (axios.post as Mock).mock.calls;
+        expect(calls[0][0]).toMatch(/\/api\/v2\/workoutlog\/$/);
+        // One entry per request, in the given order
+        expect(calls.map(([, body]) => body)).toEqual([
+            { exercise: 100, repetitions: 10, weight: 20 },
+            { exercise: 100, repetitions: 11, weight: 20 },
+        ]);
         expect(result).toHaveLength(2);
         expect(result[0]).toBeInstanceOf(WorkoutLog);
         expect(result.map(l => l.id)).toEqual([LOG_UUID_1, LOG_UUID_2]);
+        expect(result.map(l => l.repetitions)).toEqual([10, 11]);
     });
 
     test('addLogs returns [] when given an empty list (no requests fire)', async () => {

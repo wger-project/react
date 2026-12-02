@@ -254,6 +254,12 @@ describe('Tests for the ProgressionForm', () => {
         const deleteButtons = screen.getAllByTestId('DeleteIcon');
         expect(deleteButtons[0].closest('button')).toBeDisabled();
         expect(deleteButtons[1].closest('button')).toBeEnabled();
+
+        // Act - with the second one gone, the first is the only one left
+        await user.click(deleteButtons[1].closest('button')!);
+
+        // Assert
+        expect(screen.getAllByTestId('DeleteIcon')[0].closest('button')).toBeEnabled();
     });
 
     test('the max value may not be smaller than the min value', async () => {

@@ -112,7 +112,8 @@ describe('Tests for the getHumanReadableHeaders helper', () => {
             StatGroupBy.Exercises,
             mockLogData
         );
-        expect(resultExercises.headers).toEqual([undefined]);
+        // Like a missing muscle, a missing exercise gets an empty header, not undefined
+        expect(resultExercises.headers).toEqual(['']);
         expect(resultExercises.data).toEqual([8]);
 
         const resultMuscles = getHumanReadableHeaders(

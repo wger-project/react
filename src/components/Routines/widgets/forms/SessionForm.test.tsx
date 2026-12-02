@@ -157,14 +157,30 @@ describe('SessionForm', () => {
         });
     });
 
-    test('sets default values when no session is found', async () => {
-        lookupReturning([]);
+    test('starts with empty values on a date without a session', async () => {
+        // Arrange
+        const evening = twoSessions()[1];
+        mockSearchSessions.mockImplementation(async (params: { datetime_start__date: string }) =>
+            params.datetime_start__date === '2024-05-01' ? [evening] : []
+        );
 
-        renderForm(DateTime.now());
+        // Act
+        const { rerender } = renderForm(DateTime.fromISO('2024-05-01'));
+        await waitFor(() => expect(screen.getByRole('textbox', { name: /notes/i })).toHaveValue('evening workout'));
 
-        await waitFor(() => {
-            expect((screen.getByRole('textbox', { name: /notes/i }) as HTMLTextAreaElement).value).toBe('');
-        });
+        // Act - the parent selects a date without a session
+        rerender(
+            <QueryClientProvider client={queryClient}>
+                <BrowserRouter>
+                    <Harness selectedDate={DateTime.fromISO('2024-05-08')} setSelectedDate={() => {
+                    }} />
+                </BrowserRouter>
+            </QueryClientProvider>
+        );
+
+        // Assert
+        await waitFor(() => expect(screen.getByRole('textbox', { name: /notes/i })).toHaveValue(''));
+        expect(screen.getByRole('button', { name: /routines.impressionNeutral/ })).toHaveAttribute('aria-pressed', 'true');
     });
 
     test('submits a new session through the add mutation', async () => {
@@ -436,5 +452,7 @@ describe('SessionForm', () => {
 
         // Assert
         await waitFor(() => expect(submitResult).toBe(false));
+        // Saved and failed, not turned away before saving
+        expect(addMutateAsync).toHaveBeenCalledTimes(1);
     });
 });
