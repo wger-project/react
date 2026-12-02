@@ -199,6 +199,11 @@ export const SlotBaseConfigValueField = (props: {
     const onChange = (text: string) => {
         setValue(text);
 
+        // Also drops the save of a valid value typed just before
+        if (timer) {
+            clearTimeout(timer);
+        }
+
         if (text !== '' && !isValid(parseNumberLocale(text))) {
             setManualValidationError(t(isInt ? 'forms.enterInteger' : 'forms.enterNumber'));
             return;
@@ -206,9 +211,6 @@ export const SlotBaseConfigValueField = (props: {
             setManualValidationError(null);
         }
 
-        if (timer) {
-            clearTimeout(timer);
-        }
         setTimer(setTimeout(() => handleData(text), DEBOUNCE_ROUTINE_FORMS));
     };
 

@@ -41,8 +41,10 @@ export const PlanDetailDropdown = (props: { plan: NutritionalPlan }) => {
     };
 
     const performDelete = () => {
-        deletePlanQuery.mutate(props.plan.id!);
-        navigate((makeLink(WgerLink.NUTRITION_OVERVIEW)));
+        // Only once it is gone: on an error the plan stays, with the message above
+        deletePlanQuery.mutate(props.plan.id!, {
+            onSuccess: () => navigate(makeLink(WgerLink.NUTRITION_OVERVIEW)),
+        });
     };
 
     const navigateToPdfDownload = () => window.location.href = makeLink(WgerLink.NUTRITION_PLAN_PDF, i18n.language, { id: props.plan.id! });

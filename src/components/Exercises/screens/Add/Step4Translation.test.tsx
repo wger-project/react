@@ -135,6 +135,22 @@ describe("Test the add exercise step 4 component", () => {
         await user.type(description, VALID_DESCRIPTION);
     }
 
+    test("a translation filled in and then switched off is not submitted", async () => {
+        const user = userEvent.setup();
+        await renderStep();
+        await fillTranslation(user);
+
+        await user.click(screen.getByRole("switch"));
+        await user.click(screen.getByText("continue"));
+
+        await waitFor(() => expect(mockOnContinue).toHaveBeenCalled());
+        // Step 6 sends a translation whenever a language is set
+        expect(setLanguageId).toHaveBeenCalledWith(null);
+        expect(setNameI18n).toHaveBeenCalledWith("");
+        expect(setDescriptionI18n).toHaveBeenCalledWith("");
+        expect(mutateAsync).not.toHaveBeenCalled();
+    });
+
     test("with translation enabled and a valid description: triggers the language check and dispatches all values", async () => {
         const user = userEvent.setup();
         await renderStep();

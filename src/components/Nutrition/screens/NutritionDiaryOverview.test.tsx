@@ -56,4 +56,20 @@ describe("Test the NutritionDiaryOverview component", () => {
         expect(screen.getByRole('cell', { name: /100% boosted juice smoothie/i })).toBeInTheDocument();
         expect(screen.getByText(/200 g/)).toBeInTheDocument();
     });
+
+    test('says that the diary could not be loaded instead of crashing', async () => {
+        (getNutritionalPlanFull as Mock).mockRejectedValue(new Error('not found'));
+
+        render(
+            <QueryClientProvider client={queryClient}>
+                <MemoryRouter initialEntries={['/nutrition/101/2023-07-01']}>
+                    <Routes>
+                        <Route path="nutrition/:planId/:date" element={<NutritionDiaryOverview />} />
+                    </Routes>
+                </MemoryRouter>
+            </QueryClientProvider>
+        );
+
+        expect(await screen.findByText('anErrorOccurred')).toBeInTheDocument();
+    });
 });

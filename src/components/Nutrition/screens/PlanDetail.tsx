@@ -33,11 +33,15 @@ export const PlanDetail = () => {
     const [expandedForm, setExpandedForm] = useState(false);
     const handleToggleExpandedForm = () => setExpandedForm(!expandedForm);
 
-    const plan = planQuery.data!;
-
     if (planQuery.isLoading) {
         return <LoadingPlaceholder />;
     }
+
+    if (planQuery.isError) {
+        return <p>{t('anErrorOccurred')}</p>;
+    }
+
+    const plan = planQuery.data!;
 
     return <WgerContainerRightSidebar
         title={plan.description}

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { NutritionalPlan } from "@/components/Nutrition/models/nutritionalPlan";
 import {
     addNutritionalPlan,
@@ -12,6 +12,15 @@ import { PlanPeriod } from "@/components/Measurements";
 import { QueryKey } from "@/core/lib/consts";
 import { shiftDays, yyyymmddToDate } from "@/core/lib/date";
 import { useTranslation } from "react-i18next";
+
+/*
+ * Refreshes a plan after something in it changed. The dashboard card reads the
+ * same plan under its own key, as the user's last plan.
+ */
+export const invalidatePlan = (queryClient: QueryClient, planId: string) => Promise.all([
+    queryClient.invalidateQueries({ queryKey: [QueryKey.NUTRITIONAL_PLAN, planId] }),
+    queryClient.invalidateQueries({ queryKey: [QueryKey.NUTRITIONAL_PLAN, 'last'] }),
+]);
 
 export function useFetchNutritionalPlansQuery(enabled = true) {
     return useQuery({

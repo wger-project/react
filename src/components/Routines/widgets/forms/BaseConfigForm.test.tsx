@@ -164,6 +164,23 @@ describe('EntryDetailsField Component', () => {
         expect(addMutation).not.toHaveBeenCalledWith(expect.objectContaining({ value: 2.5 }), expect.anything());
     });
 
+    test('an invalid value drops the save still waiting for the valid one before it', async () => {
+        const user = userEvent.setup();
+        render(
+            <QueryClientProvider client={queryClient}>
+                <SlotBaseConfigValueField routineId={routineId} slotEntryId={slotEntryId} type="sets" />
+            </QueryClientProvider>
+        );
+
+        // Typed in one go: "2" and "2," are valid on their own and start the debounce
+        await user.type(screen.getByTestId('sets-field'), '2,5');
+        expect(await screen.findByText('forms.enterInteger')).toBeInTheDocument();
+
+        // Well past the debounce: the field shows the error, so nothing may be saved
+        await new Promise(resolve => setTimeout(resolve, 50));
+        expect(addMutation).not.toHaveBeenCalled();
+    });
+
     test('refuses an infinite value', async () => {
         const user = userEvent.setup();
         render(

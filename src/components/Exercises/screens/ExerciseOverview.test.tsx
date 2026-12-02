@@ -15,6 +15,7 @@ import {
     testLanguages,
     testMuscles
 } from "@/tests/exerciseTestdata";
+import { Exercise } from "@/components/Exercises/models/exercise";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { getTestQueryClient } from "@/tests/queryClient";
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -95,6 +96,31 @@ describe("Test the ExerciseOverview component", () => {
         expect(screen.getByText('Curls')).toBeInTheDocument();
         expect(screen.queryByText('Crunches')).not.toBeInTheDocument();
         expect(screen.getByText('Skull crusher')).toBeInTheDocument();
+    });
+
+    test('a filter goes back to the first page, where its results are', async () => {
+        // Two pages of leg exercises, then the only arm exercise
+        const legs = Array.from({ length: 22 }, (_, i) =>
+            new Exercise({ ...testExerciseSquats, id: 1000 + i, uuid: `squats-${i}` }));
+        (getExercises as Mock).mockResolvedValue([...legs, testExerciseCurls]);
+
+        render(
+            <BrowserRouter>
+                <QueryClientProvider client={queryClient}>
+                    <ExerciseOverview />
+                </QueryClientProvider>
+            </BrowserRouter>
+        );
+        fireEvent.click(await screen.findByRole('button', { name: 'Go to page 2' }));
+        expect(await screen.findByText('Curls')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Go to page 1' }));
+        await waitFor(() => expect(screen.queryByText('Curls')).not.toBeInTheDocument());
+        fireEvent.click(screen.getByRole('button', { name: 'Go to page 2' }));
+
+        const { findByText: categoriesComponent } = within(await screen.findByTestId('categories'));
+        fireEvent.click(await categoriesComponent("Arms"));
+
+        expect(await screen.findByText('Curls')).toBeInTheDocument();
     });
 
     test('filter two categories', async () => {

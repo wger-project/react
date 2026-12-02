@@ -7,16 +7,8 @@ import {
 } from "@/components/Nutrition/api/nutritionalDiary";
 import { DiaryEntry } from "@/components/Nutrition/models/diaryEntry";
 import { QueryKey } from "@/core/lib/consts";
-import { QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-
-/*
- * Refreshes the plan the diary belongs to. The dashboard card reads the same plan
- * under its own key, as the user's last plan.
- */
-const invalidatePlan = (queryClient: QueryClient, planId: string) => Promise.all([
-    queryClient.invalidateQueries({ queryKey: [QueryKey.NUTRITIONAL_PLAN, planId] }),
-    queryClient.invalidateQueries({ queryKey: [QueryKey.NUTRITIONAL_PLAN, 'last'] }),
-]);
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { invalidatePlan } from "./plan";
 
 export const useNutritionDiaryQuery = (options?: NutritionalDiaryEntriesOptions) => useQuery({
     queryFn: () => getNutritionalDiaryEntries(options),

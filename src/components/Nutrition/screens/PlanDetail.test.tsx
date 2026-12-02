@@ -56,4 +56,20 @@ describe("Test the PlanDetail component", () => {
         expect(screen.getByText('evening snack')).toBeInTheDocument();
         expect(screen.getByText('breakfast')).toBeInTheDocument();
     });
+
+    test('says that the plan could not be loaded instead of crashing', async () => {
+        (getNutritionalPlanFull as Mock).mockRejectedValue(new Error('not found'));
+
+        render(
+            <QueryClientProvider client={queryClient}>
+                <MemoryRouter initialEntries={['/nutrition/101/view']}>
+                    <Routes>
+                        <Route path="nutrition/:planId/view" element={<PlanDetail />} />
+                    </Routes>
+                </MemoryRouter>
+            </QueryClientProvider>
+        );
+
+        expect(await screen.findByText('anErrorOccurred')).toBeInTheDocument();
+    });
 });
