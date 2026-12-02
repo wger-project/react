@@ -7,7 +7,16 @@ import {
 } from "@/components/Nutrition/api/nutritionalDiary";
 import { DiaryEntry } from "@/components/Nutrition/models/diaryEntry";
 import { QueryKey } from "@/core/lib/consts";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
+/*
+ * Refreshes the plan the diary belongs to. The dashboard card reads the same plan
+ * under its own key, as the user's last plan.
+ */
+const invalidatePlan = (queryClient: QueryClient, planId: string) => Promise.all([
+    queryClient.invalidateQueries({ queryKey: [QueryKey.NUTRITIONAL_PLAN, planId] }),
+    queryClient.invalidateQueries({ queryKey: [QueryKey.NUTRITIONAL_PLAN, 'last'] }),
+]);
 
 export const useNutritionDiaryQuery = (options?: NutritionalDiaryEntriesOptions) => useQuery({
     queryFn: () => getNutritionalDiaryEntries(options),
@@ -19,9 +28,7 @@ export const useAddDiaryEntryQuery = (planId: string) => {
 
     return useMutation({
         mutationFn: (diaryEntry: DiaryEntry) => addNutritionalDiaryEntry(diaryEntry),
-        onSuccess: () => queryClient.invalidateQueries({
-            queryKey: [QueryKey.NUTRITIONAL_PLAN, planId]
-        })
+        onSuccess: () => invalidatePlan(queryClient, planId)
     });
 };
 
@@ -38,9 +45,7 @@ export const useAddDiaryEntriesQuery = (planId: string) => {
             }
             return results.map(result => (result as PromiseFulfilledResult<DiaryEntry>).value);
         },
-        onSettled: () => queryClient.invalidateQueries({
-            queryKey: [QueryKey.NUTRITIONAL_PLAN, planId]
-        })
+        onSettled: () => invalidatePlan(queryClient, planId)
     });
 };
 
@@ -49,9 +54,7 @@ export const useDeleteDiaryEntryQuery = (planId: string) => {
 
     return useMutation({
         mutationFn: (id: string) => deleteNutritionalDiaryEntry(id),
-        onSuccess: () => queryClient.invalidateQueries({
-            queryKey: [QueryKey.NUTRITIONAL_PLAN, planId]
-        })
+        onSuccess: () => invalidatePlan(queryClient, planId)
     });
 };
 
@@ -60,8 +63,6 @@ export const useEditDiaryEntryQuery = (planId: string) => {
 
     return useMutation({
         mutationFn: (diaryEntry: DiaryEntry) => editNutritionalDiaryEntry(diaryEntry),
-        onSuccess: () => queryClient.invalidateQueries({
-            queryKey: [QueryKey.NUTRITIONAL_PLAN, planId]
-        })
+        onSuccess: () => invalidatePlan(queryClient, planId)
     });
 };

@@ -34,5 +34,6 @@ describe('Adding several diary entries at once', () => {
         await waitFor(() => expect(result.current.isError).toBe(true));
         expect(result.current.error).toEqual(new Error('rejected'));
         expect(invalidate).toHaveBeenCalledWith({ queryKey: [QueryKey.NUTRITIONAL_PLAN, 'plan-1'] });
+        expect(invalidate).toHaveBeenCalledWith({ queryKey: [QueryKey.NUTRITIONAL_PLAN, 'last'] });
     });
 });

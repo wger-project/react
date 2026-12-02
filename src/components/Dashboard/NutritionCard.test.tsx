@@ -92,6 +92,17 @@ describe("test the NutritionCard component", () => {
             expect(await screen.findByText('nutrition.diaryEntrySaved')).toBeInTheDocument();
         });
 
+        test('reloads the plan, so the logged entry shows up on the card', async () => {
+            // Arrange
+            (addNutritionalDiaryEntry as Mock).mockResolvedValue(TEST_DIARY_ENTRY_1);
+
+            // Act
+            await logFirstItem();
+
+            // Assert
+            await waitFor(() => expect(getLastNutritionalPlan).toHaveBeenCalledTimes(2));
+        });
+
         test('shows the error when the server rejects the entry', async () => {
             // Arrange
             (addNutritionalDiaryEntry as Mock).mockRejectedValue(new Error('the server said no'));
@@ -101,6 +112,7 @@ describe("test the NutritionCard component", () => {
 
             // Assert
             expect(await screen.findByText('the server said no')).toBeInTheDocument();
+            expect(screen.queryByText('nutrition.diaryEntrySaved')).not.toBeInTheDocument();
         });
     });
 

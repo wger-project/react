@@ -122,8 +122,7 @@ const MealListItem = (props: { meal: Meal; planId: string }) => {
     };
 
     const handleAddDiaryEntry = (item: MealItem) => {
-        addDiaryEntryQuery.mutate(item.diaryEntry(props.planId));
-        setOpenSnackbar(true);
+        addDiaryEntryQuery.mutate(item.diaryEntry(props.planId), { onSuccess: () => setOpenSnackbar(true) });
     };
 
     const primaryHeader = props.meal.name ? props.meal.name : dateTimeToLocaleHHMM(props.meal.time);
