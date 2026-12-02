@@ -1,4 +1,6 @@
 import { MeasurementCategory, MeasurementEntry } from "@/components/Measurements";
+import { getProfile } from "@/components/User/api/profile";
+import { testProfileDataVerified } from "@/tests/userTestdata";
 import {
     getAllMeasurementEntries,
     getMeasurementCategories
@@ -29,15 +31,15 @@ import CalendarComponent from "./CalendarComponent";
 let queryClient: QueryClient;
 beforeEach(() => {
     queryClient = getTestQueryClient();
+    // metric
+    (getProfile as Mock).mockResolvedValue(testProfileDataVerified);
 });
 
 vi.mock("@/components/Measurements/api/measurements");
 vi.mock("@/components/Nutrition/api/nutritionalDiary");
 vi.mock("@/components/Routines/api/session");
 vi.mock("@/components/Measurements/api/bodyWeight");
-vi.mock('@/components/User/queries/profile', () => ({
-    useProfileQuery: () => ({ isLoading: false, data: { useMetric: true } }),
-}));
+vi.mock("@/components/User/api/profile");
 
 
 /*

@@ -1,30 +1,34 @@
+import { QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import React from 'react';
 import { testUserProgressionTrophies } from "@/tests/trophies/trophiesTestData";
-import { useUserTrophyProgressionQuery } from "@/components/Trophies/queries/trophies";
+import { getUserTrophyProgression } from "@/components/Trophies/api/userTrophyProgression";
+import { getTestQueryClient } from "@/tests/queryClient";
 import { TrophiesDetail } from './TrophiesDetail';
 import type { Mock } from 'vitest';
 
-vi.mock('@/components/Trophies/queries/trophies');
+vi.mock('@/components/Trophies/api/userTrophyProgression');
 
 describe('TrophiesDetail', () => {
 
     beforeEach(() => {
-        (useUserTrophyProgressionQuery as Mock).mockReturnValue({
-            isLoading: false,
-            isSuccess: true,
-            data: testUserProgressionTrophies(),
-        });
+        (getUserTrophyProgression as Mock).mockResolvedValue(testUserProgressionTrophies());
     });
 
-    test('renders trophy names and progression values', () => {
+    const renderDetail = () => render(
+        <QueryClientProvider client={getTestQueryClient()}>
+            <TrophiesDetail />
+        </QueryClientProvider>
+    );
+
+    test('renders trophy names and progression values', async () => {
 
         // Act
-        render(<TrophiesDetail />);
+        renderDetail();
 
         // Assert
-        expect(screen.getByText('Beginner')).toBeInTheDocument();
+        expect(await screen.findByText('Beginner')).toBeInTheDocument();
         expect(screen.getByText('Unstoppable')).toBeInTheDocument();
         expect(screen.getByText('Complete your first workout')).toBeInTheDocument();
         expect(screen.getByText('Maintain a 30-day workout streak')).toBeInTheDocument();
@@ -36,35 +40,26 @@ describe('TrophiesDetail', () => {
         expect(screen.getAllByRole('progressbar').length).toBeGreaterThanOrEqual(1);
     });
 
-    test('renders an empty overview instead of crashing when the query failed', () => {
+    test('renders an empty overview instead of crashing when the query failed', async () => {
 
         // Arrange
-        (useUserTrophyProgressionQuery as Mock).mockReturnValue({
-            isLoading: false,
-            isSuccess: false,
-            isError: true,
-            data: undefined,
-        });
+        (getUserTrophyProgression as Mock).mockRejectedValue(new Error('the server said no'));
 
         // Act
-        render(<TrophiesDetail />);
+        renderDetail();
 
         // Assert
-        expect(screen.getByText('trophies.trophies')).toBeInTheDocument();
+        expect(await screen.findByText('trophies.trophies')).toBeInTheDocument();
         expect(screen.queryByText('Beginner')).not.toBeInTheDocument();
     });
 
     test('shows the loading placeholder while the query runs', () => {
 
         // Arrange
-        (useUserTrophyProgressionQuery as Mock).mockReturnValue({
-            isLoading: true,
-            isSuccess: false,
-            data: undefined,
-        });
+        (getUserTrophyProgression as Mock).mockReturnValue(new Promise(() => undefined));
 
         // Act
-        render(<TrophiesDetail />);
+        renderDetail();
 
         // Assert
         expect(screen.getByRole('progressbar')).toBeInTheDocument();

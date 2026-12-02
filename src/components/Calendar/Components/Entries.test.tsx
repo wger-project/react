@@ -1,4 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { Mock } from "vitest";
+import { getProfile } from "@/components/User/api/profile";
+import { testProfileDataVerified } from "@/tests/userTestdata";
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MeasurementEntry } from "@/components/Measurements";
@@ -17,13 +20,13 @@ import Entries from './Entries';
 let queryClient: QueryClient;
 beforeEach(() => {
     queryClient = getTestQueryClient();
+    // metric
+    (getProfile as Mock).mockResolvedValue(testProfileDataVerified);
 });
 
 vi.mock("@/components/Measurements/api/bodyWeight");
 vi.mock("@/components/Routines/api/session");
-vi.mock('@/components/User/queries/profile', () => ({
-    useProfileQuery: () => ({ isLoading: false, data: { useMetric: true } }),
-}));
+vi.mock("@/components/User/api/profile");
 
 describe('Entries Component', () => {
     const mockDate = new Date('2025-4-25');
