@@ -232,4 +232,29 @@ describe('SlotEntryRoundingField', () => {
             expect(mockEditProfile).not.toHaveBeenCalled();
         }, { timeout: DEBOUNCE_ROUTINE_FORMS + 100 });
     });
+
+    test.each([
+        { rounding: 'weight' as const, label: 'weight', key: 'weight_rounding' },
+        { rounding: 'reps' as const, label: 'routines.reps', key: 'repetition_rounding' },
+    ])('clearing the $rounding rounding removes it from the slot entry', async ({ rounding, label, key }) => {
+        render(
+            <QueryClientProvider client={getTestQueryClient()}>
+                <SlotEntryRoundingField
+                    editProfile={false}
+                    slotEntry={testSlotEntry}
+                    initialValue={1}
+                    rounding={rounding}
+                    routineId={1}
+                />
+            </QueryClientProvider>
+        );
+
+        await user.clear(screen.getByRole('textbox', { name: label }));
+
+        await waitFor(
+            () => expect(mockEditSlotEntry).toHaveBeenCalled(),
+            { timeout: DEBOUNCE_ROUTINE_FORMS + 100 },
+        );
+        expect(mockEditSlotEntry.mock.calls[0][0].toJson()[key]).toBeNull();
+    });
 });
