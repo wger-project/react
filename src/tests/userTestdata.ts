@@ -26,6 +26,9 @@ export const testProfileDataNotVerified = new Profile({
     timeZone: '',
 });
 
+// The verified profile of someone who weighs in pounds
+export const testProfileDataImperial = new Profile({ ...testProfileDataVerified, useMetric: false });
+
 export const testProfileApiResponse = {
     username: 'admin',
     email: 'root@example.com',
