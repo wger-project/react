@@ -65,6 +65,7 @@ describe("Exercise service API tests", () => {
 
         // Assert
         expect(axios.get).toHaveBeenCalledTimes(1);
+        expect((axios.get as Mock).mock.calls[0][0]).toMatch(/\/api\/v2\/exerciseinfo\/345\/$/);
         expect(result).toEqual(testApiExercise1);
     });
 
@@ -104,20 +105,22 @@ describe("Exercise service API tests", () => {
         };
         (axios.patch as Mock).mockImplementation(() => Promise.resolve({ data: response, status: 200 }));
 
-        // Act
-        const result = await editExercise(
-            749,
-            {
-                category: 3,
-                equipment: [1, 2],
-                muscles: [3, 4],
+        const data = {
+            category: 3,
+            equipment: [1, 2],
+            muscles: [3, 4],
 
-                muscles_secondary: [9]
-            }
-        );
+            muscles_secondary: [9]
+        };
+
+        // Act
+        const result = await editExercise(749, data);
 
         // Assert
-        expect(axios.patch).toHaveBeenCalled();
+        expect(axios.patch).toHaveBeenCalledTimes(1);
+        const [url, body] = (axios.patch as Mock).mock.calls[0];
+        expect(url).toMatch(/\/api\/v2\/exercise\/749\/$/);
+        expect(body).toEqual(data);
         expect(result).toEqual(200);
     });
 
@@ -130,7 +133,8 @@ describe("Exercise service API tests", () => {
         const result = await deleteExercise(1);
 
         // Assert
-        expect(axios.delete).toHaveBeenCalled();
+        expect(axios.delete).toHaveBeenCalledTimes(1);
+        expect((axios.delete as Mock).mock.calls[0][0]).toMatch(/\/api\/v2\/exercise\/1\/$/);
         expect(result).toEqual(204);
     });
 
@@ -140,6 +144,7 @@ describe("Exercise service API tests", () => {
         await deleteExercise(1, { replacementUUID: "abc-123" });
 
         const url = (axios.delete as Mock).mock.calls[0][0] as string;
+        expect(url).toMatch(/\/api\/v2\/exercise\/1\/\?/);
         expect(url).toContain("replaced_by=abc-123");
         expect(url).not.toContain("transfer_media");
         expect(url).not.toContain("transfer_translations");
@@ -155,6 +160,7 @@ describe("Exercise service API tests", () => {
         });
 
         const url = (axios.delete as Mock).mock.calls[0][0] as string;
+        expect(url).toMatch(/\/api\/v2\/exercise\/1\/\?/);
         expect(url).toContain("replaced_by=abc-123");
         expect(url).toContain("transfer_media=1");
         expect(url).toContain("transfer_translations=1");

@@ -11,7 +11,7 @@ import {
 import { testProfileDataVerified } from "@/tests/userTestdata";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { getTestQueryClient } from "@/tests/queryClient";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
 import type { Mock } from "vitest";
@@ -151,13 +151,11 @@ describe("EditExerciseVariation", () => {
             expect(editMutateMock).toHaveBeenCalledTimes(2);
         });
 
-        // After rollback the originally-selected variation group is restored:
-        // its switch should be the only one checked.
-        await waitFor(() => {
-            const switches = screen.getAllByRole("switch") as HTMLInputElement[];
-            const checked = switches.filter(s => s.checked);
-            expect(checked).toHaveLength(1);
-        });
+        // After rollback the originally-selected variation group is restored,
+        // the picked exercise is no longer selected
+        const switchOf = (name: string) => within(screen.getByText(name).closest('li')!).getByRole("switch");
+        await waitFor(() => expect(switchOf("Skull crusher")).toBeChecked());
+        expect(switchOf("Crunches")).not.toBeChecked();
     });
 
 });

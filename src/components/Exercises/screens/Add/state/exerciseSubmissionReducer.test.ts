@@ -159,73 +159,48 @@ describe("exerciseSubmissionReducer - reducer", () => {
         expect(next).toBe(baseState);
     });
 
-    test("SET_NAME_EN updates only nameEn", () => {
-        const next = exerciseSubmissionReducer(baseState, setNameEn("Squat"));
-        expect(next.nameEn).toBe("Squat");
-        expect(next.descriptionEn).toBe(baseState.descriptionEn);
-        expect(next).not.toBe(baseState);
-    });
+    /* Every field set, so a reducer that also touches another one shows up */
+    const filledState: ExerciseSubmissionState = {
+        nameEn: "Squat",
+        descriptionEn: "Go down",
+        alternativeNamesEn: ["Deep squat"],
+        notesEn: ["Knees out"],
+        languageId: 1,
+        nameI18n: "Kniebeuge",
+        alternativeNamesI18n: ["Tiefe Kniebeuge"],
+        descriptionI18n: "Runter",
+        notesI18n: ["Knie raus"],
+        category: 2,
+        muscles: [1],
+        musclesSecondary: [2],
+        equipment: [3],
+        variationGroup: "uuid-1",
+        newVariationExerciseId: null,
+        images: [sampleImage],
+        author: "alice",
+    };
 
-    test("SET_AUTHOR updates only author", () => {
-        const next = exerciseSubmissionReducer(baseState, setAuthor("Jane Doe"));
-        expect(next.author).toBe("Jane Doe");
-        expect(next.nameEn).toBe(baseState.nameEn);
-    });
+    test.each([
+        { name: "SET_NAME_EN", action: setNameEn("Front squat"), field: "nameEn", value: "Front squat" },
+        { name: "SET_AUTHOR", action: setAuthor("Jane Doe"), field: "author", value: "Jane Doe" },
+        { name: "SET_DESCRIPTION_EN", action: setDescriptionEn("Squat down"), field: "descriptionEn", value: "Squat down" },
+        { name: "SET_NOTES_EN", action: setNotesEn(["keep back straight"]), field: "notesEn", value: ["keep back straight"] },
+        { name: "SET_ALIASES_EN", action: setAlternativeNamesEn(["a1", "a2"]), field: "alternativeNamesEn", value: ["a1", "a2"] },
+        { name: "SET_NAME_I18N", action: setNameI18n("Frontkniebeuge"), field: "nameI18n", value: "Frontkniebeuge" },
+        { name: "SET_DESCRIPTION_I18N", action: setDescriptionI18n("Beschreibung"), field: "descriptionI18n", value: "Beschreibung" },
+        { name: "SET_NOTES_I18N", action: setNotesI18n(["Notiz"]), field: "notesI18n", value: ["Notiz"] },
+        { name: "SET_ALIASES_I18N", action: setAlternativeNamesI18n(["x"]), field: "alternativeNamesI18n", value: ["x"] },
+        { name: "SET_CATEGORY", action: setCategory(3), field: "category", value: 3 },
+        { name: "SET_EQUIPMENT", action: setEquipment([1, 2, 3]), field: "equipment", value: [1, 2, 3] },
+        { name: "SET_PRIMARY_MUSCLES", action: setPrimaryMuscles([1, 2]), field: "muscles", value: [1, 2] },
+        { name: "SET_MUSCLES_SECONDARY", action: setSecondaryMuscles([4, 5]), field: "musclesSecondary", value: [4, 5] },
+        { name: "SET_LANGUAGE", action: setLanguageId(7), field: "languageId", value: 7 },
+        { name: "SET_IMAGES", action: setImages([]), field: "images", value: [] },
+    ])("$name updates only $field", ({ action, field, value }) => {
+        const next = exerciseSubmissionReducer(filledState, action);
 
-    test("SET_DESCRIPTION_EN updates only descriptionEn", () => {
-        const next = exerciseSubmissionReducer(baseState, setDescriptionEn("Squat down"));
-        expect(next.descriptionEn).toBe("Squat down");
-        expect(next.nameEn).toBe(baseState.nameEn);
-    });
-
-    test("SET_NOTES_EN updates only notesEn", () => {
-        const next = exerciseSubmissionReducer(baseState, setNotesEn(["keep back straight"]));
-        expect(next.notesEn).toEqual(["keep back straight"]);
-    });
-
-    test("SET_ALIASES_EN updates only alternativeNamesEn", () => {
-        const next = exerciseSubmissionReducer(baseState, setAlternativeNamesEn(["a1", "a2"]));
-        expect(next.alternativeNamesEn).toEqual(["a1", "a2"]);
-    });
-
-    test("SET_NAME_I18N updates only nameI18n", () => {
-        const next = exerciseSubmissionReducer(baseState, setNameI18n("Kniebeuge"));
-        expect(next.nameI18n).toBe("Kniebeuge");
-    });
-
-    test("SET_DESCRIPTION_I18N updates only descriptionI18n", () => {
-        const next = exerciseSubmissionReducer(baseState, setDescriptionI18n("Beschreibung"));
-        expect(next.descriptionI18n).toBe("Beschreibung");
-    });
-
-    test("SET_NOTES_I18N updates only notesI18n", () => {
-        const next = exerciseSubmissionReducer(baseState, setNotesI18n(["Notiz"]));
-        expect(next.notesI18n).toEqual(["Notiz"]);
-    });
-
-    test("SET_ALIASES_I18N updates only alternativeNamesI18n", () => {
-        const next = exerciseSubmissionReducer(baseState, setAlternativeNamesI18n(["x"]));
-        expect(next.alternativeNamesI18n).toEqual(["x"]);
-    });
-
-    test("SET_CATEGORY updates only category", () => {
-        const next = exerciseSubmissionReducer(baseState, setCategory(3));
-        expect(next.category).toBe(3);
-    });
-
-    test("SET_EQUIPMENT updates only equipment", () => {
-        const next = exerciseSubmissionReducer(baseState, setEquipment([1, 2, 3]));
-        expect(next.equipment).toEqual([1, 2, 3]);
-    });
-
-    test("SET_PRIMARY_MUSCLES updates only muscles", () => {
-        const next = exerciseSubmissionReducer(baseState, setPrimaryMuscles([1, 2]));
-        expect(next.muscles).toEqual([1, 2]);
-    });
-
-    test("SET_MUSCLES_SECONDARY updates only musclesSecondary", () => {
-        const next = exerciseSubmissionReducer(baseState, setSecondaryMuscles([4, 5]));
-        expect(next.musclesSecondary).toEqual([4, 5]);
+        expect(next).toEqual({ ...filledState, [field]: value });
+        expect(next).not.toBe(filledState);
     });
 
     test("SET_VARIATION_ID updates variationGroup and clears newVariationExerciseId", () => {
@@ -244,16 +219,6 @@ describe("exerciseSubmissionReducer - reducer", () => {
 
         const cleared = exerciseSubmissionReducer(next, setNewBaseVariationId(null));
         expect(cleared.newVariationExerciseId).toBeNull();
-    });
-
-    test("SET_LANGUAGE updates only languageId", () => {
-        const next = exerciseSubmissionReducer(baseState, setLanguageId(7));
-        expect(next.languageId).toBe(7);
-    });
-
-    test("SET_IMAGES updates only images", () => {
-        const next = exerciseSubmissionReducer(baseState, setImages([sampleImage]));
-        expect(next.images).toEqual([sampleImage]);
     });
 
     test("a sequence of actions accumulates state", () => {

@@ -4,9 +4,8 @@ import { getCategories } from "@/components/Exercises/api/category";
 import { getEquipment } from "@/components/Exercises/api/equipment";
 import { getExercise } from "@/components/Exercises/api/exercise";
 import { addTranslation, editTranslation } from "@/components/Exercises/api/exerciseTranslation";
-import { deleteExerciseImage, patchExerciseImage, postExerciseImage } from "@/components/Exercises/api/image";
+import { patchExerciseImage } from "@/components/Exercises/api/image";
 import { getMuscles } from "@/components/Exercises/api/muscles";
-import { addNote, deleteNote, editNote } from "@/components/Exercises/api/note";
 import { Language } from "@/components/Exercises/models/language";
 import { WgerPermissions } from "@/components/User";
 import { checkPermission } from "@/components/User/api/permission";
@@ -27,7 +26,6 @@ import userEvent from "@testing-library/user-event";
 import type { Mock } from 'vitest';
 import { Exercise } from "../../models/exercise";
 import { ExerciseImage } from "../../models/image";
-import { Note } from "../../models/note";
 import { Translation } from "../../models/translation";
 
 // It seems we run into a timeout when running the tests on GitHub actions
@@ -66,12 +64,7 @@ beforeEach(() => {
     (addTranslation as Mock).mockResolvedValue(testExerciseSquats.translations[1]);
     (postAlias as Mock).mockResolvedValue({ id: 123, alias: 'Foo' });
     (deleteAlias as Mock).mockResolvedValue(204);
-    (addNote as Mock).mockImplementation(async (note: Note) => note);
-    (editNote as Mock).mockImplementation(async (note: Note) => note);
-    (deleteNote as Mock).mockResolvedValue(undefined);
-    (postExerciseImage as Mock).mockResolvedValue({});
     (patchExerciseImage as Mock).mockResolvedValue({});
-    (deleteExerciseImage as Mock).mockResolvedValue(204);
 });
 
 /* Renders the form and waits until the exercise, profile and permissions are read */

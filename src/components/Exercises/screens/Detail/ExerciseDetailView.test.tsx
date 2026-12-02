@@ -45,6 +45,8 @@ describe("Contribute banner tests", () => {
 
 
     test('Should show no banner for a language that is already translated', async () => {
+        // Arrange - a user who would see the banner for a missing language
+        (getProfile as Mock).mockResolvedValue(testProfileDataVerified);
 
         // Act
         renderComponent(testExerciseCrunches, testLanguageEnglish);

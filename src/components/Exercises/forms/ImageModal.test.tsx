@@ -79,7 +79,7 @@ describe("ImageFormModal", () => {
         expect(screen.getByTestId("image-dropzone").querySelector("img")).not.toBeNull();
     });
 
-    test("submitting the form passes the picked file, license fields and AI flag", async () => {
+    test("submitting the form passes the picked file and the AI flag", async () => {
         const user = userEvent.setup();
         const onSubmit = vi.fn();
         render(

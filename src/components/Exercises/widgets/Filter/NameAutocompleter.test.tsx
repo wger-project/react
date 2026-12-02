@@ -1,5 +1,4 @@
 import { searchExerciseTranslations } from "@/components/Exercises/api/exerciseTranslation";
-import { Exercise } from "@/components/Exercises/models/exercise";
 import {
     NameAutocompleter,
     STORAGE_KEY_EXERCISE_EXACT_MATCH,
@@ -90,7 +89,7 @@ describe("Test the NameAutocompleter component", () => {
         await user.keyboard('{ArrowDown}{Enter}');
 
         // Assert
-        expect(mockCallback).toHaveBeenCalledWith(expect.any(Exercise));
+        expect(mockCallback).toHaveBeenCalledWith(searchResponse[0]);
     });
 
     test('TuneIcon button is rendered in search box', async () => {

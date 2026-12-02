@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { getTestQueryClient } from "@/tests/queryClient";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { VariationSelect } from "@/components/Exercises/forms/VariationSelect";
 import { getExercises } from "@/components/Exercises/api/exercise";
@@ -48,6 +48,9 @@ function renderSelectNow(props: Partial<React.ComponentProps<typeof VariationSel
 }
 
 /** Renders the select and waits until the exercises are listed */
+/** The switch in the list entry that shows the exercise */
+const switchOf = (name: string) => within(screen.getByText(name).closest('li')!).getByRole("switch");
+
 async function renderSelect(props: Partial<React.ComponentProps<typeof VariationSelect>> = {}) {
     const merged = renderSelectNow(props);
     await screen.findAllByRole("switch");
@@ -205,16 +208,14 @@ describe("VariationSelect", () => {
         await renderSelect({ selectedVariationId: SKULL_CRUSHER_GROUP });
 
         // MUI Switch uses role="switch"
-        const switches = screen.getAllByRole("switch");
-        const checkedSwitches = switches.filter(s => (s as HTMLInputElement).checked);
-        expect(checkedSwitches).toHaveLength(1);
+        const checkedSwitches = screen.getAllByRole("switch").filter(s => (s as HTMLInputElement).checked);
+        expect(checkedSwitches).toEqual([switchOf("Skull crusher")]);
     });
 
     test("the currently selected standalone exercise is rendered as checked", async () => {
         await renderSelect({ selectedNewVariationExerciseId: CRUNCHES_ID });
 
-        const switches = screen.getAllByRole("switch");
-        const checkedSwitches = switches.filter(s => (s as HTMLInputElement).checked);
-        expect(checkedSwitches).toHaveLength(1);
+        const checkedSwitches = screen.getAllByRole("switch").filter(s => (s as HTMLInputElement).checked);
+        expect(checkedSwitches).toEqual([switchOf("Crunches")]);
     });
 });

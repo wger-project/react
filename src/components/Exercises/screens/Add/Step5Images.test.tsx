@@ -1,6 +1,7 @@
 import { exerciseSubmissionInitialState } from "@/components/Exercises/screens/Add/state/stateTypes";
 import { ExerciseSubmissionStateContext } from "@/components/Exercises/screens/Add/state/exerciseSubmissionState";
 import { Step5Images } from "@/components/Exercises/screens/Add/Step5Images";
+import { setImages } from "@/components/Exercises/screens/Add/state/exerciseSubmissionReducer";
 import { ImageFormData } from "@/components/Exercises/models/exercise";
 import { ImageStyle } from "@/components/Exercises/models/image";
 import { getTestQueryClient } from "@/tests/queryClient";
@@ -96,6 +97,16 @@ describe("Test the add exercise step 5 component", () => {
         const imgs = document.querySelectorAll("img");
         const matching = Array.from(imgs).find(i => i.src.includes(initialImage.url));
         expect(matching).toBeDefined();
+    });
+
+    test("deleting an image removes it from the list and the submission state", async () => {
+        const user = userEvent.setup();
+        const { dispatch } = renderStep([initialImage]);
+
+        await user.click(screen.getByTestId("DeleteOutlinedIcon").closest("button")!);
+
+        expect(screen.queryByText("An existing image")).not.toBeInTheDocument();
+        expect(dispatch).toHaveBeenLastCalledWith(setImages([]));
     });
 
     test("clicking 'Add image' opens the image modal", async () => {
