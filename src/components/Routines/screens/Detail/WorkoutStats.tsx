@@ -219,8 +219,7 @@ export const WorkoutStats = () => {
                                 formatter={(value) => typeof value === 'number' ? numberDecimalLocale(value, i18n.language) : String(value ?? '')} />
                             <Legend
                                 layout={"vertical"}
-                                verticalAlign="middle"
-                                align="right"
+                                position="right"
                                 wrapperStyle={{ paddingLeft: "20px" }}
                             />
                             {chartData.map((s) => (
