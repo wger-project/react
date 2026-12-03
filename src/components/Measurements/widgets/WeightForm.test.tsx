@@ -113,6 +113,106 @@ describe("Test WeightForm component", () => {
         expect(weightEntry.value).toBe(80);
     });
 
+    test('An entry stored in lb is edited in lb, without converting it', async () => {
+
+        // Arrange: a metric user, so only the entry says lb
+        const user = userEvent.setup();
+        const weightEntry = makeWeightEntry(new Date('2022-02-28'), 180, { id: ENTRY_UUID, unit: 'lb' });
+        render(
+            <QueryClientProvider client={queryClient}>
+                <WeightForm weightEntry={weightEntry} />
+            </QueryClientProvider>
+        );
+
+        // Assert: the stored number with its own unit
+        const weightInput = await screen.findByLabelText('weight');
+        expect(weightInput).toHaveValue('180');
+        expect(screen.getByRole('button', { name: 'server.lb' })).toHaveAttribute('aria-pressed', 'true');
+
+        // Act: 400 would be over the kg maximum, in lb it is fine
+        await user.clear(weightInput);
+        await user.type(weightInput, '400');
+        await user.click(screen.getByRole('button', { name: 'submit' }));
+
+        // Assert: written back as typed, still marked lb
+        await waitFor(() => expect(editMeasurementEntry).toHaveBeenCalledTimes(1));
+        const submitted = (editMeasurementEntry as Mock).mock.calls[0][0] as MeasurementEntry;
+        expect(submitted.value).toBe(400);
+        expect(submitted.extraData.unit).toBe('lb');
+        expect(weightEntry.extraData.unit).toBe('lb');
+        expect(weightEntry.value).toBe(180);
+    });
+
+    test('An entry stored in kg stays in kg for an imperial user', async () => {
+
+        // Arrange
+        const user = userEvent.setup();
+        (getProfile as Mock).mockResolvedValue(testProfileDataImperial);
+        render(
+            <QueryClientProvider client={queryClient}>
+                <WeightForm weightEntry={makeWeightEntry(new Date('2022-02-28'), 80, { id: ENTRY_UUID, unit: 'kg' })} />
+            </QueryClientProvider>
+        );
+
+        // Act
+        expect(await screen.findByLabelText('weight')).toHaveValue('80');
+        expect(screen.getByRole('button', { name: 'server.kg' })).toHaveAttribute('aria-pressed', 'true');
+        await user.click(screen.getByRole('button', { name: 'submit' }));
+
+        // Assert
+        await waitFor(() => expect(editMeasurementEntry).toHaveBeenCalledTimes(1));
+        const submitted = (editMeasurementEntry as Mock).mock.calls[0][0] as MeasurementEntry;
+        expect(submitted.value).toBe(80);
+        expect(submitted.extraData.unit).toBe('kg');
+    });
+
+    test.each([
+        { name: 'new entry', entry: undefined, api: addMeasurementEntry },
+        { name: 'edit', entry: makeWeightEntry(new Date('2022-02-28'), 80, { id: ENTRY_UUID }), api: editMeasurementEntry },
+    ])('A saved $name closes the form', async ({ entry, api }) => {
+        const user = userEvent.setup();
+        const closeFn = vi.fn();
+        render(
+            <QueryClientProvider client={queryClient}>
+                <WeightForm weightEntry={entry} closeFn={closeFn} />
+            </QueryClientProvider>
+        );
+
+        const weightInput = await screen.findByLabelText('weight');
+        await user.clear(weightInput);
+        await user.type(weightInput, '81');
+        await user.click(screen.getByRole('button', { name: 'submit' }));
+
+        await waitFor(() => expect(closeFn).toHaveBeenCalledTimes(1));
+        expect(api).toHaveBeenCalledTimes(1);
+    });
+
+    test.each([
+        { name: 'new entry', entry: undefined, api: addMeasurementEntry },
+        { name: 'edit', entry: makeWeightEntry(new Date('2022-02-28'), 80, { id: ENTRY_UUID }), api: editMeasurementEntry },
+    ])('A rejected $name keeps the form open and shows the error', async ({ entry, api }) => {
+        const user = userEvent.setup();
+        const closeFn = vi.fn();
+        (api as Mock).mockRejectedValue(
+            { message: 'Request failed', response: { data: { date: ['Entry exists'] } } },
+        );
+        render(
+            <QueryClientProvider client={queryClient}>
+                <WeightForm weightEntry={entry} closeFn={closeFn} />
+            </QueryClientProvider>
+        );
+
+        const weightInput = await screen.findByLabelText('weight');
+        await user.clear(weightInput);
+        await user.type(weightInput, '81');
+        await user.click(screen.getByRole('button', { name: 'submit' }));
+
+        expect(await screen.findByText('date: Entry exists')).toBeInTheDocument();
+        expect(screen.getByText('Request failed')).toBeInTheDocument();
+        expect(closeFn).not.toHaveBeenCalled();
+        expect(screen.getByLabelText('weight')).toHaveValue('81');
+    });
+
     test('shows and reads the weight with a decimal comma in german', async () => {
         const user = userEvent.setup();
         await i18n.changeLanguage('de');

@@ -134,4 +134,18 @@ describe("weight service tests", () => {
         );
     });
 
+    test('GET weight entries reads them newest first', async () => {
+
+        (axios.get as Mock).mockImplementation(() => Promise.resolve({
+            data: { count: 0, next: null, previous: null, results: [] }
+        }));
+
+        await getWeights(testBodyWeightCategory);
+
+        expect(axios.get).toHaveBeenCalledWith(
+            expect.stringContaining('ordering=-date'),
+            expect.anything()
+        );
+    });
+
 });

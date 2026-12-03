@@ -2,6 +2,7 @@ import { createTheme, ThemeProvider } from "@mui/material";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from "@testing-library/user-event";
+import { getMeasurementBuckets, getMeasurementValueCounts } from "@/components/Measurements/api/measurements";
 import { CategorySeed, mockChartQueries } from "@/tests/chartQueries";
 import { hoverChart } from "@/tests/charts";
 import { getTestQueryClient } from "@/tests/queryClient";
@@ -322,6 +323,43 @@ describe('MeasurementChart', () => {
 
         await waitFor(() => expect(lines(container).length).toBeGreaterThan(0));
         expect(bars(container)).toHaveLength(0);
+    });
+
+    test.each([
+        { title: 'a custom line', metricType: 'custom', chartType: 'auto', level: 'auto' },
+        { title: 'a summed metric', metricType: 'steps', chartType: 'auto', level: 'day' },
+        { title: 'a heatmap', metricType: 'custom', chartType: 'heatmap', level: 'day' },
+        { title: 'a change chart', metricType: 'custom', chartType: 'delta', level: 'week' },
+    ] as const)('reads the buckets of $title at the $level level', async ({ metricType, chartType, level }) => {
+        const category = new MeasurementCategory('c-1', 'Name', 'unit', metricType, false, null, 0, chartType);
+
+        renderChart(<MeasurementChart category={category} range="all" />, [seed(category)]);
+
+        await waitFor(() => expect(getMeasurementBuckets).toHaveBeenCalledWith(['c-1'], level, {}));
+        expect(getMeasurementBuckets).toHaveBeenCalledTimes(1);
+    });
+
+    test.each([
+        { metricType: 'custom', summedPerDay: false },
+        { metricType: 'steps', summedPerDay: true },
+    ] as const)('a $metricType distribution counts values with summedPerDay $summedPerDay', async ({
+        metricType,
+        summedPerDay,
+    }) => {
+        const category = new MeasurementCategory('c-1', 'Name', 'unit', metricType, false, null, 0, 'distribution');
+
+        renderChart(<MeasurementChart category={category} range="all" />, [seed(category)]);
+
+        await waitFor(() => expect(getMeasurementValueCounts).toHaveBeenCalledWith('c-1', summedPerDay, {}));
+    });
+
+    test('only a distribution reads the counted values', async () => {
+        const category = new MeasurementCategory('c-1', 'Steps', 'steps', 'steps');
+
+        renderChart(<MeasurementChart category={category} range="all" />, [seed(category)]);
+
+        await waitFor(() => expect(getMeasurementBuckets).toHaveBeenCalled());
+        expect(getMeasurementValueCounts).not.toHaveBeenCalled();
     });
 
     test('stacks the stages of a sleep group into one bar per night', async () => {

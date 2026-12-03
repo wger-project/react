@@ -55,4 +55,26 @@ describe("Test the CategoryReorderList component", () => {
         expect(updateMeasurementCategoryOrder).toHaveBeenCalledWith(TEST_MEASUREMENT_CATEGORY_2.id, 0);
         expect(updateMeasurementCategoryOrder).toHaveBeenCalledWith(TEST_MEASUREMENT_CATEGORY_1.id, 1);
     });
+
+    test('a drop the server refuses is put back where it was', async () => {
+
+        // Arrange
+        (updateMeasurementCategoryOrder as Mock).mockRejectedValue(new Error('Server refused'));
+        renderComponent();
+        const handle = screen.getByText('Biceps').closest<HTMLElement>('[data-rfd-drag-handle-draggable-id]')!;
+        handle.focus();
+
+        // Act
+        fireEvent.keyDown(handle, { keyCode: keyCodes.space });
+        fireEvent.keyDown(handle, { keyCode: keyCodes.arrowDown });
+        fireEvent.keyDown(handle, { keyCode: keyCodes.space });
+
+        // Assert - the error is shown and the list is back in its old order
+        expect(await screen.findByRole('alert')).toHaveTextContent('Server refused');
+        await waitFor(() => {
+            const items = screen.getAllByRole('button');
+            expect(items[0]).toHaveTextContent('Biceps');
+            expect(items[1]).toHaveTextContent('Body fat');
+        });
+    });
 });

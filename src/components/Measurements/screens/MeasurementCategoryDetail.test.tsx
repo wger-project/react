@@ -1,9 +1,12 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import {
+    getGroupEntryPage,
     getMeasurementCategory,
     getMeasurementEntryPage,
     getOldestMeasurementEntry
 } from "@/components/Measurements/api/measurements";
+import { MeasurementCategory } from "@/components/Measurements/models/Category";
+import { MeasurementEntry } from "@/components/Measurements/models/Entry";
 import { MeasurementCategoryDetail } from "@/components/Measurements/screens/MeasurementCategoryDetail";
 import { mockChartQueries } from "@/tests/chartQueries";
 import {
@@ -24,6 +27,17 @@ let queryClient: QueryClient;
 beforeEach(() => {
     queryClient = getTestQueryClient();
 });
+
+const renderDetail = () => render(
+    <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/measurement/category/42']}>
+            <Routes>
+                <Route path="measurement/category/:categoryId" element={<MeasurementCategoryDetail />} />
+                <Route path=":lang/weight/overview" element={<p>weight overview</p>} />
+            </Routes>
+        </MemoryRouter>
+    </QueryClientProvider>
+);
 
 describe("Test the MeasurementCategoryDetail component", () => {
 
@@ -66,5 +80,58 @@ describe("Test the MeasurementCategoryDetail component", () => {
         expect(screen.getByRole('gridcell', { name: /20 cm/i })).toBeInTheDocument();
         expect(screen.getByText(/2\/2\/2023, 7:45 AM/i)).toBeInTheDocument();
         expect(screen.getByText('important note')).toBeInTheDocument();
+    });
+
+    test('the official body weight is sent to the weight screens', async () => {
+        (getMeasurementCategory as Mock).mockResolvedValue(
+            new MeasurementCategory('cat-weight', 'Weight', 'kg', 'body_weight', true));
+
+        renderDetail();
+
+        expect(await screen.findByText('weight overview')).toBeInTheDocument();
+        expect(getMeasurementEntryPage).not.toHaveBeenCalled();
+    });
+
+    test('a category of the user has the options menu', async () => {
+        renderDetail();
+
+        expect(await screen.findByText('Biceps')).toBeInTheDocument();
+        expect(screen.getByTestId('MenuIcon')).toBeInTheDocument();
+    });
+
+    test('an official category can be neither renamed nor deleted', async () => {
+        (getMeasurementCategory as Mock).mockResolvedValue(
+            new MeasurementCategory('cat-height', 'Height', 'cm', 'height', true));
+
+        renderDetail();
+
+        expect(await screen.findByText('measurements.metricTypes.height')).toBeInTheDocument();
+        expect(screen.queryByTestId('MenuIcon')).not.toBeInTheDocument();
+    });
+
+    test('a group lists its readings, not the entries of one category', async () => {
+        const group = new MeasurementCategory('g-1', 'Blood pressure', 'mmHg', 'blood_pressure');
+        group.children = [
+            new MeasurementCategory('c-sys', 'Systolic', 'mmHg', 'blood_pressure_systolic', false, 'g-1', 0),
+            new MeasurementCategory('c-dia', 'Diastolic', 'mmHg', 'blood_pressure_diastolic', false, 'g-1', 1),
+        ];
+        (getMeasurementCategory as Mock).mockResolvedValue(group);
+        const date = new Date(2023, 1, 1, 8, 0);
+        (getGroupEntryPage as Mock).mockResolvedValue({
+            entries: [
+                new MeasurementEntry('e-sys', 'c-sys', date, 120, ''),
+                new MeasurementEntry('e-dia', 'c-dia', date, 80, ''),
+            ],
+            truncated: false,
+        });
+
+        renderDetail();
+
+        // One row with a column per component
+        expect(await screen.findByRole('gridcell', { name: '120 mmHg' })).toBeInTheDocument();
+        expect(screen.getByRole('gridcell', { name: '80 mmHg' })).toBeInTheDocument();
+        expect(getGroupEntryPage).toHaveBeenCalledWith(
+            ['c-sys', 'c-dia'], expect.any(Number), undefined, expect.any(Object));
+        expect(getMeasurementEntryPage).not.toHaveBeenCalled();
     });
 });

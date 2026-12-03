@@ -17,7 +17,7 @@ vi.mock("@/components/Measurements/api/measurements");
 
 
 describe("Test the EntryForm component", () => {
-    const renderComponent = (props: { entry?: MeasurementEntry, category: MeasurementCategory }) => {
+    const renderComponent = (props: { entry?: MeasurementEntry, category: MeasurementCategory, closeFn?: () => void }) => {
         return render(
             <QueryClientProvider client={getTestQueryClient()}>
                 <EntryForm {...props} />
@@ -98,6 +98,94 @@ describe("Test the EntryForm component", () => {
             42.42,
             'The Shiba Inu is a breed of hunting dog from Japan.',
         )));
+    });
+
+    test('a saved new entry closes the form', async () => {
+        const user = userEvent.setup();
+        const closeFn = vi.fn();
+        renderComponent({ category: TEST_MEASUREMENT_CATEGORY_1, closeFn });
+
+        await user.clear(screen.getByLabelText('value'));
+        await user.type(screen.getByLabelText('value'), '42');
+        await user.click(screen.getByRole('button', { name: 'submit' }));
+
+        await waitFor(() => expect(closeFn).toHaveBeenCalledTimes(1));
+        expect(addMeasurementEntry).toHaveBeenCalledTimes(1);
+    });
+
+    test('a saved edit closes the form', async () => {
+        const user = userEvent.setup();
+        const closeFn = vi.fn();
+        renderComponent({ entry: TEST_MEASUREMENT_ENTRIES_1[0], category: TEST_MEASUREMENT_CATEGORY_1, closeFn });
+
+        await user.click(screen.getByRole('button', { name: 'submit' }));
+
+        await waitFor(() => expect(closeFn).toHaveBeenCalledTimes(1));
+        expect(editMeasurementEntry).toHaveBeenCalledTimes(1);
+    });
+
+    test.each([
+        { name: 'new entry', entry: undefined, api: addMeasurementEntry },
+        { name: 'edit', entry: TEST_MEASUREMENT_ENTRIES_1[0], api: editMeasurementEntry },
+    ])('a rejected save ($name) keeps the form open and shows the error', async ({ entry, api }) => {
+        const user = userEvent.setup();
+        const closeFn = vi.fn();
+        (api as Mock).mockRejectedValue(
+            { message: 'Request failed', response: { data: { value: ['Too large'] } } },
+        );
+        renderComponent({ entry, category: TEST_MEASUREMENT_CATEGORY_1, closeFn });
+
+        await user.clear(screen.getByLabelText('value'));
+        await user.type(screen.getByLabelText('value'), '42');
+        await user.click(screen.getByRole('button', { name: 'submit' }));
+
+        expect(await screen.findByText('value: Too large')).toBeInTheDocument();
+        expect(screen.getByText('Request failed')).toBeInTheDocument();
+        expect(closeFn).not.toHaveBeenCalled();
+        expect(screen.getByLabelText('value')).toHaveValue('42');
+    });
+
+    test('the value is bounded by the metric type of the category', async () => {
+        // heart rate: 30 to 250
+        const user = userEvent.setup();
+        const category = MeasurementCategory.clone(TEST_MEASUREMENT_CATEGORY_1, { metricType: 'heart_rate', unit: 'bpm' });
+        renderComponent({ category });
+        const valueInput = screen.getByLabelText('value');
+
+        await user.clear(valueInput);
+        await user.type(valueInput, '251');
+        await user.click(screen.getByRole('button', { name: 'submit' }));
+        await waitFor(() => expect(valueInput).toHaveAttribute('aria-invalid', 'true'));
+
+        await user.clear(valueInput);
+        await user.type(valueInput, '29');
+        await user.click(screen.getByRole('button', { name: 'submit' }));
+        await waitFor(() => expect(valueInput).toHaveAttribute('aria-invalid', 'true'));
+        expect(addMeasurementEntry).not.toHaveBeenCalled();
+
+        await user.clear(valueInput);
+        await user.type(valueInput, '250');
+        await user.click(screen.getByRole('button', { name: 'submit' }));
+        await waitFor(() => expect(addMeasurementEntry).toHaveBeenCalledTimes(1));
+        expect(((addMeasurementEntry as Mock).mock.calls[0][0] as MeasurementEntry).value).toBe(250);
+    });
+
+    test('a body weight entry stored in lb is bounded in lb, not kg', async () => {
+        // 400 is over the kg maximum of 350 but within the lb range
+        const user = userEvent.setup();
+        const category = new MeasurementCategory('bw', 'Body weight', 'kg', 'body_weight');
+        const entry = new MeasurementEntry('e-lb', 'bw', new Date(2023, 1, 1), 180, '', 'user', { unit: 'lb' });
+        renderComponent({ entry, category });
+        const valueInput = screen.getByLabelText('value');
+
+        await user.clear(valueInput);
+        await user.type(valueInput, '400');
+        await user.click(screen.getByRole('button', { name: 'submit' }));
+
+        await waitFor(() => expect(editMeasurementEntry).toHaveBeenCalledTimes(1));
+        const submitted = (editMeasurementEntry as Mock).mock.calls[0][0] as MeasurementEntry;
+        expect(submitted.value).toBe(400);
+        expect(submitted.extraData.unit).toBe('lb');
     });
 
     describe('Localization', () => {

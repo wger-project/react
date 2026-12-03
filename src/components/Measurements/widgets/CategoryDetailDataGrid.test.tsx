@@ -6,7 +6,7 @@ import { CategoryDetailDataGrid } from "@/components/Measurements/widgets/Catego
 import { getTestQueryClient } from "@/tests/queryClient";
 import { makeWeightEntry, testBodyWeightCategory } from "@/tests/weight/testData";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from "@testing-library/user-event";
 import i18n from "i18next";
 import React from 'react';
@@ -196,6 +196,69 @@ describe('CategoryDetailDataGrid', () => {
         expect(cell('value')).toBe('7:17 h');
         expect(cell('change')).toBe('-0:43');
         expect(cell('totalChange')).toBe('-0:43');
+    });
+
+    describe('editing a row', () => {
+
+        const renderEditable = async () => {
+            const category = new MeasurementCategory(CATEGORY_UUID, 'Biceps', 'cm');
+            render(
+                <QueryClientProvider client={queryClient}>
+                    <CategoryDetailDataGrid
+                        category={category}
+                        entries={[new MeasurementEntry(
+                            USER_ENTRY_UUID, CATEGORY_UUID, new Date(2023, 1, 1, 8, 0), 10, 'old note')]} />
+                </QueryClientProvider>
+            );
+            await screen.findByText('old note');
+        };
+
+        test('cancelling drops the changes and saves nothing', async () => {
+            const user = userEvent.setup();
+            await renderEditable();
+
+            await user.click(screen.getByRole('button', { name: /edit/i }));
+            const notes = screen.getByDisplayValue('old note');
+            await user.clear(notes);
+            await user.type(notes, 'new note');
+            await user.click(screen.getByRole('button', { name: /cancel/i }));
+
+            expect(await screen.findByRole('button', { name: /edit/i })).toBeInTheDocument();
+            expect(screen.getByText('old note')).toBeInTheDocument();
+            expect(screen.queryByText('new note')).not.toBeInTheDocument();
+            expect(editMeasurementEntry).not.toHaveBeenCalled();
+        });
+
+        test('an edited date and note are saved, the value stays as it was', async () => {
+            const user = userEvent.setup();
+            await renderEditable();
+
+            await user.click(screen.getByRole('button', { name: /edit/i }));
+            const notes = screen.getByDisplayValue('old note');
+            await user.clear(notes);
+            await user.type(notes, 'new note');
+            fireEvent.change(screen.getByDisplayValue('2023-02-01T08:00'), { target: { value: '2023-02-03T09:30' } });
+            await user.click(screen.getByRole('button', { name: /save/i }));
+
+            await waitFor(() => expect(editMeasurementEntry).toHaveBeenCalled());
+            const submitted = (editMeasurementEntry as Mock).mock.calls[0][0] as MeasurementEntry;
+            expect(submitted.id).toBe(USER_ENTRY_UUID);
+            expect(submitted.notes).toBe('new note');
+            expect(submitted.date).toEqual(new Date(2023, 1, 3, 9, 30));
+            expect(Number(submitted.value)).toBe(10);
+        });
+
+        test('an error that is not a validation response is shown as it is', async () => {
+            const user = userEvent.setup();
+            (editMeasurementEntry as Mock).mockRejectedValue(new Error('Network Error'));
+            await renderEditable();
+
+            await user.click(screen.getByRole('button', { name: /edit/i }));
+            await user.type(screen.getByDisplayValue('old note'), '!');
+            await user.click(screen.getByRole('button', { name: /save/i }));
+
+            expect(await screen.findByRole('alert')).toHaveTextContent('Network Error');
+        });
     });
 
     /*

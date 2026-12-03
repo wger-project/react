@@ -76,6 +76,31 @@ describe('groups', () => {
         expect(groupRangeEntries(groupPoints(seeded))[0]).toMatchObject({ min: 80, max: 120 });
     });
 
+    test('has no ranges without points', () => {
+        expect(groupRangeEntries(new Map())).toEqual([]);
+    });
+
+    test('pairs only values sharing the exact timestamp', () => {
+        // A minute apart is two half readings, not one reading
+        const result = groupRangeEntries(new Map([
+            ['c-sys', [point(day(1, 8), 120)]],
+            ['c-dia', [{ date: day(1, 8).getTime() + 60_000, value: 80 }]],
+        ]));
+
+        expect(result).toEqual([]);
+    });
+
+    test('spans and averages all components of a reading', () => {
+        const result = groupRangeEntries(new Map([
+            ['a', [point(day(1), 40)]],
+            ['b', [point(day(1), 50)]],
+            ['c', [point(day(1), 10)]],
+            ['d', [point(day(1), 100)]],
+        ]));
+
+        expect(result).toStrictEqual([{ date: day(1).getTime(), value: 50, min: 10, max: 100 }]);
+    });
+
     test('builds one named component series per child', () => {
         const series = groupComponentSeries(bloodPressure([[day(1), 120, 80]]).group, groupPoints(bloodPressure([[day(1), 120, 80]])));
 

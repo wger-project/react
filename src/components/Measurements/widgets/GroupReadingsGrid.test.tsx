@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { MeasurementCategory } from "@/components/Measurements/models/Category";
 import { MeasurementEntry } from "@/components/Measurements/models/Entry";
 import { getGroupEntryPage } from "@/components/Measurements/api/measurements";
@@ -6,6 +6,7 @@ import { GroupReadingsGrid } from "@/components/Measurements/widgets/GroupReadin
 import { PAGINATION_OPTIONS } from "@/core/lib/consts";
 import { getTestQueryClient } from "@/tests/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
+import { ChartRange } from "@/components/Measurements/charts/range";
 import { render, screen } from '@testing-library/react';
 import userEvent from "@testing-library/user-event";
 import React from 'react';
@@ -46,15 +47,19 @@ const mockPages = (pages: MeasurementEntry[][]) => {
     }
 };
 
-const renderGrid = () => render(
+const renderGrid = (range: ChartRange = 'lastMonth') => render(
     <QueryClientProvider client={getTestQueryClient()}>
         <MemoryRouter>
-            <GroupReadingsGrid group={bloodPressure()} range="lastMonth" />
+            <GroupReadingsGrid group={bloodPressure()} range={range} />
         </MemoryRouter>
     </QueryClientProvider>
 );
 
 describe('GroupReadingsGrid', () => {
+
+    afterEach(() => {
+        vi.useRealTimers();
+    });
 
     test('lists one row per reading, one column per component', async () => {
         mockPages([[
@@ -108,5 +113,56 @@ describe('GroupReadingsGrid', () => {
         expect((getGroupEntryPage as Mock).mock.calls[1][2])
             .toEqual(new Date(2023, 1, 21 - PAGINATION_OPTIONS.pageSize, 8, 0));
         expect(screen.queryByRole('gridcell', { name: '200 mmHg' })).not.toBeInTheDocument();
+    });
+
+    test('another page size starts over at the first page', async () => {
+        const user = userEvent.setup();
+        const pageSizeOf = (limit: number) => limit / 2 - 1;
+        // Answers by page size and position, as the refetches come in any order
+        (getGroupEntryPage as Mock).mockImplementation(async (_ids: string[], limit: number, before?: Date) => {
+            const top = pageSizeOf(limit) === 5 ? 300 : 200;
+            return {
+                entries: before === undefined ? fullPage(top) : fullPage(top - 50),
+                truncated: false,
+            };
+        });
+        const pickPageSize = async (size: string) => {
+            await user.click(screen.getByRole('combobox', { name: /rows per page/i }));
+            await user.click(await screen.findByRole('option', { name: size }));
+        };
+
+        renderGrid();
+        await screen.findByRole('gridcell', { name: '200 mmHg' });
+        // The readings at five per page are read once, so they are already
+        // there when the page size comes back to them
+        await pickPageSize('5');
+        await screen.findByRole('gridcell', { name: '300 mmHg' });
+        await pickPageSize('10');
+        await screen.findByRole('gridcell', { name: '200 mmHg' });
+        await user.click(screen.getByRole('button', { name: /next page/i }));
+        await screen.findByRole('gridcell', { name: '150 mmHg' });
+
+        await pickPageSize('5');
+
+        expect(await screen.findByRole('gridcell', { name: '300 mmHg' })).toBeInTheDocument();
+        // Header plus one page at the new size
+        expect(screen.getAllByRole('row')).toHaveLength(6);
+    });
+
+    test('reads the range as it is labelled, without the lead of the chart', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date(2024, 2, 13, 12, 0));
+        mockPages([reading(new Date(2024, 2, 1, 8, 0), 120, 80)]);
+
+        renderGrid('lastMonth');
+        await screen.findByRole('gridcell', { name: '120 mmHg' });
+
+        // Thirty days back, from midnight
+        expect(getGroupEntryPage).toHaveBeenCalledWith(
+            ['c-sys', 'c-dia'],
+            expect.any(Number),
+            undefined,
+            { 'date__gte': new Date(2024, 1, 12).toISOString() },
+        );
     });
 });

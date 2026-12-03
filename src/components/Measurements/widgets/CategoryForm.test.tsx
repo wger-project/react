@@ -330,6 +330,57 @@ describe("Test the CategoryForm component", () => {
         expect(closeFn).not.toHaveBeenCalled();
     });
 
+    test('A rejected edit keeps the form open and is shown', async () => {
+
+        // Arrange
+        const user = userEvent.setup();
+        const closeFn = vi.fn();
+        saveCategory.mockRejectedValue(
+            { message: 'Request failed', response: { data: { unit: ['Too long'] } } },
+        );
+        render(
+            <QueryClientProvider client={queryClient}>
+                <CategoryForm category={TEST_MEASUREMENT_CATEGORY_1} closeFn={closeFn} />
+            </QueryClientProvider>
+        );
+
+        // Act
+        await user.click(screen.getByRole('button', { name: 'submit' }));
+
+        // Assert
+        expect(await screen.findByText('unit: Too long')).toBeInTheDocument();
+        expect(screen.getByText('Request failed')).toBeInTheDocument();
+        expect(closeFn).not.toHaveBeenCalled();
+    });
+
+    test.each([
+        { name: 'new category', category: undefined, api: addMeasurementCategory },
+        { name: 'edit', category: TEST_MEASUREMENT_CATEGORY_1, api: editMeasurementCategory },
+    ])('A saved $name closes the form', async ({ category, api }) => {
+
+        // Arrange
+        const user = userEvent.setup();
+        const closeFn = vi.fn();
+        render(
+            <QueryClientProvider client={queryClient}>
+                <CategoryForm category={category} closeFn={closeFn} />
+            </QueryClientProvider>
+        );
+        const nameInput = await screen.findByLabelText('name');
+        await user.clear(nameInput);
+        await user.type(nameInput, 'calves');
+        const unitInput = screen.getByLabelText('unit');
+        await user.clear(unitInput);
+        await user.type(unitInput, 'cm');
+
+        // Act
+        await user.click(screen.getByRole('button', { name: 'submit' }));
+
+        // Assert
+        await waitFor(() => expect(closeFn).toHaveBeenCalledTimes(1));
+        expect(api).toHaveBeenCalledTimes(1);
+    });
+
     test('A category with children gets no chart type picker', async () => {
 
         // Arrange: its chart follows from what its components are to each
