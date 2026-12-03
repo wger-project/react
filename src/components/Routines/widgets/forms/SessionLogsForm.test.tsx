@@ -3,6 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { getLanguages } from "@/components/Exercises/api/language";
+import { searchExerciseTranslations } from "@/components/Exercises/api/exerciseTranslation";
 import { getRoutine } from "@/components/Routines/api/routine";
 import { searchSessions } from "@/components/Routines/api/session";
 import { addLogs } from "@/components/Routines/api/workoutLogs";
@@ -10,7 +11,7 @@ import { getTestQueryClient } from "@/tests/queryClient";
 import { WorkoutSession } from "@/components/Routines/models/WorkoutSession";
 import { SessionLogsForm } from '@/components/Routines/widgets/forms/SessionLogsForm';
 import { DateTime } from "luxon";
-import { testLanguages } from "@/tests/exerciseTestdata";
+import { testExerciseCurls, testLanguages } from "@/tests/exerciseTestdata";
 import React from 'react';
 import { testWorkoutSession } from "@/tests/workoutLogsRoutinesTestData";
 import { testRoutine1 } from "@/tests/workoutRoutinesTestData";
@@ -21,6 +22,12 @@ vi.mock("@/components/Exercises/api/language");
 vi.mock("@/components/Routines/api/routine");
 vi.mock("@/components/Routines/api/session");
 vi.mock("@/components/Routines/api/workoutLogs");
+vi.mock("@/components/Exercises/api/exerciseTranslation");
+vi.mock(import('@/core/lib/consts'), async importOriginal => ({
+    ...await importOriginal(),
+    // the literal type of the real one is 400
+    DEBOUNCE_SEARCH: 5 as 400,
+}));
 
 describe('SessionLogsForm', () => {
 
@@ -36,6 +43,7 @@ describe('SessionLogsForm', () => {
         (getRoutine as Mock).mockResolvedValue(testRoutine1);
         (getLanguages as Mock).mockResolvedValue(testLanguages);
         (searchSessions as Mock).mockResolvedValue([testWorkoutSession]);
+        (searchExerciseTranslations as Mock).mockResolvedValue([testExerciseCurls]);
     });
 
     const renderForm = (ui: React.ReactElement) => render(
@@ -384,5 +392,73 @@ describe('SessionLogsForm', () => {
         await formLoaded();
 
         expect(screen.getByRole('button', { name: /^save$/i })).toBeDisabled();
+    });
+
+    /* Swaps the exercise of the (only) card through its menu and the search */
+    const swapToCurls = async (user: ReturnType<typeof userEvent.setup>) => {
+        await user.click(screen.getAllByRole('button', { name: 'actions' })[0]);
+        await user.click(screen.getByRole('menuitem', { name: 'exercises.swapExercise' }));
+        await user.type(screen.getByRole('combobox', { name: 'exercises.searchExerciseName' }), 'Cur');
+        await user.click(await screen.findByRole('option', { name: /Curls/ }));
+    };
+
+    test('swapping the exercise empties the sets and saves them with the new one', async () => {
+        const user = userEvent.setup();
+        renderForm(<SessionLogsForm
+            dayId={5}
+            routineId={1}
+            selectedDate={DateTime.fromISO('2024-05-05T12:00:00')}
+            chosenSessionId={null}
+            saveSession={mockSaveSession}
+        />);
+        await formLoaded();
+
+        await swapToCurls(user);
+
+        // The planned values belong to the old exercise
+        expect(await screen.findByText('Curls')).toBeInTheDocument();
+        expect(screen.queryByText('Squats')).not.toBeInTheDocument();
+        const weights = screen.getAllByRole('textbox', { name: 'routines.setNr: weight' });
+        expect(weights).toHaveLength(4);
+        weights.forEach(input => expect(input).toHaveValue(''));
+        screen.getAllByRole('textbox', { name: 'routines.setNr: server.repetitions' })
+            .forEach(input => expect(input).toHaveValue(''));
+
+        await user.type(weights[0], '30');
+        await user.click(screen.getByRole('button', { name: /^save$/i }));
+
+        await waitFor(() => expect(mockMutateAsync).toHaveBeenCalled());
+        expect(mockMutateAsync.mock.calls[0][0]).toHaveLength(1);
+        expect(mockMutateAsync.mock.calls[0][0][0]).toMatchObject({ exercise: testExerciseCurls.id, weight: 30 });
+    });
+
+    test('swapping the exercise leaves the already saved sets alone', async () => {
+        const user = userEvent.setup();
+        renderForm(<SessionLogsForm
+            dayId={5}
+            routineId={1}
+            selectedDate={DateTime.fromISO('2024-05-05T12:00:00')}
+            chosenSessionId={null}
+            saveSession={mockSaveSession}
+        />);
+        await formLoaded();
+        await user.click(screen.getByRole('button', { name: /^save$/i }));
+        await waitFor(() => expect(mockMutateAsync).toHaveBeenCalledTimes(1));
+        await user.click(screen.getByRole('button', { name: 'routines.addSet' }));
+
+        await swapToCurls(user);
+
+        // Only the new set moves to the other exercise
+        expect(await screen.findByText('Curls')).toBeInTheDocument();
+        expect(screen.getByText('Squats')).toBeInTheDocument();
+        const weights = screen.getAllByRole('textbox', { name: 'routines.setNr: weight' });
+        expect(weights.map(input => (input as HTMLInputElement).value)).toEqual(['20', '20', '20', '20', '']);
+
+        await user.type(weights[4], '30');
+        await user.click(screen.getByRole('button', { name: /^save$/i }));
+
+        await waitFor(() => expect(mockMutateAsync).toHaveBeenCalledTimes(2));
+        expect(mockMutateAsync.mock.calls[1][0]).toHaveLength(1);
+        expect(mockMutateAsync.mock.calls[1][0][0]).toMatchObject({ exercise: testExerciseCurls.id, weight: 30 });
     });
 });

@@ -221,6 +221,60 @@ describe('Tests for the getFullStatsData function', () => {
         ]);
         expect(result.totals).toEqual({ "Finger muscle": 33, "Shoulders": 22 });
     });
+
+    test('should return a single total row for the mesocycle', () => {
+        const mockStatsData = new RoutineStatsData({
+            volume: new GroupedLogData({
+                mesocycle: new LogData({ exercises: { 2: 100, 4: 50 }, total: 150 }),
+                // Ignored for the mesocycle
+                weekly: { 1: new LogData({ exercises: { 3: 7 }, total: 7 }) },
+            })
+        });
+
+        const result = getFullStatsData(
+            mockStatsData,
+            StatType.Volume,
+            StatSubType.Mesocycle,
+            StatGroupBy.Exercises,
+            mockExerciseList,
+            mockMuscleList,
+            mockLanguage,
+        );
+
+        expect(result.headers).toEqual(['Benchpress', 'Crunches']);
+        expect(result.data).toEqual([{ key: 'total', values: [100, 50] }]);
+        // The row already is the total, nothing is summed up
+        expect(result.totals).toEqual({ 'Benchpress': 0, 'Crunches': 0 });
+    });
+
+    test('should align the values to the headers when the rows have different exercises', () => {
+        // Week 1 only has crunches, so the headers start with them, week 2 lists bench press first
+        const mockStatsData = new RoutineStatsData({
+            sets: new GroupedLogData({
+                weekly: {
+                    1: new LogData({ exercises: { 4: 5 }, total: 5 }),
+                    2: new LogData({ exercises: { 2: 7, 4: 3 }, total: 10 }),
+                },
+            })
+        });
+
+        const result = getFullStatsData(
+            mockStatsData,
+            StatType.Sets,
+            StatSubType.Weekly,
+            StatGroupBy.Exercises,
+            mockExerciseList,
+            mockMuscleList,
+            mockLanguage,
+        );
+
+        expect(result.headers).toEqual(['Crunches', 'Benchpress']);
+        expect(result.data).toEqual([
+            { key: 'week 1', values: [5, undefined] },
+            { key: 'week 2', values: [3, 7] },
+        ]);
+        expect(result.totals).toEqual({ 'Crunches': 8, 'Benchpress': 7 });
+    });
 });
 
 

@@ -62,14 +62,11 @@ describe("Test the NameAutocompleter component", () => {
         expect(searchExerciseTranslations).not.toHaveBeenCalled();
         await user.type(input, 'Cru');
 
-        expect(screen.getByLabelText("exercises.searchExerciseName")).toBeInTheDocument();
-        expect(screen.getByText("noResults")).toBeInTheDocument();
-        expect(screen.queryByText("Crunches an Negativbank")).not.toBeInTheDocument();
-        expect(screen.queryByText("Bauch")).not.toBeInTheDocument();
-        expect(screen.queryByText("Crunches am Seil")).not.toBeInTheDocument();
-        expect(screen.queryByText("Brust")).not.toBeInTheDocument();
+        // The result listbox carries the same label, so look for the input by role
+        expect(screen.getByRole('combobox', { name: "exercises.searchExerciseName" })).toBeInTheDocument();
 
-        // Wait for debounced search results
+        // Wait for debounced search results. The debounce is mocked to a few ms,
+        // so the state before it fires is not asserted
         expect(await screen.findByText("Crunches an Negativbank")).toBeInTheDocument();
         expect(searchExerciseTranslations).toHaveBeenCalled();
         expect(screen.getByText("Bauch")).toBeInTheDocument();

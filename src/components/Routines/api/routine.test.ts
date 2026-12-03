@@ -10,6 +10,7 @@ import {
     getRoutine,
     getRoutineDayDataAllIterations,
     getRoutineLogData,
+    getRoutines,
     getRoutinesShallow,
     getRoutineStatisticsData,
     getRoutineStructure,
@@ -441,5 +442,61 @@ describe("workout routine service tests", () => {
         expect(result).toBeInstanceOf(RoutineStatsData);
         expect(result.sets.mesocycle.exercises[9]).toBe(5);
         expect(result.sets.mesocycle.total).toBe(5);
+    });
+
+    describe('full routines', () => {
+
+        // Answers the list call with `list`, each detail call with the matching
+        // list entry and a routine without days
+        const routeRoutineRequests = (list: typeof responseApiWorkoutRoutine) => {
+            (axios.get as Mock).mockImplementation((url: string) => {
+                if (url.includes("date-sequence-display")) {
+                    return Promise.resolve({ data: [] });
+                }
+                if (url.includes("structure")) {
+                    return Promise.resolve({ data: { days: [] } });
+                }
+                const detail = url.match(/\/api\/v2\/routine\/(\d+)\/$/);
+                if (detail !== null) {
+                    return Promise.resolve({ data: list.results.find(r => r.id === Number(detail[1])) });
+                }
+                return Promise.resolve({ data: list });
+            });
+            (getRoutineRepUnits as Mock).mockResolvedValue([]);
+            (getRoutineWeightUnits as Mock).mockResolvedValue([]);
+            (getExercisesByIds as Mock).mockResolvedValue([]);
+        };
+
+        test('getRoutines loads every non-public routine with its details', async () => {
+            routeRoutineRequests(responseApiWorkoutRoutine);
+
+            const result = await getRoutines();
+
+            expect(axios.get).toHaveBeenCalledWith(
+                expect.stringMatching(/\/api\/v2\/routine\/\?.*is_public=false/),
+                expect.anything()
+            );
+            // Each listed routine is loaded in full, in the order of the list
+            expect(axios.get).toHaveBeenCalledWith(expect.stringMatching(/\/routine\/1\/structure\/$/), expect.anything());
+            expect(axios.get).toHaveBeenCalledWith(expect.stringMatching(/\/routine\/2\/structure\/$/), expect.anything());
+            expect(result.map(r => r.name)).toEqual(['My first routine!', 'Beach body']);
+            expect(result[0]).toBeInstanceOf(Routine);
+        });
+
+        test('getActiveRoutine loads the newest non-template routine in full', async () => {
+            const list = { ...responseApiWorkoutRoutine, count: 1, results: [responseApiWorkoutRoutine.results[1]] };
+            routeRoutineRequests(list);
+
+            const result = await getActiveRoutine();
+
+            expect(axios.get).toHaveBeenCalledWith(
+                expect.stringMatching(/limit=1.*is_template=false|is_template=false.*limit=1/),
+                expect.anything()
+            );
+            expect(axios.get).toHaveBeenCalledWith(expect.stringMatching(/\/routine\/2\/structure\/$/), expect.anything());
+            expect(result).toBeInstanceOf(Routine);
+            expect(result!.id).toBe(2);
+            expect(result!.name).toBe('Beach body');
+        });
     });
 });

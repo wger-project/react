@@ -8,7 +8,7 @@ import { getLanguages } from "@/components/Exercises/api/language";
 import { getRoutine } from "@/components/Routines/api/routine";
 import { testLanguages } from "@/tests/exerciseTestdata";
 import { getTestQueryClient } from "@/tests/queryClient";
-import { testPrivateTemplate1 } from "@/tests/workoutRoutinesTestData";
+import { testPrivateTemplate1, testPublicTemplate1 } from "@/tests/workoutRoutinesTestData";
 import type { Mock } from 'vitest';
 
 vi.mock("@/components/Exercises/api/language");
@@ -45,5 +45,23 @@ describe("Smoke tests the TemplateDetail component", () => {
         // A private template, the public ones get their own title
         expect(screen.getByText('routines.template')).toBeInTheDocument();
         expect(screen.getByText('routines.copyAndUseTemplate')).toBeInTheDocument();
+    });
+
+    test('a public template gets its own title', async () => {
+        (getRoutine as Mock).mockResolvedValue(testPublicTemplate1);
+
+        render(
+            <QueryClientProvider client={getTestQueryClient()}>
+                <MemoryRouter initialEntries={['/test/3']}>
+                    <Routes>
+                        <Route path="/test/:routineId" element={<TemplateDetail />} />
+                    </Routes>
+                </MemoryRouter>
+            </QueryClientProvider>
+        );
+
+        expect(await screen.findByText('public template 1')).toBeInTheDocument();
+        expect(screen.getByText('routines.publicTemplate')).toBeInTheDocument();
+        expect(screen.queryByText('routines.template')).not.toBeInTheDocument();
     });
 });

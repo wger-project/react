@@ -4,6 +4,7 @@ import { BaseConfig, OPERATION_REPLACE } from '@/components/Routines/models/Base
 
 import {
     ConfigDetailsRequirementsField,
+    ConfigDetailsRiRField,
     SlotBaseConfigValueField
 } from '@/components/Routines/widgets/forms/BaseConfigForm';
 import { ApiPath } from "@/core/lib/consts";
@@ -179,7 +180,8 @@ describe('EntryDetailsField Component', () => {
     });
 
     test('an invalid value drops the save still waiting for the valid one before it', async () => {
-        const user = userEvent.setup();
+        // No pause between the keys, otherwise the short test debounce could fire on "2"
+        const user = userEvent.setup({ delay: null });
         render(
             <QueryClientProvider client={queryClient}>
                 <SlotBaseConfigValueField routineId={routineId} slotEntryId={slotEntryId} type="sets" />
@@ -262,5 +264,60 @@ describe('ConfigDetailsRequirementsField', () => {
         const ruleItem = screen.getByRole('menuitem', { name: /requirementRules\.max_repetitions/ });
         expect(within(ruleItem).queryByTestId('CheckBoxIcon')).not.toBeInTheDocument();
         expect(screen.getByRole('menuitem', { name: /requirementsAllSets/ })).toHaveAttribute('aria-disabled', 'true');
+    });
+});
+
+describe('ConfigDetailsRiRField', () => {
+    const config = new BaseConfig({ id: 7, slotEntryId: 2, iteration: 1, value: 2, operation: 'r' });
+
+    beforeEach(() => {
+        editMutation.mockResolvedValue(config);
+        addMutation.mockResolvedValue(config);
+        deleteMutation.mockResolvedValue(undefined);
+    });
+
+    const renderField = (props: React.ComponentProps<typeof ConfigDetailsRiRField>) => render(
+        <QueryClientProvider client={queryClient}>
+            <ConfigDetailsRiRField {...props} />
+        </QueryClientProvider>
+    );
+
+    const pick = async (label: string) => {
+        const user = userEvent.setup();
+        await user.click(screen.getByRole('combobox', { name: 'RiR' }));
+        await user.click(screen.getByRole('option', { name: label }));
+    };
+
+    test('picking a value without a config creates one for the slot entry', async () => {
+        renderField({ routineId: 1, slotEntryId: 2 });
+
+        await pick('1.5');
+
+        await waitFor(() => expect(addMutation).toHaveBeenCalledExactlyOnceWith({
+            slot_entry: 2,
+            iteration: 1,
+            operation: OPERATION_REPLACE,
+            value: 1.5,
+        }, ApiPath.RIR_CONFIG));
+        expect(editMutation).not.toHaveBeenCalled();
+    });
+
+    test('shows the value of the config and edits it', async () => {
+        renderField({ routineId: 1, slotEntryId: 2, config });
+        expect(screen.getByRole('combobox', { name: 'RiR' })).toHaveTextContent('2');
+
+        await pick('4+');
+
+        await waitFor(() => expect(editMutation).toHaveBeenCalledExactlyOnceWith({ id: 7, value: 4.5 }, ApiPath.RIR_CONFIG));
+        expect(addMutation).not.toHaveBeenCalled();
+    });
+
+    test('picking the empty option deletes the config', async () => {
+        renderField({ routineId: 1, slotEntryId: 2, config });
+
+        await pick('-/-');
+
+        await waitFor(() => expect(deleteMutation).toHaveBeenCalledExactlyOnceWith(7, ApiPath.RIR_CONFIG));
+        expect(editMutation).not.toHaveBeenCalled();
     });
 });

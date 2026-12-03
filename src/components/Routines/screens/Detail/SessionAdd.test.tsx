@@ -101,4 +101,25 @@ describe("Smoke tests the SessionAdd component", () => {
         // the pick instead of carrying it over
         expect(await screen.findByText('routines.multipleSessions')).toBeInTheDocument();
     });
+
+    test.each([
+        ['/test/abc/5', 'Please pass an integer as the routine id.'],
+        ['/test/101/abc', 'Please pass an integer as the day id.'],
+    ])('refuses a non-numeric id in %s', (url, message) => {
+        render(
+            <QueryClientProvider client={queryClient}>
+                <MemoryRouter initialEntries={[url]}>
+                    <Routes>
+                        <Route path="/test/:routineId/:dayId" element={<SessionAdd />} />
+                    </Routes>
+                </MemoryRouter>
+            </QueryClientProvider>
+        );
+
+        expect(screen.getByText(message)).toBeInTheDocument();
+        // Neither form is mounted, so nothing is looked up
+        expect(screen.queryByText('routines.addWeightLog')).not.toBeInTheDocument();
+        expect(searchSessions).not.toHaveBeenCalled();
+        expect(getRoutine).not.toHaveBeenCalled();
+    });
 });
