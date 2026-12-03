@@ -36,6 +36,12 @@ import { ExerciseDetailPage } from "@/pages/ExerciseDetails";
 import React from "react";
 import { Route, Routes } from "react-router-dom";
 
+export const NotFound = () => (
+    <main style={{ padding: "1rem" }}>
+        <p>404, Page NOT FOUND</p>
+    </main>
+);
+
 /*
  * Routes for the application
  *
@@ -102,6 +108,9 @@ export const WgerRoutes = () => {
                     <Route path=":planId">
                         <Route path="view" element={<PlanDetail />} />
                         <Route path=":date" element={<NutritionDiaryOverview />} />
+                        {/* Served by django, without these :date would show them as diary */}
+                        <Route path="pdf" element={<NotFound />} />
+                        <Route path="copy" element={<NotFound />} />
                         <Route path="diary" element={<NutritionDiaryOverview />} />
                     </Route>
                     <Route path="calculator">
@@ -133,14 +142,7 @@ export const WgerRoutes = () => {
             <Route path="/" element={<ConfigurableDashboard />} />
 
             {/* This route matches when no other route matches, so a 404 */}
-            <Route
-                path="*"
-                element={
-                    <main style={{ padding: "1rem" }}>
-                        <p>404, Page NOT FOUND</p>
-                    </main>
-                }
-            />
+            <Route path="*" element={<NotFound />} />
         </Routes>
     );
 };

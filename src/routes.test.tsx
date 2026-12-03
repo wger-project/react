@@ -24,7 +24,7 @@ import { TrophiesDetail } from "@/components/Trophies";
 import { AddExercise, AddWeight, Calendar, MeasurementDetail, WeightOverview } from "@/pages";
 import { ExerciseDetailPage } from "@/pages/ExerciseDetails";
 import { makeLink, WgerLink } from "@/core/lib/url";
-import { WgerRoutes } from "@/routes";
+import { NotFound, WgerRoutes } from "@/routes";
 
 // WgerRoutes only returns the <Routes> JSX, turn its children into route objects
 const routesElement = WgerRoutes() as ReactElement<RoutesProps>;
@@ -132,29 +132,16 @@ const REACT_LINKS: ReactTarget[] = [
 /*
  * Links served by django (downloads, form views and pages not ported to React).
  * The components open these with a full page load (href / window.location).
- *
- * swallowedBy: React currently has a route that also matches the URL, so the
- * dev server (and any client-side navigation) shows that page instead of the
- * django view. That's a bug, the "not handled by React" check is skipped for
- * these until the routes are fixed.
  */
-type DjangoTarget = { link: WgerLink, url: string, swallowedBy?: string };
+type DjangoTarget = { link: WgerLink, url: string };
 
 const DJANGO_LINKS: DjangoTarget[] = [
     { link: WgerLink.ROUTINE_COPY, url: makeLink(WgerLink.ROUTINE_COPY, 'de', { id: 1 }) },
     { link: WgerLink.ROUTINE_PDF_TABLE, url: makeLink(WgerLink.ROUTINE_PDF_TABLE, 'de', { id: 1 }) },
     { link: WgerLink.ROUTINE_PDF_LOGS, url: makeLink(WgerLink.ROUTINE_PDF_LOGS, 'de', { id: 1 }) },
     { link: WgerLink.ROUTINE_ICAL, url: makeLink(WgerLink.ROUTINE_ICAL, 'de', { id: 1 }) },
-    {
-        link: WgerLink.NUTRITION_PLAN_PDF,
-        url: makeLink(WgerLink.NUTRITION_PLAN_PDF, 'de', { id: PLAN_ID }),
-        swallowedBy: 'nutrition/:planId/:date (NutritionDiaryOverview)',
-    },
-    {
-        link: WgerLink.NUTRITION_PLAN_COPY,
-        url: makeLink(WgerLink.NUTRITION_PLAN_COPY, 'de', { id: PLAN_ID }),
-        swallowedBy: 'nutrition/:planId/:date (NutritionDiaryOverview)',
-    },
+    { link: WgerLink.NUTRITION_PLAN_PDF, url: makeLink(WgerLink.NUTRITION_PLAN_PDF, 'de', { id: PLAN_ID }) },
+    { link: WgerLink.NUTRITION_PLAN_COPY, url: makeLink(WgerLink.NUTRITION_PLAN_COPY, 'de', { id: PLAN_ID }) },
     { link: WgerLink.INGREDIENT_DETAIL, url: makeLink(WgerLink.INGREDIENT_DETAIL, 'de', { id: 1 }) },
 ];
 
@@ -189,22 +176,12 @@ describe('makeLink targets against the React routes', () => {
         }
     );
 
-    test.each(DJANGO_LINKS.filter(t => !t.swallowedBy).map(t => [linkName(t.link), t.url] as const))(
+    // Either no route at all, or one that renders the 404 page (pdf and copy
+    // need their own route so that nutrition/:planId/:date doesn't take them)
+    test.each(DJANGO_LINKS.map(t => [linkName(t.link), t.url] as const))(
         '%s (%s) is not handled by a React page',
         (_name, url) => {
-            const route = leafRoute(url);
-
-            expect(route === null || route.path === '*').toBe(true);
-        }
-    );
-
-    // Bug: React swallows these django links, see swallowedBy above
-    test.skip.each(DJANGO_LINKS.filter(t => t.swallowedBy).map(t => [linkName(t.link), t.url] as const))(
-        '%s (%s) is not handled by a React page',
-        (_name, url) => {
-            const route = leafRoute(url);
-
-            expect(route === null || route.path === '*').toBe(true);
+            expect(elementType(leafRoute(url)) ?? NotFound).toBe(NotFound);
         }
     );
 });
