@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from "@testing-library/user-event";
 import { getBodyWeightCategory, getWeights } from "@/components/Measurements/api/bodyWeight";
 import { getProfile } from "@/components/User/api/profile";
@@ -7,6 +7,7 @@ import { testProfileDataImperial, testProfileDataVerified } from "@/tests/userTe
 import { WeightCard } from "@/components/Dashboard/WeightCard";
 import { getTestQueryClient } from "@/tests/queryClient";
 import { testBodyWeightCategory, testWeightEntries } from "@/tests/weight/testData";
+import { dateTimeToLocale } from "@/core/lib/date";
 import type { Mock } from 'vitest';
 
 let queryClient: QueryClient;
@@ -35,10 +36,12 @@ describe("test the WeightCard component", () => {
                 </QueryClientProvider>
             );
 
-            // Assert
-            expect(await screen.findByText('100')).toBeInTheDocument();
-            expect(screen.getByText('90')).toBeInTheDocument();
-            expect(screen.getByText('110')).toBeInTheDocument();
+            // Assert - every entry with its date, newest first, in kg
+            expect(await screen.findByText('weight (server.kg)')).toBeInTheDocument();
+            const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1);
+            expect(rows.map(row => within(row).getAllByRole('cell').map(cell => cell.textContent))).toEqual(
+                testWeightEntries.map(entry => [dateTimeToLocale(entry.date), String(entry.value)])
+            );
         });
 
         test('shows the weights in pounds to someone who weighs in pounds', async () => {

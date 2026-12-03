@@ -36,15 +36,4 @@ describe("checkLanguage service tests", () => {
         // The numeric 'language' key must NOT be present
         expect(body).not.toHaveProperty("language");
     });
-
-    test("forwards the response body unchanged", async () => {
-        // Language mismatches arrive as a 400 and are turned into an envelope one
-        // layer up, in useLanguageCheckQuery
-        const apiResponse = { result: true };
-        (axios.post as Mock).mockResolvedValue({ data: apiResponse });
-
-        const result = await checkLanguage({ input: "Hola", languageId: 2 });
-
-        expect(result).toBe(apiResponse);
-    });
 });

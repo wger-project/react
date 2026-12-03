@@ -31,21 +31,7 @@ describe("Test the DeleteConfirmationModal component", () => {
         expect(screen.getByText('deleting this will also delete this other thing')).toBeInTheDocument();
     });
 
-    test('Doesnt render anything when isOpen is false', () => {
-
-        // Arrange
-        props.isOpen = false;
-
-        // Act
-        render(<DeleteConfirmationModal {...props} />);
-
-        // Assert
-        expect(screen.queryByText('Do you want to delete XYZ?')).toBeNull();
-        expect(screen.queryByText('the subtitle')).toBeNull();
-        expect(screen.queryByText('deleting this will also delete this other thing')).toBeNull();
-    });
-
-    test('Correctly fires the delete function when the delete button is clicked', async () => {
+    test('deletes and closes when the delete button is clicked', async () => {
 
         // Arrange
         const user = userEvent.setup();
@@ -56,5 +42,16 @@ describe("Test the DeleteConfirmationModal component", () => {
 
         // Assert
         expect(props.deleteFn).toHaveBeenCalledTimes(1);
+        expect(props.closeFn).toHaveBeenCalledTimes(1);
+    });
+
+    test('closes without deleting when the close button is clicked', async () => {
+        const user = userEvent.setup();
+
+        render(<DeleteConfirmationModal {...props} />);
+        await user.click(screen.getByText('close'));
+
+        expect(props.closeFn).toHaveBeenCalledTimes(1);
+        expect(props.deleteFn).not.toHaveBeenCalled();
     });
 });

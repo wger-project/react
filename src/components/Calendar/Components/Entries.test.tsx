@@ -1,18 +1,19 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Mock } from "vitest";
 import { getProfile } from "@/components/User/api/profile";
-import { testProfileDataVerified } from "@/tests/userTestdata";
+import { testProfileDataImperial, testProfileDataVerified } from "@/tests/userTestdata";
+import { getBodyWeightCategory } from "@/components/Measurements/api/bodyWeight";
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MeasurementEntry } from "@/components/Measurements";
 import { deleteSession } from "@/components/Routines/api/session";
 import { WorkoutSession } from "@/components/Routines/models/WorkoutSession";
 import { getTestQueryClient } from "@/tests/queryClient";
-import { makeWeightEntry } from "@/tests/weight/testData";
+import { makeWeightEntry, testBodyWeightCategory } from "@/tests/weight/testData";
 import React from 'react';
 import { TEST_INGREDIENT_1 } from "@/tests/ingredientTestdata";
 import { TEST_DIARY_ENTRY_1, TEST_DIARY_ENTRY_2 } from "@/tests/nutritionDiaryTestdata";
-import { testWorkoutLogs, testWorkoutSession } from "@/tests/workoutLogsRoutinesTestData";
+import { testWorkoutLogCurls, testWorkoutLogs, testWorkoutSession } from "@/tests/workoutLogsRoutinesTestData";
 import { dateToLocale } from "@/core/lib/date";
 import { DayProps } from './CalendarComponent';
 import Entries from './Entries';
@@ -22,6 +23,8 @@ beforeEach(() => {
     queryClient = getTestQueryClient();
     // metric
     (getProfile as Mock).mockResolvedValue(testProfileDataVerified);
+    // stored in kg
+    (getBodyWeightCategory as Mock).mockResolvedValue(testBodyWeightCategory);
 });
 
 vi.mock("@/components/Measurements/api/bodyWeight");
@@ -52,7 +55,11 @@ describe('Entries Component', () => {
         expect(screen.getByText(dateToLocale(mockDate), { exact: false })).toBeInTheDocument();
     });
 
-    test('Shows weight entry, if available', () => {
+    test.each([
+        { name: 'metric', profile: testProfileDataVerified, shown: '75.5 server.kg' },
+        { name: 'imperial', profile: testProfileDataImperial, shown: '166.5 server.lb' },
+    ])('Shows weight entry in the unit of a $name profile', async ({ profile, shown }) => {
+        (getProfile as Mock).mockResolvedValue(profile);
         const propsWithWeight = {
             ...defaultProps,
             weightEntry: mockWeightEntry
@@ -65,7 +72,8 @@ describe('Entries Component', () => {
         );
 
         expect(screen.getByText('weight')).toBeInTheDocument();
-        expect(screen.getByText('75.5 server.kg')).toBeInTheDocument();
+        // The unit follows the profile, so wait until it is read
+        expect(await screen.findByText(shown)).toBeInTheDocument();
     });
 
     test('Shows measurement directly, if theres only one entry', () => {
@@ -193,7 +201,7 @@ describe('Entries Component', () => {
                     ...testWorkoutSession,
                     id: 'bbbbbbbb-bbbb-bbbb-bbbb-000000000002',
                     notes: 'evening workout',
-                    logs: []
+                    logs: [testWorkoutLogCurls]
                 }),
             ]
         };
@@ -213,6 +221,7 @@ describe('Entries Component', () => {
         await user.click(screen.getByText(/morning workout/));
 
         expect(screen.getByText(/^8 × 80/)).toBeInTheDocument();
+        expect(screen.queryByText(/^12 × 20/)).not.toBeInTheDocument();
     });
 
     test('Shows the nutrition diary entries in a collapsible', async () => {

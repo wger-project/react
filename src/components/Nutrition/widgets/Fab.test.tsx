@@ -43,7 +43,7 @@ describe('Logging to the diary from the floating action button', () => {
         await user.click(screen.getByRole('menuitem', { name }));
     };
 
-    test('the speed dial offers an ingredient and a meal', async () => {
+    test('the ingredient action opens the ingredient form', async () => {
         const user = userEvent.setup();
         renderFab(TEST_NUTRITIONAL_PLAN_1);
         await openAction(user, 'nutrition.ingredient');

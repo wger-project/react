@@ -55,6 +55,29 @@ describe("Test the PlanDetail component", () => {
         expect(await screen.findByText('Second breakfast')).toBeInTheDocument();
         expect(screen.getByText('evening snack')).toBeInTheDocument();
         expect(screen.getByText('breakfast')).toBeInTheDocument();
+        // The entries logged without a meal are collected in a pseudo meal
+        expect(screen.getByText('nutrition.pseudoMealTitle')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'nutrition.addMeal' })).toBeInTheDocument();
+    });
+
+    test('a plan only for logging offers no meals to add', async () => {
+        const onlyLogging = TEST_NUTRITIONAL_PLAN_1.clone({ onlyLogging: true });
+        onlyLogging.meals = TEST_NUTRITIONAL_PLAN_1.meals;
+        onlyLogging.diaryEntries = TEST_NUTRITIONAL_PLAN_1.diaryEntries;
+        (getNutritionalPlanFull as Mock).mockResolvedValue(onlyLogging);
+
+        render(
+            <QueryClientProvider client={queryClient}>
+                <MemoryRouter initialEntries={['/nutrition/101/view']}>
+                    <Routes>
+                        <Route path="nutrition/:planId/view" element={<PlanDetail />} />
+                    </Routes>
+                </MemoryRouter>
+            </QueryClientProvider>
+        );
+
+        expect(await screen.findByText('nutrition.pseudoMealTitle')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'nutrition.addMeal' })).not.toBeInTheDocument();
     });
 
     test('says that the plan could not be loaded instead of crashing', async () => {

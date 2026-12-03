@@ -19,7 +19,7 @@ import type { Mock } from 'vitest';
 vi.mock('@/components/Nutrition/api/nutritionalDiary');
 vi.mock("@/components/Nutrition/api/ingredient");
 
-async function fillInEntry(user: UserEvent, ingredientName: string) {
+async function fillInEntry(user: UserEvent, ingredientName: string, amount: string = '120') {
     // An already selected ingredient is shown instead of the search
     const clearButton = screen.queryByRole('button', { name: 'nutrition.changeIngredient' });
     if (clearButton !== null) {
@@ -36,7 +36,7 @@ async function fillInEntry(user: UserEvent, ingredientName: string) {
 
     const amountInput = screen.getByLabelText('amount');
     await user.clear(amountInput);
-    await user.type(amountInput, '120');
+    await user.type(amountInput, amount);
     const submitButton = screen.getByRole('button', { name: 'submit' });
     await user.click(submitButton);
 }
@@ -124,7 +124,8 @@ describe('Test the NutritionDiaryEntryForm component', () => {
                                          closeFn={closeFnMock} />
             </QueryClientProvider>
         );
-        await fillInEntry(user, '1001 Nacht Haferbrei');
+        // The fixture holds 120, so a changed amount shows up
+        await fillInEntry(user, '1001 Nacht Haferbrei', '150');
 
         // Assert
         await waitFor(() => expect(closeFnMock).toHaveBeenCalled());
@@ -132,7 +133,7 @@ describe('Test the NutritionDiaryEntryForm component', () => {
         await waitFor(() => expect(editNutritionalDiaryEntry).toHaveBeenCalledWith(
             expect.objectContaining({
                 id: 'dddddddd-0000-0000-0000-000000000042',
-                amount: 120,
+                amount: 150,
                 mealId: 'bbbbbbbb-0000-0000-0000-000000000078',
                 planId: 'aaaaaaaa-0000-0000-0000-000000000123',
                 // The newly selected ingredient, not the entry's original one
@@ -222,7 +223,8 @@ describe('Test the NutritionDiaryEntryForm component', () => {
                                          closeFn={closeFnMock} />
             </QueryClientProvider>
         );
-        await fillInEntry(user, '1001 Nacht Haferbrei');
+        // The fixture holds 120, so a changed amount shows up
+        await fillInEntry(user, '1001 Nacht Haferbrei', '150');
 
         // Assert
         await waitFor(() => expect(closeFnMock).toHaveBeenCalled());
@@ -232,7 +234,7 @@ describe('Test the NutritionDiaryEntryForm component', () => {
                 id: 'dddddddd-0000-0000-0000-000000000042',
                 planId: 'aaaaaaaa-0000-0000-0000-000000000123',
                 mealId: 'bbbbbbbb-0000-0000-0000-000000000456',
-                amount: 120,
+                amount: 150,
                 // The newly selected ingredient, not the entry's original one
                 ingredientId: 102,
                 weightUnitId: null,

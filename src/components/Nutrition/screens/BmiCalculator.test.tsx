@@ -45,7 +45,7 @@ describe('BmiCalculator', () => {
         (getProfile as Mock).mockResolvedValue(testProfileDataVerified);
     });
 
-    it('renders the component with title and chart', async () => {
+    it('renders the title and the height and weight fields', async () => {
         render(<BmiCalculator />, { wrapper });
 
         expect(await screen.findByText('bmi.calculator')).toBeInTheDocument();

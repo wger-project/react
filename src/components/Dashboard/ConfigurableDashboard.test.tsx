@@ -172,25 +172,22 @@ describe('loadDashboardState migration', () => {
         consoleError.mockRestore();
     });
 
-    test('survives a saved state without layouts', () => {
+    test('keeps the selection of a saved state without layouts', () => {
         // Arrange
-        // The layouts are rebuilt from the defaults, the widget selection must survive
+        // Widgets neither selected nor hidden would count as new and be added
         localStorage.setItem('dashboard-state', JSON.stringify({
             version: 1,
             selectedWidgetIds: ['routine'],
-            hiddenWidgetIds: [],
+            hiddenWidgetIds: AVAILABLE_WIDGETS.map(widget => widget.id).filter(id => id !== 'routine'),
             layouts: null,
         }));
-        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {
-        });
 
         // Act
         const res = loadDashboardState();
 
-        // Assert
-        expect(res).not.toBeNull();
-        expect(res!.selectedWidgetIds).toContain('routine');
-        consoleError.mockRestore();
+        // Assert - the dashboard builds the layouts, see its own test
+        expect(res!.selectedWidgetIds).toEqual(['routine']);
+        expect(res!.layouts).toBeNull();
     });
 
     test('keeps the widgets the user explicitly hid', () => {
@@ -284,6 +281,27 @@ describe('ConfigurableDashboard', () => {
     };
 
     const savedState = () => JSON.parse(localStorage.getItem('dashboard-state')!);
+
+    test('rebuilds the layouts of a saved state without them', async () => {
+        // Widgets neither selected nor hidden would count as new and be added
+        localStorage.setItem('dashboard-state', JSON.stringify({
+            version: 1,
+            selectedWidgetIds: ['routine'],
+            hiddenWidgetIds: AVAILABLE_WIDGETS.map(widget => widget.id).filter(id => id !== 'routine'),
+            layouts: null,
+        }));
+
+        renderDashboard();
+
+        await expectWidgets(['routine']);
+        // Every breakpoint gets a place for the selected widget
+        await waitFor(() => {
+            const { layouts } = savedState();
+            for (const breakpoint of ['lg', 'md', 'sm', 'xs']) {
+                expect(layouts[breakpoint].map((item: { i: string }) => item.i), breakpoint).toEqual(['routine']);
+            }
+        });
+    });
 
     test('shows every widget to a user who has not customized anything', async () => {
         renderDashboard();

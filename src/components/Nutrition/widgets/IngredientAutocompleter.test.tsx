@@ -167,9 +167,9 @@ describe("Test the IngredientAutocompleter component", () => {
         const input = within(autocomplete).getByRole('combobox');
         await user.click(autocomplete);
         await user.type(input, 'Cacao');
-        await waitFor(() => expect(searchIngredient).toHaveBeenCalled());
+        await screen.findByText(TEST_INGREDIENT_4.name);
 
-        // Assert - no dietary info, no chips
+        // Assert - the option is rendered, but without dietary info it has no chips
         expect(screen.queryByText('nutrition.filterVegan')).not.toBeInTheDocument();
         expect(screen.queryByText('nutrition.filterVegetarian')).not.toBeInTheDocument();
     });
@@ -254,7 +254,8 @@ describe("Test the IngredientAutocompleter component", () => {
         await user.click(screen.getByLabelText('Toggle filters'));
 
         // Assert
-        expect(screen.getByRole('slider', { name: 'nutrition.filterNutriscore' })).toHaveAttribute('aria-valuetext', 'nutrition.filterNutriscoreOrBetter');
+        // Off, A, B, ...: B is the third stop
+        expect(screen.getByRole('slider', { name: 'nutrition.filterNutriscore' })).toHaveAttribute('aria-valuenow', '2');
     });
 
     test('searchIngredient is called with nutriscoreMax when a grade is selected', async () => {

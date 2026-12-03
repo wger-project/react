@@ -6,8 +6,9 @@ import { NutritionCard } from "@/components/Dashboard/NutritionCard";
 import { DiaryEntry } from "@/components/Nutrition";
 import { addNutritionalDiaryEntry } from "@/components/Nutrition/api/nutritionalDiary";
 import { getLastNutritionalPlan } from "@/components/Nutrition/api/nutritionalPlan";
-import { TEST_DIARY_ENTRY_1 } from "@/tests/nutritionDiaryTestdata";
+import { TEST_DIARY_ENTRY_1, TEST_DIARY_ENTRY_2, TEST_DIARY_ENTRY_3 } from "@/tests/nutritionDiaryTestdata";
 import { TEST_MEAL_1, TEST_MEAL_ITEM_1, TEST_NUTRITIONAL_PLAN_1 } from "@/tests/nutritionTestdata";
+import { numberGramLocale } from "@/core/lib/numbers";
 import type { Mock } from 'vitest';
 
 vi.mock("@/components/Nutrition/api/nutritionalPlan");
@@ -25,8 +26,8 @@ describe("test the NutritionCard component", () => {
 
         beforeEach(() => {
             (getLastNutritionalPlan as Mock).mockResolvedValue(TEST_NUTRITIONAL_PLAN_1);
-            // shouldAdvanceTime, so the query still resolves
-            vi.useFakeTimers({ now: new Date('2023-09-01').getTime(), shouldAdvanceTime: true });
+            // A day with three diary entries. shouldAdvanceTime, so the query still resolves
+            vi.useFakeTimers({ now: new Date(2023, 6, 1, 12).getTime(), shouldAdvanceTime: true });
         });
 
         afterEach(() => {
@@ -46,6 +47,17 @@ describe("test the NutritionCard component", () => {
             expect(await screen.findByText('Second breakfast')).toBeInTheDocument();
             expect(screen.getByText('evening snack')).toBeInTheDocument();
             expect(screen.getByText('breakfast')).toBeInTheDocument();
+            expect(screen.getByText(TEST_NUTRITIONAL_PLAN_1.description)).toBeInTheDocument();
+
+            // Only what was logged today counts, the entries of other days don't
+            const today = TEST_NUTRITIONAL_PLAN_1.getNutritionalValuesFromDiaryEntries(
+                [TEST_DIARY_ENTRY_1, TEST_DIARY_ENTRY_2, TEST_DIARY_ENTRY_3]
+            );
+            const planned = TEST_NUTRITIONAL_PLAN_1.plannedNutritionalValues;
+            expect(today.protein).toBeGreaterThan(0);
+            expect(screen.getByText(
+                `nutrition.protein — ${numberGramLocale(today.protein, 'en')} / ${numberGramLocale(planned.protein, 'en')}`
+            )).toBeInTheDocument();
         });
     });
 

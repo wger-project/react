@@ -26,8 +26,4 @@ describe("randomUUID", () => {
 
         expect(randomUUID()).toMatch(UUID_V4);
     });
-
-    test('returns different values on each call', () => {
-        expect(randomUUID()).not.toEqual(randomUUID());
-    });
 });

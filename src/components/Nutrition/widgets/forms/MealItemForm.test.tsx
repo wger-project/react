@@ -14,7 +14,7 @@ import type { Mock } from 'vitest';
 vi.mock('@/components/Nutrition/api/mealItem');
 vi.mock("@/components/Nutrition/api/ingredient");
 
-async function fillInEntry(user: UserEvent, ingredientName: string) {
+async function fillInEntry(user: UserEvent, ingredientName: string, amount: string = '120') {
     // An already selected ingredient is shown instead of the search
     const clearButton = screen.queryByRole('button', { name: 'nutrition.changeIngredient' });
     if (clearButton !== null) {
@@ -31,7 +31,7 @@ async function fillInEntry(user: UserEvent, ingredientName: string) {
 
     const amountInput = screen.getByLabelText('amount');
     await user.clear(amountInput);
-    await user.type(amountInput, '120');
+    await user.type(amountInput, amount);
     const submitButton = screen.getByRole('button', { name: 'submit' });
     await user.click(submitButton);
 }
@@ -86,18 +86,19 @@ describe('Test the MealItemForm component', () => {
                               closeFn={closeFnMock} />
             </QueryClientProvider>
         );
-        await fillInEntry(user, '1001 Nacht Haferbrei');
+        // The fixture holds 120, so a changed amount shows up
+        await fillInEntry(user, '1001 Nacht Haferbrei', '150');
 
         // Assert
         expect(within(screen.getByTestId('selected-ingredient')).getByText('1001 Nacht Haferbrei')).toBeInTheDocument();
-        expect(screen.getByDisplayValue('120')).toBeInTheDocument();
+        expect(screen.getByDisplayValue('150')).toBeInTheDocument();
         await waitFor(() => expect(closeFnMock).toHaveBeenCalled());
         expect(addMealItem).not.toHaveBeenCalled();
         expect(editMealItem).toHaveBeenCalledWith(
             expect.objectContaining({
                 id: 'cccccccc-0000-0000-0000-000000000042',
                 mealId: 'bbbbbbbb-0000-0000-0000-000000001001',
-                amount: 120,
+                amount: 150,
                 order: 3,
                 // The newly selected ingredient ("1001 Nacht Haferbrei"), not the
                 // item's original one
