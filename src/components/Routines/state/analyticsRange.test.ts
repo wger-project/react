@@ -1,3 +1,4 @@
+import { afterEach, expect, test, vi } from "vitest";
 import { loadAnalyticsRange, saveAnalyticsRange } from "./analyticsRange";
 
 afterEach(() => {

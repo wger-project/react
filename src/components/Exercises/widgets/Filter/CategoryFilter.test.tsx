@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { CategoryFilter } from "@/components/Exercises/widgets/Filter/CategoryFilter";
 import { Category } from "@/components/Exercises/models/category";

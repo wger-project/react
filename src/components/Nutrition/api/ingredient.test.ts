@@ -1,3 +1,4 @@
+import { describe, expect, test, vi } from 'vitest';
 import axios from "axios";
 import { Ingredient } from "@/components/Nutrition/models/Ingredient";
 import { getIngredient, getIngredients, searchIngredient } from "@/components/Nutrition/api/ingredient";

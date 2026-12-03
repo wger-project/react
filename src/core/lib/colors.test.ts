@@ -1,3 +1,4 @@
+import { describe, expect, test } from "vitest";
 import { generateChartColors } from "@/core/lib/colors";
 
 describe("test the color utility", () => {

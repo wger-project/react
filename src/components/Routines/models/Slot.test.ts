@@ -1,3 +1,4 @@
+import { describe, expect, test } from "vitest";
 import { Slot } from "@/components/Routines/models/Slot";
 
 describe('Slot model tests', () => {

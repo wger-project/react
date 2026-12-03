@@ -1,3 +1,4 @@
+import { describe, expect, test } from "vitest";
 import { WorkoutLog, WorkoutLogAdapter } from "@/components/Routines/models/WorkoutLog";
 
 describe('WorkoutLog model', () => {

@@ -1,3 +1,4 @@
+import { describe, expect, test } from "vitest";
 import { ExerciseImage, ExerciseImageAdapter, ImageStyle } from "@/components/Exercises/models/image";
 
 describe("Exercise image adapter", () => {

@@ -1,3 +1,4 @@
+import { describe, expect, test, vi } from 'vitest';
 import { deleteNutritionalPlan } from "@/components/Nutrition/api/nutritionalPlan";
 import { PlanDetailDropdown } from "@/components/Nutrition/widgets/PlanDetailDropdown";
 import { makeLink, WgerLink } from "@/core/lib/url";

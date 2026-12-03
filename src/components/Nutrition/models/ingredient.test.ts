@@ -1,3 +1,4 @@
+import { describe, expect, test } from "vitest";
 import { Ingredient } from "@/components/Nutrition/models/Ingredient";
 import { INGREDIENT_API_RESPONSE } from "@/tests/api/ingredientInfoEndpoint";
 

@@ -1,3 +1,4 @@
+import { expect, test } from "vitest";
 import React from "react";
 import { render } from "@testing-library/react";
 import { ExerciseGridSkeleton } from "@/components/Exercises/widgets/Overview/ExerciseGridLoadingSkeleton";

@@ -1,3 +1,4 @@
+import { describe, expect, test, vi } from "vitest";
 import axios from "axios";
 import { Trophy } from "@/components/Trophies/models/trophy";
 import { getTrophies } from "@/components/Trophies/api/trophies";

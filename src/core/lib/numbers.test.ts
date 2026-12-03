@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { formatNumberInput, numberDecimalLocale, numberGramLocale, numberLocale, parseNumberLocale } from './numbers';
 
 describe('test the numberLocale function', () => {

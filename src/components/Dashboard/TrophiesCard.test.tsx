@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from '@testing-library/react';
 import { TrophiesCard } from "@/components/Dashboard/TrophiesCard";

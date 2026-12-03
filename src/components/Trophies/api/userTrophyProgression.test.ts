@@ -1,3 +1,4 @@
+import { describe, expect, test, vi } from "vitest";
 import axios from "axios";
 import { UserTrophyProgression } from "@/components/Trophies/models/userTrophyProgression";
 import { getUserTrophyProgression } from "@/components/Trophies/api/userTrophyProgression";

@@ -1,3 +1,4 @@
+import { describe, expect, test } from "vitest";
 import { Meal } from "@/components/Nutrition/models/meal";
 import { TEST_MEAL_1 } from "@/tests/nutritionTestdata";
 

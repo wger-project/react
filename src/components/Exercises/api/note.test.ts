@@ -1,3 +1,4 @@
+import { describe, expect, test, vi } from "vitest";
 import axios from "axios";
 import { Note } from "@/components/Exercises/models/note";
 import { addNote, deleteNote, editNote } from "@/components/Exercises/api/note";

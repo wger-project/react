@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { QueryClient } from "@tanstack/react-query";
 import { getTestQueryClient } from "@/tests/queryClient";
 import { renderWithSubmissionState } from "@/tests/exercises/submissionState";

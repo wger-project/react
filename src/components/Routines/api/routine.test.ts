@@ -1,3 +1,4 @@
+import { describe, expect, test, vi } from 'vitest';
 import { getExercisesByIds } from "@/components/Exercises/api/exercise";
 import {
     addRoutine,

@@ -1,6 +1,6 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from '@testing-library/react';
-import '@testing-library/jest-dom';
 import React from 'react';
 import { testUserProgressionTrophies } from "@/tests/trophies/trophiesTestData";
 import { getUserTrophyProgression } from "@/components/Trophies/api/userTrophyProgression";

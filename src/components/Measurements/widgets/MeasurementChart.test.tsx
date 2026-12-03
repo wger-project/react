@@ -8,7 +8,7 @@ import { MeasurementCategory, MetricType } from "@/components/Measurements/model
 import { MeasurementEntry } from "@/components/Measurements/models/Entry";
 import { MeasurementChart } from "@/components/Measurements/widgets/MeasurementChart";
 import React from 'react';
-import { describe, test } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 let queryClient: QueryClient;
 beforeEach(() => {

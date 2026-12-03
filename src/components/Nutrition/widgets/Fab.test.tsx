@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { Meal } from "@/components/Nutrition/models/meal";
 import { NutritionalPlan } from "@/components/Nutrition/models/nutritionalPlan";
 import { addNutritionalDiaryEntry } from "@/components/Nutrition/api/nutritionalDiary";

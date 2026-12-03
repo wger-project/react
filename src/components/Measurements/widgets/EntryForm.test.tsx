@@ -1,7 +1,4 @@
-// @vitest-environment jsdom
-// (happy-dom has interaction quirks with MUI X DateTimePicker + Luxon that
-// prevent the create-mode form submission. The rest of the suite runs on
-// happy-dom for speed.)
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { QueryClientProvider } from "@tanstack/react-query";
 import { getTestQueryClient } from "@/tests/queryClient";
 import { render, screen, waitFor } from '@testing-library/react';

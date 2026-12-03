@@ -1,3 +1,4 @@
+import { describe, expect, test } from "vitest";
 import { getTranslationKey, makeServerKey, truncateLongNames } from "@/core/lib/strings";
 
 describe("slugify utilities", () => {

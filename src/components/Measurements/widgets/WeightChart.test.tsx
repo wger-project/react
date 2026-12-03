@@ -3,7 +3,7 @@ import { makeWeightEntry } from "@/tests/weight/testData";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from '@testing-library/react';
 import React from 'react';
-import { describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { hoverChart } from "@/tests/charts";
 import { getTestQueryClient } from "@/tests/queryClient";
 import { WeightChart } from "./WeightChart";

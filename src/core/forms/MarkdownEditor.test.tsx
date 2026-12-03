@@ -1,7 +1,7 @@
+import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 import { MarkdownEditor } from './MarkdownEditor';
-import '@testing-library/jest-dom';
 
 describe('MarkdownEditor', () => {
     const mockChange = vi.fn();

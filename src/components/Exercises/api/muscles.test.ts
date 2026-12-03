@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import axios from "axios";
 import { Muscle } from "@/components/Exercises/models/muscle";
 import { getMuscles } from "@/components/Exercises/api/muscles";

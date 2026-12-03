@@ -1,3 +1,4 @@
+import { describe, expect, test } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { OverviewCard } from "@/components/Exercises/screens/Detail/OverviewCard";
 import { Category } from "@/components/Exercises/models/category";

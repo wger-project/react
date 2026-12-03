@@ -1,3 +1,4 @@
+import { describe, expect, test, vi } from 'vitest';
 import { getIngredients } from "@/components/Nutrition/api/ingredient";
 import {
     addNutritionalDiaryEntry,

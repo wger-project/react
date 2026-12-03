@@ -1,3 +1,4 @@
+import { describe, expect, test, vi } from 'vitest';
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { MeasurementCategory } from "@/components/Measurements/models/Category";

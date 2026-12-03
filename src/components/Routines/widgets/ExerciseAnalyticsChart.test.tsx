@@ -1,3 +1,4 @@
+import { expect, test } from 'vitest';
 import { ExerciseAnalyticsChart } from "@/components/Routines/widgets/ExerciseAnalyticsChart";
 import { render, screen, within } from '@testing-library/react';
 

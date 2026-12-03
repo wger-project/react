@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { ExerciseOverview } from "@/components/Exercises/screens/ExerciseOverview";
 import { getCategories } from "@/components/Exercises/api/category";
 import { getEquipment } from "@/components/Exercises/api/equipment";

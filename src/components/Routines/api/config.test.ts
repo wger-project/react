@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, test, vi } from 'vitest';
 import {
     addBaseConfig,
     AddBaseConfigParams,

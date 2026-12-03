@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { EditExerciseVariation } from "@/components/Exercises/forms/Variation";
 import { editExercise, getExercises } from "@/components/Exercises/api/exercise";
 import { getProfile } from "@/components/User/api/profile";

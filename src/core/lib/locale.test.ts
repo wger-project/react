@@ -1,3 +1,4 @@
+import { describe, expect, test } from "vitest";
 import { formatLocale } from "@/core/lib/locale";
 
 describe('formatLocale', () => {

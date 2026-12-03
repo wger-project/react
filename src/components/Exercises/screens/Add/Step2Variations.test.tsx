@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { getExercises } from "@/components/Exercises/api/exercise";
 import { ExerciseSubmissionStateProvider } from "@/components/Exercises/screens/Add/state";
 import { Step2Variations } from "@/components/Exercises/screens/Add/Step2Variations";

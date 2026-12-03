@@ -1,3 +1,4 @@
+import { afterAll, afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import i18n from "@/i18n";
 import { getAcceptLanguage, makeHeader, makeLink, makeUrl, WgerLink } from "@/core/lib/url";
 

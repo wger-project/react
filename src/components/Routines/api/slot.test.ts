@@ -1,3 +1,4 @@
+import { describe, expect, test, vi } from 'vitest';
 import axios from "axios";
 import { Slot } from "@/components/Routines/models/Slot";
 import { addSlot, deleteSlot, editSlot } from "@/components/Routines/api/slot";

@@ -1,3 +1,4 @@
+import { describe, expect, test } from "vitest";
 import { collectValidationErrors } from "@/core/lib/forms";
 
 describe('test the collectValidationErrors function', () => {

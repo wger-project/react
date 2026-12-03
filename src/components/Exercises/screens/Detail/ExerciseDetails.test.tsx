@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { getExercise, getExercisesForVariation } from "@/components/Exercises/api/exercise";
 import { getLanguages } from "@/components/Exercises/api/language";
 import { checkPermission } from "@/components/User/api/permission";

@@ -1,3 +1,4 @@
+import { describe, expect, test, vi } from "vitest";
 import { AddImageCard } from "@/components/Exercises/forms/ImageCard";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { getTestQueryClient } from "@/tests/queryClient";

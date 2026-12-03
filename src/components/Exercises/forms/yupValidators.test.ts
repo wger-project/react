@@ -1,3 +1,4 @@
+import { describe, expect, test } from "vitest";
 import { descriptionValidator } from "@/components/Exercises/forms/yupValidators";
 
 const FIFTEEN_WORDS = "Stand upright and hold the dumbbells at your sides, then curl both weights up slowly.";

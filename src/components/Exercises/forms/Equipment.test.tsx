@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { EditExerciseEquipment } from "@/components/Exercises/forms/Equipment";
 import { editExercise } from "@/components/Exercises/api/exercise";
 import { QueryClientProvider } from "@tanstack/react-query";

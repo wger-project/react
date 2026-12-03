@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { MeasurementCategory, MeasurementEntry } from "@/components/Measurements";
 import { getProfile } from "@/components/User/api/profile";
 import { testProfileDataVerified } from "@/tests/userTestdata";

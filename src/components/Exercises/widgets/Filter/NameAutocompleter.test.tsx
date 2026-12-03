@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { searchExerciseTranslations } from "@/components/Exercises/api/exerciseTranslation";
 import {
     NameAutocompleter,

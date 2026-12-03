@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { ExerciseDetailEdit } from "@/components/Exercises/screens/Detail/ExerciseDetailEdit";
 import { deleteAlias, postAlias } from "@/components/Exercises/api/alias";
 import { getCategories } from "@/components/Exercises/api/category";

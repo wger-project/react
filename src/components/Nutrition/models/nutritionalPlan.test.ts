@@ -1,3 +1,4 @@
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { PSEUDO_MEAL_ID } from "@/components/Nutrition/models/consts";
 import { NutritionalPlan } from "@/components/Nutrition/models/nutritionalPlan";
 import { TEST_DIARY_ENTRY_13, TEST_DIARY_ENTRY_3, TEST_DIARY_ENTRY_4 } from "@/tests/nutritionDiaryTestdata";

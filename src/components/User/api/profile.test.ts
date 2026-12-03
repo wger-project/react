@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { editProfile, getProfile } from "@/components/User/api/profile";
 import { Profile } from "@/components/User/models/profile";
 import { testProfileApiResponse, testProfileDataVerified } from "@/tests/userTestdata";
