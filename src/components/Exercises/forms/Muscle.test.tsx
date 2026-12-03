@@ -75,4 +75,28 @@ describe("Test the widget to live edit the muscles", () => {
         await user.click(shoulders);
         await waitFor(() => expect(editExercise).toHaveBeenCalledWith(1234, { muscles_secondary: [1, 2, 3] }));
     });
+
+    test('Blocked muscles (e.g. those of the other list) can not be picked', async () => {
+
+        // Arrange
+        const user = userEvent.setup();
+
+        // Act
+        render(
+            <QueryClientProvider client={getTestQueryClient()}>
+                <EditExerciseMuscle
+                    exerciseId={100}
+                    value={[1]}
+                    setValue={vi.fn()}
+                    blocked={[3]}
+                    isMain
+                />
+            </QueryClientProvider>
+        );
+        await user.click(await screen.findByRole('combobox', { name: /exercises\.muscles/i }));
+
+        // Assert
+        expect(await screen.findByRole('option', { name: /shoulders/i })).toHaveAttribute('aria-disabled', 'true');
+        expect(screen.getByRole('option', { name: /abs/i })).not.toHaveAttribute('aria-disabled', 'true');
+    });
 });

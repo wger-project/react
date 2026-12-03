@@ -43,6 +43,9 @@ async function renderVariation(props: { exerciseId?: number; initial?: string | 
     await screen.findAllByRole("switch");
 }
 
+// The switch in the list entry of an exercise
+const switchOf = (name: string) => within(screen.getByText(name).closest('li')!).getByRole("switch");
+
 
 describe("EditExerciseVariation", () => {
     const editMutateMock = editExercise as Mock;
@@ -150,9 +153,28 @@ describe("EditExerciseVariation", () => {
 
         // After rollback the originally-selected variation group is restored,
         // the picked exercise is no longer selected
-        const switchOf = (name: string) => within(screen.getByText(name).closest('li')!).getByRole("switch");
         await waitFor(() => expect(switchOf("Skull crusher")).toBeChecked());
         expect(switchOf("Crunches")).not.toBeChecked();
+    });
+
+    test("if the first mutation call fails, the other exercise is not touched and the state is rolled back", async () => {
+        const user = userEvent.setup();
+        editMutateMock.mockRejectedValueOnce(new Error("network"));
+
+        await renderVariation({
+            exerciseId: SQUATS_ID,
+            initial: SKULL_CRUSHER_GROUP,
+        });
+
+        await user.click(screen.getByText("Crunches"));
+
+        await waitFor(() => expect(switchOf("Skull crusher")).toBeChecked());
+        expect(switchOf("Crunches")).not.toBeChecked();
+        expect(editMutateMock).toHaveBeenCalledTimes(1);
+        expect(editMutateMock).toHaveBeenCalledWith(SQUATS_ID, {
+            variation_group: FIXED_UUID,
+            license_author: testProfileDataVerified.username,
+        });
     });
 
 });

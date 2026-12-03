@@ -6,6 +6,7 @@ import {
     getExercise,
     getExercises,
     getExercisesByIds,
+    getExercisesByUuids,
     getExercisesForVariation,
     processExerciseApiData
 } from "@/components/Exercises/api/exercise";
@@ -88,6 +89,34 @@ describe("Exercise service API tests", () => {
         expect(url).toContain("id__in=345");
         // A requested id that no longer exists is simply absent from the result
         expect(result).toEqual([testApiExercise1]);
+    });
+
+    test('getExercisesByUuids asks for each uuid and leaves out unknown ones', async () => {
+        (axios.get as Mock).mockImplementation((url: string) => Promise.resolve({
+            data: url.includes('uuid=unknown-uuid')
+                ? { count: 0, next: null, previous: null, results: [] }
+                : responseApiExerciseInfo,
+        }));
+
+        const result = await getExercisesByUuids(['c788d643-150a-4ac7-97ef-84643c6419bf', 'unknown-uuid']);
+
+        expect(axios.get).toHaveBeenCalledTimes(2);
+        const urls = (axios.get as Mock).mock.calls.map(call => call[0] as string);
+        expect(urls[0]).toMatch(/\/api\/v2\/exerciseinfo\/\?/);
+        expect(urls[0]).toContain('uuid=c788d643-150a-4ac7-97ef-84643c6419bf');
+        expect(urls[1]).toContain('uuid=unknown-uuid');
+        expect(result).toEqual([testApiExercise1]);
+    });
+
+    test('getExercisesByUuids keeps the results of every uuid in order', async () => {
+        const second = { ...responseApiExerciseInfo.results[0], id: 346, uuid: 'second-uuid' };
+        (axios.get as Mock)
+            .mockResolvedValueOnce({ data: responseApiExerciseInfo })
+            .mockResolvedValueOnce({ data: { ...responseApiExerciseInfo, results: [second] } });
+
+        const result = await getExercisesByUuids(['c788d643-150a-4ac7-97ef-84643c6419bf', 'second-uuid']);
+
+        expect(result.map(e => e.uuid)).toEqual(['c788d643-150a-4ac7-97ef-84643c6419bf', 'second-uuid']);
     });
 
     test('EDIT an existing exercise', async () => {

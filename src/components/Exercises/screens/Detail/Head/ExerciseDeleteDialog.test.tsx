@@ -61,6 +61,7 @@ describe("Test the ExerciseDeleteDialog component", () => {
                                 currentLanguage={testLanguageGerman}
                             />
                         } />
+                        <Route path="overview" element={<p>overview page</p>} />
                     </Routes>
                 </MemoryRouter>
             </QueryClientProvider>
@@ -191,6 +192,77 @@ describe("Test the ExerciseDeleteDialog component", () => {
         // Assert
         expect(screen.getByText("exercises.replacementCannotBeSame")).toBeInTheDocument();
         expect(fetchExerciseMock).not.toHaveBeenCalled();
+        expect(screen.getByTestId('button-delete-and-replace')).toBeDisabled();
+    });
+
+    test('cancel closes the dialog without deleting anything', async () => {
+        const user = userEvent.setup();
+        renderWidget();
+
+        await user.click(screen.getByRole('button', { name: 'cancel' }));
+
+        expect(onCloseMock).toHaveBeenCalledTimes(1);
+        expect(deleteExerciseMock).not.toHaveBeenCalled();
+        expect(deleteTranslationMock).not.toHaveBeenCalled();
+    });
+
+    test('closes the dialog and changes the language after deleting the translation', async () => {
+        const user = userEvent.setup();
+        renderWidget();
+
+        await user.click(screen.getByTestId('button-delete-translation'));
+
+        await waitFor(() => expect(onChangeLanguageMock).toHaveBeenCalledTimes(1));
+        expect(onCloseMock).toHaveBeenCalledTimes(1);
+        // The exercise itself is still there
+        expect(screen.queryByText('overview page')).not.toBeInTheDocument();
+    });
+
+    test('closes the dialog and goes to the overview after deleting the exercise', async () => {
+        const user = userEvent.setup();
+        renderWidget();
+
+        await user.click(screen.getByTestId('button-delete-all'));
+
+        expect(await screen.findByText('overview page')).toBeInTheDocument();
+        expect(onCloseMock).toHaveBeenCalledTimes(1);
+        expect(onChangeLanguageMock).not.toHaveBeenCalled();
+    });
+
+    test('drops the selected replacement if loading a new one fails', async () => {
+        const user = userEvent.setup();
+        renderWidget();
+        await user.type(screen.getByRole('textbox'), '111');
+        await user.click(screen.getByText("exercises.noReplacementSelected"));
+        expect(await screen.findByText("Benchpress")).toBeInTheDocument();
+
+        // Act - another id, which can't be loaded
+        fetchExerciseMock.mockRejectedValue(new Error('not found'));
+        await user.clear(screen.getByRole('textbox'));
+        await user.type(screen.getByRole('textbox'), '222');
+        await user.click(screen.getByText('exercises.replacementsSearch'));
+
+        // Assert
+        expect(await screen.findByText("exercises.noReplacementSelected")).toBeInTheDocument();
+        expect(fetchExerciseMock).toHaveBeenCalledWith(222);
+        expect(screen.queryByText("Benchpress")).not.toBeInTheDocument();
+        expect(screen.getByTestId('button-delete-and-replace')).toBeDisabled();
+    });
+
+    test('the selected replacement can be cleared', async () => {
+        const user = userEvent.setup();
+        renderWidget();
+        await user.type(screen.getByRole('textbox'), '111');
+        await user.click(screen.getByText("exercises.noReplacementSelected"));
+        expect(await screen.findByText("Benchpress")).toBeInTheDocument();
+
+        // Act
+        await user.click(screen.getByTestId('ClearIcon'));
+
+        // Assert
+        expect(screen.getByText("exercises.noReplacementSelected")).toBeInTheDocument();
+        expect(screen.queryByText("Benchpress")).not.toBeInTheDocument();
+        expect(screen.getByRole('textbox')).toHaveValue('');
         expect(screen.getByTestId('button-delete-and-replace')).toBeDisabled();
     });
 });

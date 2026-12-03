@@ -3,7 +3,7 @@ import { ExerciseDetailEdit } from "@/components/Exercises/screens/Detail/Exerci
 import { deleteAlias, postAlias } from "@/components/Exercises/api/alias";
 import { getCategories } from "@/components/Exercises/api/category";
 import { getEquipment } from "@/components/Exercises/api/equipment";
-import { getExercise } from "@/components/Exercises/api/exercise";
+import { getExercise, getExercises } from "@/components/Exercises/api/exercise";
 import { addTranslation, editTranslation } from "@/components/Exercises/api/exerciseTranslation";
 import { patchExerciseImage } from "@/components/Exercises/api/image";
 import { getMuscles } from "@/components/Exercises/api/muscles";
@@ -14,12 +14,13 @@ import { getProfile } from "@/components/User/api/profile";
 import {
     testCategories,
     testEquipment,
+    testExerciseBenchPress,
     testExerciseSquats,
     testLanguageFrench,
     testLanguageGerman,
     testMuscles
 } from "@/tests/exerciseTestdata";
-import { getTestQueryClient } from "@/tests/queryClient";
+import { getTestQueryClient, queriesSettled } from "@/tests/queryClient";
 import { testProfileDataVerified } from "@/tests/userTestdata";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from '@testing-library/react';
@@ -28,6 +29,7 @@ import type { Mock } from 'vitest';
 import { Exercise } from "@/components/Exercises/models/exercise";
 import { ExerciseImage } from "@/components/Exercises/models/image";
 import { Translation } from "@/components/Exercises/models/translation";
+import { ExerciseVideo } from "@/components/Exercises/models/video";
 
 vi.mock("@/components/Exercises/api/alias");
 vi.mock("@/components/Exercises/api/category");
@@ -54,6 +56,7 @@ beforeEach(() => {
     (getCategories as Mock).mockResolvedValue(testCategories);
     (getEquipment as Mock).mockResolvedValue(testEquipment);
     (getMuscles as Mock).mockResolvedValue(testMuscles);
+    (getExercises as Mock).mockResolvedValue([testExerciseSquats, testExerciseBenchPress]);
     (getProfile as Mock).mockResolvedValue(testProfileDataVerified);
     // The permission-gated sections (category, muscles, images, ...) stay hidden unless a test grants them
     grantPermissions();
@@ -273,6 +276,89 @@ describe("Exercise translation edit tests", () => {
 
         // The alias is attached to the newly created translation
         await waitFor(() => expect(postAlias).toHaveBeenCalledWith(300, "Sanglier d'Europe"));
+    });
+
+    test('shows a success message after saving, which can be closed', async () => {
+        // Arrange
+        const user = userEvent.setup();
+        await renderEdit(testLanguageGerman);
+        expect(screen.queryByText('exercises.successfullyUpdated')).not.toBeInTheDocument();
+
+        // Act
+        await user.click(screen.getByText('save'));
+
+        // Assert
+        expect(await screen.findByText('exercises.successfullyUpdated')).toBeInTheDocument();
+        await user.click(screen.getByRole('button', { name: 'close' }));
+        expect(screen.queryByText('exercises.successfullyUpdated')).not.toBeInTheDocument();
+    });
+
+    test('rejects a description that is too short', async () => {
+        // Arrange
+        const user = userEvent.setup();
+        await renderEdit(testLanguageGerman);
+
+        // Act
+        const description = screen.getByPlaceholderText('useMarkdownHint');
+        await user.clear(description);
+        await user.type(description, 'Zu kurz');
+        await user.click(screen.getByText('save'));
+
+        // Assert
+        expect(await screen.findByText('forms.minLength')).toBeInTheDocument();
+        expect(screen.queryByText('exercises.successfullyUpdated')).not.toBeInTheDocument();
+        expect(editTranslation).not.toHaveBeenCalled();
+    });
+});
+
+describe("Permission dependent sections", () => {
+
+    const image = new ExerciseImage(77, "img-uuid-77", "https://example.com/squat.jpg", true);
+    const video = new ExerciseVideo(88, "video-uuid-88", "https://example.com/squat.mp4", true);
+
+    /* Whether the element comes after the heading of the videos section */
+    const isInVideoSection = (element: HTMLElement) =>
+        Boolean(screen.getByRole('heading', { name: 'videos' }).compareDocumentPosition(element)
+            & Node.DOCUMENT_POSITION_FOLLOWING);
+
+    const buttonsInSections = (name: string) => {
+        const buttons = screen.queryAllByRole('button', { name: name });
+        return {
+            images: buttons.filter(button => !isInVideoSection(button)).length,
+            videos: buttons.filter(isInVideoSection).length,
+        };
+    };
+
+    // The fixture profile is trustworthy, which on its own doesn't unlock anything here
+    test.each([
+        { granted: [], addImage: 0, deleteImage: 0, addVideo: 0, deleteVideo: 0, baseData: false },
+        { granted: [WgerPermissions.ADD_IMAGE], addImage: 1, deleteImage: 0, addVideo: 0, deleteVideo: 0, baseData: false },
+        { granted: [WgerPermissions.DELETE_IMAGE], addImage: 0, deleteImage: 1, addVideo: 0, deleteVideo: 0, baseData: false },
+        { granted: [WgerPermissions.ADD_VIDEO], addImage: 0, deleteImage: 0, addVideo: 1, deleteVideo: 0, baseData: false },
+        { granted: [WgerPermissions.DELETE_VIDEO], addImage: 0, deleteImage: 0, addVideo: 0, deleteVideo: 1, baseData: false },
+        { granted: [WgerPermissions.EDIT_EXERCISE], addImage: 0, deleteImage: 0, addVideo: 0, deleteVideo: 0, baseData: true },
+    ])('permissions $granted', async ({ granted, addImage, deleteImage, addVideo, deleteVideo, baseData }) => {
+        // Arrange
+        grantPermissions(...granted);
+        (getExercise as Mock).mockResolvedValue(new Exercise({
+            ...testExerciseSquats,
+            images: [image],
+            videos: [video],
+        }));
+
+        // Act
+        await renderEdit(testLanguageGerman);
+        await queriesSettled(queryClient);
+
+        // Assert
+        expect(buttonsInSections('add')).toEqual({ images: addImage, videos: addVideo });
+        expect(buttonsInSections('delete')).toEqual({ images: deleteImage, videos: deleteVideo });
+        expect(screen.queryByTestId('edit-image-77') !== null).toBe(deleteImage === 1);
+
+        // Category, equipment, variations and muscles
+        expect(screen.queryByRole('heading', { name: 'nutrition.others' }) !== null).toBe(baseData);
+        expect(screen.queryByRole('heading', { name: 'exercises.variations' }) !== null).toBe(baseData);
+        expect(screen.queryByRole('heading', { name: 'exercises.muscles' }) !== null).toBe(baseData);
     });
 });
 

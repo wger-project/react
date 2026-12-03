@@ -77,6 +77,7 @@ function renderStepLoading() {
                         path="exercises/:exerciseId"
                         element={<Step6Overview onContinue={mockOnContinue} onBack={mockOnBack} />}
                     />
+                    <Route path="en/exercise/42/view" element={<p>detail page of exercise 42</p>} />
                 </Routes>
             </MemoryRouter>
         </QueryClientProvider>
@@ -320,6 +321,91 @@ describe("Test the add exercise step 6 component", () => {
         await user.click(screen.getByText("exercises.submitExercise"));
 
         await waitFor(() => expect(screen.getByRole("button", { name: /exercises\.submitExercise/i })).toBeDisabled());
+    });
+
+    test("a failed exercise creation does not upload the images", async () => {
+        const { image1, image2 } = twoImages();
+        mutateAsync.mockRejectedValue(Object.assign(new Error("boom"), { response: { data: {} } }));
+        mockedUseExerciseStateValue.mockImplementation(() => [
+            { ...baseState, images: [image1, image2] },
+        ]);
+
+        const user = userEvent.setup();
+        await renderStep();
+        await user.click(screen.getByText("exercises.submitExercise"));
+
+        expect(await screen.findByText("boom")).toBeInTheDocument();
+        await waitFor(() => expect(screen.getByRole("button", { name: "exercises.submitExercise" })).toBeDisabled());
+        expect(addImageMutateAsync).not.toHaveBeenCalled();
+        expect(screen.queryByText("success")).not.toBeInTheDocument();
+    });
+
+    test("images without a file are skipped, the others are uploaded", async () => {
+        const { file2, image1, image2 } = twoImages();
+        const imageWithoutFile: ImageFormData = { ...image1, file: undefined };
+        mockedUseExerciseStateValue.mockImplementation(() => [
+            { ...baseState, images: [imageWithoutFile, image2] },
+        ]);
+
+        const user = userEvent.setup();
+        await renderStep();
+        await user.click(screen.getByText("exercises.submitExercise"));
+
+        await waitFor(() => expect(addImageMutateAsync).toHaveBeenCalledTimes(1));
+        expect(addImageMutateAsync).toHaveBeenCalledWith({ exerciseId: 42, image: file2, imageData: image2 });
+    });
+
+    test("renders the notes and submits them as comment objects", async () => {
+        mockedUseExerciseStateValue.mockImplementation(() => [{
+            ...baseState,
+            notesEn: ["Keep your back straight", "Breathe out when lifting"],
+            notesI18n: ["Gardez le dos droit"],
+        }]);
+
+        const user = userEvent.setup();
+        await renderStep();
+
+        // Each note gets its own line in the same cell
+        expect(screen.getByText(/Keep your back straight\s*Breathe out when lifting/)).toBeInTheDocument();
+        expect(screen.getByText("Gardez le dos droit")).toBeInTheDocument();
+
+        await user.click(screen.getByText("exercises.submitExercise"));
+
+        await waitFor(() => expect(mutateAsync).toHaveBeenCalled());
+        const [payload] = mutateAsync.mock.calls[0];
+        expect(payload.translations[0].comments).toEqual([
+            { comment: "Keep your back straight" },
+            { comment: "Breathe out when lifting" },
+        ]);
+        expect(payload.translations[1].comments).toEqual([{ comment: "Gardez le dos droit" }]);
+    });
+
+    test("passes the exercise to connect the variation to through to the mutation", async () => {
+        mockedUseExerciseStateValue.mockImplementation(() => [
+            { ...baseState, variationGroup: null, newVariationExerciseId: 7 },
+        ]);
+
+        const user = userEvent.setup();
+        await renderStep();
+
+        expect(screen.getByText("Connecting to exercise 7")).toBeInTheDocument();
+        await user.click(screen.getByText("exercises.submitExercise"));
+
+        await waitFor(() => expect(mutateAsync).toHaveBeenCalled());
+        expect(mutateAsync.mock.calls[0][0]).toMatchObject({
+            variationGroup: null,
+            variationsConnectTo: 7,
+        });
+    });
+
+    test("after success, 'see details' navigates to the new exercise", async () => {
+        const user = userEvent.setup();
+        await renderStep();
+
+        await user.click(screen.getByText("exercises.submitExercise"));
+        await user.click(await screen.findByRole("button", { name: "seeDetails" }));
+
+        expect(await screen.findByText("detail page of exercise 42")).toBeInTheDocument();
     });
 
     test("clicking 'go back' calls onBack while the form is still idle", async () => {

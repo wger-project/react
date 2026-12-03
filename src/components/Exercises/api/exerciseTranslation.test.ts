@@ -5,6 +5,7 @@ import {
     editTranslation,
     searchExerciseTranslations,
 } from "@/components/Exercises/api/exerciseTranslation";
+import { responseApiExerciseInfo, testApiExercise1 } from "@/tests/responseApi";
 import axios from "axios";
 import type { Mock } from 'vitest';
 
@@ -172,5 +173,13 @@ describe("Exercise translation service API tests", () => {
         const result = await searchExerciseTranslations("squat");
 
         expect(result).toEqual([]);
+    });
+
+    test('searchExerciseTranslations parses the found exercises', async () => {
+        (axios.get as Mock).mockResolvedValue({ data: responseApiExerciseInfo });
+
+        const result = await searchExerciseTranslations("squat");
+
+        expect(result).toEqual([testApiExercise1]);
     });
 });

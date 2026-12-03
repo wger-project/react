@@ -7,7 +7,7 @@ import { ImageFormData } from "@/components/Exercises/models/exercise";
 import { ImageStyle } from "@/components/Exercises/models/image";
 import { getTestQueryClient } from "@/tests/queryClient";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
 
@@ -100,6 +100,44 @@ describe("Test the add exercise step 5 component", () => {
 
         expect(screen.queryByText("An existing image")).not.toBeInTheDocument();
         expect(dispatch).toHaveBeenLastCalledWith(setImages([]));
+    });
+
+    test("passes the images from the wizard state on to the state when mounted", () => {
+        const { dispatch } = renderStep([initialImage]);
+
+        expect(dispatch).toHaveBeenCalledWith(setImages([initialImage]));
+    });
+
+    test("deleting an image keeps the other ones", async () => {
+        const user = userEvent.setup();
+        const otherImage: ImageFormData = { ...initialImage, url: "blob://other-image", title: "Another image" };
+        const { dispatch } = renderStep([initialImage, otherImage]);
+
+        await user.click(screen.getAllByRole("button", { name: "delete" })[1]);
+
+        expect(screen.queryByText("Another image")).not.toBeInTheDocument();
+        expect(screen.getByText("An existing image")).toBeInTheDocument();
+        expect(dispatch).toHaveBeenLastCalledWith(setImages([initialImage]));
+    });
+
+    test("adding an image in the modal appends it to the list and the submission state", async () => {
+        const user = userEvent.setup();
+        const { dispatch } = renderStep([initialImage]);
+        const file = new File([new Uint8Array([4, 5, 6])], "new.png", { type: "image/png" });
+
+        await user.click(screen.getByRole("button", { name: "exercises.addImage" }));
+        await user.upload(await screen.findByTestId("image-dropzone-input"), file);
+        await user.type(screen.getByLabelText("licenses.originalTitle"), "A new image");
+        await user.click(screen.getByRole("button", { name: "add" }));
+
+        // The modal closes and the new image is listed after the existing one
+        await waitFor(() => expect(screen.queryByText("exercises.imageDetails")).not.toBeInTheDocument());
+        expect(screen.getByText("A new image")).toBeInTheDocument();
+        expect(screen.getByText("An existing image")).toBeInTheDocument();
+        expect(dispatch).toHaveBeenLastCalledWith(setImages([
+            initialImage,
+            expect.objectContaining({ file, url: "blob://mock", title: "A new image" }),
+        ]));
     });
 
     test("clicking 'Add image' opens the image modal", async () => {
