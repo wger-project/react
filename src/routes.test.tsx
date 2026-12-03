@@ -176,6 +176,11 @@ describe('makeLink targets against the React routes', () => {
         }
     );
 
+    // The diary needs a date, nothing links to the page without one
+    test('a diary URL without a date is the 404 page', () => {
+        expect(elementType(leafRoute(`/de/nutrition/${PLAN_ID}/diary`))).toBe(NotFound);
+    });
+
     // Either no route at all, or one that renders the 404 page (pdf and copy
     // need their own route so that nutrition/:planId/:date doesn't take them)
     test.each(DJANGO_LINKS.map(t => [linkName(t.link), t.url] as const))(

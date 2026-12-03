@@ -108,10 +108,10 @@ export const WgerRoutes = () => {
                     <Route path=":planId">
                         <Route path="view" element={<PlanDetail />} />
                         <Route path=":date" element={<NutritionDiaryOverview />} />
-                        {/* Served by django, without these :date would show them as diary */}
+                        {/* Not dates, without these :date would show them as diary */}
                         <Route path="pdf" element={<NotFound />} />
                         <Route path="copy" element={<NotFound />} />
-                        <Route path="diary" element={<NutritionDiaryOverview />} />
+                        <Route path="diary" element={<NotFound />} />
                     </Route>
                     <Route path="calculator">
                         <Route path="bmi" element={<BmiCalculator />} />
