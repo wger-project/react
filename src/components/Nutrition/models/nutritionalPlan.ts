@@ -157,10 +157,15 @@ export class NutritionalPlan {
     }
 
     get percentageValuesLoggedToday() {
+        const logged = this.loggedNutritionalValuesToday;
+        const planned = this.plannedNutritionalValues;
+        // Nothing planned has no percentage, 0 keeps the bar empty instead of NaN or Infinity
+        const percentage = (value: number, target: number) => target > 0 ? value / target * 100 : 0;
+
         return new NutritionalValues({
-            protein: this.loggedNutritionalValuesToday.protein / this.plannedNutritionalValues.protein * 100,
-            carbohydrates: this.loggedNutritionalValuesToday.carbohydrates / this.plannedNutritionalValues.carbohydrates * 100,
-            fat: this.loggedNutritionalValuesToday.fat / this.plannedNutritionalValues.fat * 100,
+            protein: percentage(logged.protein, planned.protein),
+            carbohydrates: percentage(logged.carbohydrates, planned.carbohydrates),
+            fat: percentage(logged.fat, planned.fat),
         });
     }
 

@@ -210,6 +210,22 @@ describe("Test the nutritional plan model", () => {
         expect(values.fat).toBe(0);
     });
 
+    test.each([
+        // Only an energy goal: the other goals count as 0
+        { name: 'a goal for energy only', makePlan: () => new NutritionalPlan({ goalEnergy: 2000 }) },
+        { name: 'no goals and no meals', makePlan: () => new NutritionalPlan({}) },
+    ])('nothing planned gives a percentage of 0, not NaN or Infinity: $name', ({ makePlan }) => {
+        const plan = makePlan();
+        // ENTRY_3 is logged today with protein and carbohydrates, ENTRY_13 not
+        plan.diaryEntries = [TEST_DIARY_ENTRY_3, TEST_DIARY_ENTRY_13];
+
+        const values = plan.percentageValuesLoggedToday;
+
+        expect(values.protein).toBe(0);
+        expect(values.carbohydrates).toBe(0);
+        expect(values.fat).toBe(0);
+    });
+
     test('the percentage logged today relates the logged values to the planned meals', () => {
         const values = TEST_NUTRITIONAL_PLAN_1.percentageValuesLoggedToday;
 
