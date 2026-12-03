@@ -60,6 +60,19 @@ describe("Test the CategoryDetailDropdown component", () => {
         await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\/en\/measurement\/$/));
     });
 
+    test('a failed delete stays on the page and shows the error', async () => {
+        (deleteMeasurementCategory as Mock).mockRejectedValue(new Error('Deleting failed'));
+        const user = userEvent.setup();
+        renderDropdown(TEST_MEASUREMENT_CATEGORY_1);
+
+        await user.click(screen.getByRole('button'));
+        await user.click(await screen.findByRole('menuitem', { name: 'delete' }));
+        await user.click(await screen.findByRole('button', { name: 'delete' }));
+
+        expect(await screen.findByText('Deleting failed')).toBeInTheDocument();
+        expect(screen.getByTestId('location')).toHaveTextContent('/en/measurement/category/1');
+    });
+
     test('closing the confirmation deletes nothing', async () => {
 
         // Arrange

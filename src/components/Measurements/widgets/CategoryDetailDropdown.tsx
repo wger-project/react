@@ -39,9 +39,11 @@ export const CategoryDetailDropdown = (props: { category: MeasurementCategory })
         setAnchorEl(null);
     };
 
+    // Only leave once it's gone: on failure the page stays and the snackbar shows the error
     const performDelete = () => {
-        deleteCategoryQuery.mutate(props.category.id!);
-        navigate((makeLink(WgerLink.MEASUREMENT_OVERVIEW)));
+        deleteCategoryQuery.mutate(props.category.id!, {
+            onSuccess: () => navigate(makeLink(WgerLink.MEASUREMENT_OVERVIEW)),
+        });
     };
 
 
