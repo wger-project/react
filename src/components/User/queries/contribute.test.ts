@@ -7,6 +7,7 @@ import { useCanContributeExercises } from "@/components/User/queries/contribute"
 import { usePermissionQuery } from "@/components/User/queries/permission";
 import { useProfileQuery } from "@/components/User/queries/profile";
 import { getTestQueryClient } from "@/tests/queryClient";
+import { testProfileDataNotVerified } from "@/tests/userTestdata";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import { createElement, ReactNode } from "react";
@@ -25,18 +26,8 @@ describe("Test the exercise contribution query", () => {
         queryClient = getTestQueryClient();
         (checkPermission as Mock).mockResolvedValue(false);
 
-        testProfile = new Profile({
-            username: 'testerMcTest',
-            email: 'admin@google.com',
-            emailVerified: false,
-            dateJoined: new Date(),
-            isTrustworthy: false,
-            useMetric: true,
-            height: 180,
-            weightRounding: null,
-            repetitionsRounding: null,
-            timeZone: '',
-        });
+        // A copy, the tests change it
+        testProfile = new Profile({ ...testProfileDataNotVerified });
     });
 
     /* The result once both queries answered, before that it is the logged-out default */

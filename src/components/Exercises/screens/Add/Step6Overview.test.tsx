@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { Step6Overview } from "@/components/Exercises/screens/Add/Step6Overview";
 import { ImageFormData } from "@/components/Exercises/models/exercise";
-import { ImageStyle } from "@/components/Exercises/models/image";
 import { getCategories } from "@/components/Exercises/api/category";
 import { getEquipment } from "@/components/Exercises/api/equipment";
 import { addFullExercise } from "@/components/Exercises/api/exercise";
@@ -9,7 +8,7 @@ import { postExerciseImage } from "@/components/Exercises/api/image";
 import { getLanguages } from "@/components/Exercises/api/language";
 import { getMuscles } from "@/components/Exercises/api/muscles";
 import { useExerciseSubmissionStateValue } from "@/components/Exercises/screens/Add/state";
-import { testCategories, testEquipment, testLanguages, testMuscles } from "@/tests/exerciseTestdata";
+import { testCategories, testEquipment, testImageFormData, testLanguages, testMuscles } from "@/tests/exerciseTestdata";
 import { ENGLISH_LANGUAGE_ID } from "@/core/lib/consts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { getTestQueryClient } from "@/tests/queryClient";
@@ -206,18 +205,8 @@ describe("Test the add exercise step 6 component", () => {
     const twoImages = () => {
         const file1 = new File([new Uint8Array([1])], "img1.png", { type: "image/png" });
         const file2 = new File([new Uint8Array([2])], "img2.png", { type: "image/png" });
-        const image1: ImageFormData = {
-            url: "blob://1",
-            file: file1,
-            author: "alice",
-            authorUrl: "",
-            title: "img one",
-            derivativeSourceUrl: "",
-            objectUrl: "",
-            style: ImageStyle.PHOTO,
-            isAi: false,
-        };
-        const image2: ImageFormData = { ...image1, url: "blob://2", file: file2, title: "img two" };
+        const image1: ImageFormData = { ...testImageFormData, url: "blob://1", file: file1, title: "img one" };
+        const image2: ImageFormData = { ...testImageFormData, url: "blob://2", file: file2, title: "img two" };
         return { file1, file2, image1, image2 };
     };
 

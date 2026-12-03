@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { ImageFormModal } from "@/components/Exercises/forms/ImageModal";
 import { ImageFormData } from "@/components/Exercises/models/exercise";
 import { ImageStyle } from "@/components/Exercises/models/image";
+import { testImageFormData } from "@/tests/exerciseTestdata";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -17,10 +18,12 @@ const emptyImage: ImageFormData = {
     isAi: false,
 };
 
+// An image stored on the server: no file, empty author so the typed one is the whole value
 const editingImage: ImageFormData = {
-    ...emptyImage,
+    ...testImageFormData,
     url: "https://example.com/squat.jpg",
-    title: "An existing image",
+    file: undefined,
+    author: "",
 };
 
 describe("ImageFormModal", () => {

@@ -1,6 +1,9 @@
-import { Trophy } from "@/components/Trophies/models/trophy";
+import { ApiTrophyType, Trophy } from "@/components/Trophies/models/trophy";
 import { UserTrophy } from "@/components/Trophies/models/userTrophy";
-import { UserTrophyProgression } from "@/components/Trophies/models/userTrophyProgression";
+import {
+    ApiUserTrophyType as ApiUserTrophyProgressionType,
+    UserTrophyProgression
+} from "@/components/Trophies/models/userTrophyProgression";
 
 export const testTrophies = () => {
     return [
@@ -60,6 +63,24 @@ export const testUserProgressionTrophies = () => {
     ];
 };
 
+// A personal record trophy, kept out of the trophy widgets
+export const testUserTrophyPr = () => new UserTrophy({
+    id: 999,
+    isNotified: true,
+    trophy: new Trophy({
+        id: 999,
+        type: 'pr',
+        isHidden: false,
+        uuid: 'trophy-999',
+        name: 'New bench press record',
+        description: 'A new personal record',
+        image: 'https://example.com/images/pr.png',
+        isProgressive: false,
+    }),
+    earnedAt: new Date('2025-12-19T10:00:00Z'),
+    progress: 100,
+});
+
 export const testUserTrophies = () => {
     return [
         new UserTrophy({
@@ -81,7 +102,7 @@ export const testUserTrophies = () => {
 
 
 // Raw API trophy entries (snake_case) used by paginated /trophy/ responses.
-const trophyApiBeginner = {
+const trophyApiBeginner: ApiTrophyType = {
     id: 123,
     uuid: "trophy-123",
     name: "Beginner",
@@ -92,7 +113,7 @@ const trophyApiBeginner = {
     is_progressive: false,
 };
 
-const trophyApiUnstoppable = {
+const trophyApiUnstoppable: ApiTrophyType = {
     id: 456,
     uuid: "trophy-456",
     name: "Unstoppable",
@@ -103,7 +124,7 @@ const trophyApiUnstoppable = {
     is_progressive: true,
 };
 
-const trophyApiSecret = {
+const trophyApiSecret: ApiTrophyType = {
     id: 789,
     uuid: "trophy-789",
     name: "Secret",
@@ -147,7 +168,7 @@ export const responseUserTrophies = {
 
 // GET /trophy/progress/ - returns an array (not paginated). One earned and one
 // in-progress entry to exercise both branches of the adapter.
-export const responseUserTrophyProgression = [
+export const responseUserTrophyProgression: ApiUserTrophyProgressionType[] = [
     {
         trophy: trophyApiBeginner,
         earned_at: "2025-12-19T10:00:00Z",

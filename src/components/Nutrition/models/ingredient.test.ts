@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { Ingredient } from "@/components/Nutrition/models/Ingredient";
 import { INGREDIENT_API_RESPONSE } from "@/tests/api/ingredientInfoEndpoint";
+import { ApiIngredientType } from "@/types";
 
 
 describe('Test the ingredient model', () => {
@@ -44,5 +45,28 @@ describe('Test the ingredient model', () => {
         expect(ingredient.weightUnits[1].id).toBe(12);
         expect(ingredient.weightUnits[1].grams).toBe(240);
         expect(ingredient.weightUnits[1].name).toBe("Packung");
+    });
+
+    test('keeps missing nutritional values as null and reads set diet flags', () => {
+        const ingredient = Ingredient.fromJson({
+            ...INGREDIENT_API_RESPONSE.results[0],
+            fiber: null,
+            "is_vegan": true,
+            "is_vegetarian": true,
+        });
+
+        expect(ingredient.fiber).toBeNull();
+        expect(ingredient.sodium).toBe(0.356);
+        expect(ingredient.isVegan).toBe(true);
+        expect(ingredient.isVegetarian).toBe(true);
+    });
+
+    test('a response without weight units gives an empty list', () => {
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars
+        const { weight_units, ...withoutUnits } = INGREDIENT_API_RESPONSE.results[0];
+
+        const ingredient = Ingredient.fromJson(withoutUnits as ApiIngredientType);
+
+        expect(ingredient.weightUnits).toEqual([]);
     });
 });

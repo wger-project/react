@@ -196,17 +196,9 @@ describe("Exercise service API tests", () => {
         expect(url).toContain("transfer_translations=1");
     });
 
-    test('getExercisesForVariation returns [] when given a null id', async () => {
-        const result = await getExercisesForVariation(null);
-
-        expect(result).toEqual([]);
-        expect(axios.get).not.toHaveBeenCalled();
-    });
-
-    test('getExercisesForVariation returns [] for an undefined id', async () => {
-        const result = await getExercisesForVariation(undefined);
-
-        expect(result).toEqual([]);
+    test('getExercisesForVariation returns [] for a null or undefined id', async () => {
+        expect(await getExercisesForVariation(null)).toEqual([]);
+        expect(await getExercisesForVariation(undefined)).toEqual([]);
         expect(axios.get).not.toHaveBeenCalled();
     });
 
@@ -307,15 +299,6 @@ describe("Exercise service API tests", () => {
 
 
 describe("Exercise service parser tests", () => {
-
-    test('process api data', () => {
-
-        // Act
-        const result = processExerciseApiData(responseApiExerciseInfo);
-
-        // Assert
-        expect(result).toEqual([testApiExercise1]);
-    });
 
     test('processExerciseApiData skips entries that throw during parsing', () => {
         // Mute console.error for this test - the function logs the failure

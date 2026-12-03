@@ -4,7 +4,7 @@ import { ExerciseSubmissionStateContext } from "@/components/Exercises/screens/A
 import { Step5Images } from "@/components/Exercises/screens/Add/Step5Images";
 import { setImages } from "@/components/Exercises/screens/Add/state/exerciseSubmissionReducer";
 import { ImageFormData } from "@/components/Exercises/models/exercise";
-import { ImageStyle } from "@/components/Exercises/models/image";
+import { testImageFormData } from "@/tests/exerciseTestdata";
 import { getTestQueryClient } from "@/tests/queryClient";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
@@ -18,18 +18,6 @@ beforeEach(() => {
 
 const mockOnContinue = vi.fn();
 const mockOnBack = vi.fn();
-
-const initialImage: ImageFormData = {
-    url: "blob://existing-image",
-    file: new File([new Uint8Array([1, 2, 3])], "existing.png", { type: "image/png" }),
-    author: "alice",
-    authorUrl: "",
-    title: "An existing image",
-    derivativeSourceUrl: "",
-    objectUrl: "",
-    style: ImageStyle.PHOTO,
-    isAi: false,
-};
 
 function renderStep(initialImages: ImageFormData[] = []) {
     const dispatch = vi.fn();
@@ -84,17 +72,17 @@ describe("Test the add exercise step 5 component", () => {
     });
 
     test("renders existing images from state with their title and author", () => {
-        renderStep([initialImage]);
+        renderStep([testImageFormData]);
 
         expect(screen.getByText("An existing image")).toBeInTheDocument();
         expect(screen.getByText("alice")).toBeInTheDocument();
         // The img has alt="", so it is decorative
-        expect(screen.getByRole("presentation")).toHaveAttribute("src", initialImage.url);
+        expect(screen.getByRole("presentation")).toHaveAttribute("src", testImageFormData.url);
     });
 
     test("deleting an image removes it from the list and the submission state", async () => {
         const user = userEvent.setup();
-        const { dispatch } = renderStep([initialImage]);
+        const { dispatch } = renderStep([testImageFormData]);
 
         await user.click(screen.getByRole("button", { name: "delete" }));
 
@@ -103,26 +91,26 @@ describe("Test the add exercise step 5 component", () => {
     });
 
     test("passes the images from the wizard state on to the state when mounted", () => {
-        const { dispatch } = renderStep([initialImage]);
+        const { dispatch } = renderStep([testImageFormData]);
 
-        expect(dispatch).toHaveBeenCalledWith(setImages([initialImage]));
+        expect(dispatch).toHaveBeenCalledWith(setImages([testImageFormData]));
     });
 
     test("deleting an image keeps the other ones", async () => {
         const user = userEvent.setup();
-        const otherImage: ImageFormData = { ...initialImage, url: "blob://other-image", title: "Another image" };
-        const { dispatch } = renderStep([initialImage, otherImage]);
+        const otherImage: ImageFormData = { ...testImageFormData, url: "blob://other-image", title: "Another image" };
+        const { dispatch } = renderStep([testImageFormData, otherImage]);
 
         await user.click(screen.getAllByRole("button", { name: "delete" })[1]);
 
         expect(screen.queryByText("Another image")).not.toBeInTheDocument();
         expect(screen.getByText("An existing image")).toBeInTheDocument();
-        expect(dispatch).toHaveBeenLastCalledWith(setImages([initialImage]));
+        expect(dispatch).toHaveBeenLastCalledWith(setImages([testImageFormData]));
     });
 
     test("adding an image in the modal appends it to the list and the submission state", async () => {
         const user = userEvent.setup();
-        const { dispatch } = renderStep([initialImage]);
+        const { dispatch } = renderStep([testImageFormData]);
         const file = new File([new Uint8Array([4, 5, 6])], "new.png", { type: "image/png" });
 
         await user.click(screen.getByRole("button", { name: "exercises.addImage" }));
@@ -135,7 +123,7 @@ describe("Test the add exercise step 5 component", () => {
         expect(screen.getByText("A new image")).toBeInTheDocument();
         expect(screen.getByText("An existing image")).toBeInTheDocument();
         expect(dispatch).toHaveBeenLastCalledWith(setImages([
-            initialImage,
+            testImageFormData,
             expect.objectContaining({ file, url: "blob://mock", title: "A new image" }),
         ]));
     });

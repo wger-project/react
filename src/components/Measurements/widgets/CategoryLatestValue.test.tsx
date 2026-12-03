@@ -10,31 +10,17 @@ import {
 } from "@/components/Measurements/widgets/CategoryLatestValue";
 import React from 'react';
 import { getTestQueryClient, queriesSettled } from "@/tests/queryClient";
-import { TEST_MEASUREMENT_CATEGORY_1 } from "@/tests/measurementsTestData";
+import {
+    TEST_MEASUREMENT_CATEGORY_1,
+    testBloodPressureGroup,
+    testSleepGroup,
+} from "@/tests/measurementsTestData";
 import type { Mock } from 'vitest';
 
 vi.mock("@/components/Measurements/api/measurements");
 
 const entryFor = (categoryId: string, value: number, date: Date) =>
     new MeasurementEntry('11111111-1111-4111-8111-111111111111', categoryId, date, value, '');
-
-const bloodPressureGroup = () => {
-    const group = new MeasurementCategory('bp', 'Blood pressure', 'mmHg', 'blood_pressure');
-    group.children = [
-        new MeasurementCategory('sys', 'Systolic', 'mmHg', 'blood_pressure_systolic'),
-        new MeasurementCategory('dia', 'Diastolic', 'mmHg', 'blood_pressure_diastolic'),
-    ];
-    return group;
-};
-
-const sleepGroup = () => {
-    const group = new MeasurementCategory('sleep', 'Sleep', 'min', 'sleep');
-    group.children = [
-        new MeasurementCategory('total', 'Total sleep', 'min', 'sleep_total'),
-        new MeasurementCategory('deep', 'Deep sleep', 'min', 'sleep_deep'),
-    ];
-    return group;
-};
 
 describe('latestHeadline', () => {
 
@@ -47,11 +33,11 @@ describe('latestHeadline', () => {
     test('a paired two-component reading is quoted high over low', () => {
         const date = new Date(2026, 7, 1, 8, 0);
         const entries = [
-            entryFor('sys', 130, date),
-            entryFor('dia', 82, date),
+            entryFor('c-sys', 130, date),
+            entryFor('c-dia', 82, date),
         ];
 
-        expect(latestHeadline(bloodPressureGroup(), entries, 'de')).toBe('130/82 mmHg');
+        expect(latestHeadline(testBloodPressureGroup(), entries, 'de')).toBe('130/82 mmHg');
     });
 
     test('the decimals follow the resolution of the metric type', () => {
@@ -61,19 +47,19 @@ describe('latestHeadline', () => {
         // A pulse has no meaningful tenths, however precise the aggregate is
         expect(latestHeadline(heartRate, [entryFor('hr', 61.87, date)], 'de')).toBe('62 bpm');
         expect(latestHeadline(
-            bloodPressureGroup(),
-            [entryFor('sys', 136.42, date), entryFor('dia', 77.04, date)],
+            testBloodPressureGroup(),
+            [entryFor('c-sys', 136.42, date), entryFor('c-dia', 77.04, date)],
             'de',
         )).toBe('136/77 mmHg');
     });
 
     test('an unpaired half-reading shows no value', () => {
         const entries = [
-            entryFor('sys', 130, new Date(2026, 7, 2, 8, 0)),
-            entryFor('dia', 82, new Date(2026, 7, 1, 8, 0)),
+            entryFor('c-sys', 130, new Date(2026, 7, 2, 8, 0)),
+            entryFor('c-dia', 82, new Date(2026, 7, 1, 8, 0)),
         ];
 
-        expect(latestHeadline(bloodPressureGroup(), entries, 'de')).toBeNull();
+        expect(latestHeadline(testBloodPressureGroup(), entries, 'de')).toBeNull();
     });
 
     test('a group with a roll-up component reads as that component', () => {
@@ -83,7 +69,7 @@ describe('latestHeadline', () => {
             entryFor('total', 432, date),
         ];
 
-        expect(latestHeadline(sleepGroup(), entries, 'de')).toBe('7:12 h');
+        expect(latestHeadline(testSleepGroup(), entries, 'de')).toBe('7:12 h');
     });
 });
 
@@ -117,15 +103,15 @@ describe("Test the CategoryLatestValue component", () => {
 
         // Arrange - unpaired halves: the time still shows, a value would lie
         (getLatestMeasurementEntries as Mock).mockResolvedValue([
-                entryFor('sys', 130, new Date()),
-                entryFor('dia', 82, new Date(2026, 6, 1)),
+                entryFor('c-sys', 130, new Date()),
+                entryFor('c-dia', 82, new Date(2026, 6, 1)),
             ]);
 
         // Act
-        renderComponent(bloodPressureGroup());
+        renderComponent(testBloodPressureGroup());
 
         // Assert
-        expect(getLatestMeasurementEntries).toHaveBeenCalledWith(['sys', 'dia']);
+        expect(getLatestMeasurementEntries).toHaveBeenCalledWith(['c-sys', 'c-dia']);
         expect(await screen.findByText(/heute|today/i)).toBeInTheDocument();
         expect(screen.queryByText(/mmHg/)).toBeNull();
     });
@@ -137,7 +123,7 @@ describe("Test the CategoryLatestValue component", () => {
         (getLatestMeasurementEntries as Mock).mockResolvedValue([entryFor('total', 432, new Date())]);
 
         // Act
-        renderComponent(sleepGroup());
+        renderComponent(testSleepGroup());
 
         // Assert
         expect(getLatestMeasurementEntries).toHaveBeenCalledWith(['total']);

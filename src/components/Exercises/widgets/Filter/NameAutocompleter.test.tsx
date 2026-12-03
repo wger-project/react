@@ -95,16 +95,6 @@ describe("Test the NameAutocompleter component", () => {
         expect(mockCallback).toHaveBeenCalledWith(searchResponse[0]);
     });
 
-    test('TuneIcon button is rendered in search box', async () => {
-
-        // Act
-        renderAutocompleter();
-
-        // Assert - TuneIcon button should be present
-        const filterButton = screen.getByLabelText('Toggle filters');
-        expect(filterButton).toBeInTheDocument();
-    });
-
     test('filter popup opens when TuneIcon is clicked', async () => {
         const user = userEvent.setup();
 

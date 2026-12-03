@@ -12,7 +12,8 @@ import { mockChartQueries } from "@/tests/chartQueries";
 import {
     TEST_MEASUREMENT_CATEGORY_1,
     TEST_MEASUREMENT_ENTRIES_1,
-    TEST_MEASUREMENT_SEED_1
+    TEST_MEASUREMENT_SEED_1,
+    testBloodPressureGroup,
 } from "@/tests/measurementsTestData";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { getTestQueryClient } from "@/tests/queryClient";
@@ -110,12 +111,7 @@ describe("Test the MeasurementCategoryDetail component", () => {
     });
 
     test('a group lists its readings, not the entries of one category', async () => {
-        const group = new MeasurementCategory('g-1', 'Blood pressure', 'mmHg', 'blood_pressure');
-        group.children = [
-            new MeasurementCategory('c-sys', 'Systolic', 'mmHg', 'blood_pressure_systolic', false, 'g-1', 0),
-            new MeasurementCategory('c-dia', 'Diastolic', 'mmHg', 'blood_pressure_diastolic', false, 'g-1', 1),
-        ];
-        (getMeasurementCategory as Mock).mockResolvedValue(group);
+        (getMeasurementCategory as Mock).mockResolvedValue(testBloodPressureGroup());
         const date = new Date(2023, 1, 1, 8, 0);
         (getGroupEntryPage as Mock).mockResolvedValue({
             entries: [

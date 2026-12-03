@@ -4,7 +4,6 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from "@testing-library/user-event";
 import { Day } from "@/components/Routines/models/Day";
 import { Slot } from "@/components/Routines/models/Slot";
-import { SlotEntry } from "@/components/Routines/models/SlotEntry";
 import { DayDetails, DayDragAndDropGrid, groupSlotsByExercise } from "@/components/Routines/widgets/DayDetails";
 import React from 'react';
 import { MemoryRouter } from "react-router-dom";
@@ -22,7 +21,7 @@ import { searchResponse } from "@/tests/exercises/searchResponse";
 import { testLanguages } from "@/tests/exerciseTestdata";
 import { getTestQueryClient } from "@/tests/queryClient";
 import { testProfileDataImperial, testProfileDataVerified } from "@/tests/userTestdata";
-import { testDayLegs, testRoutine1 } from "@/tests/workoutRoutinesTestData";
+import { makeTestSlot, testDayLegs, testRoutine1 } from "@/tests/workoutRoutinesTestData";
 import type { Mock } from 'vitest';
 
 vi.mock("@/components/Exercises/api/exerciseTranslation");
@@ -44,36 +43,10 @@ const keyCodes = { space: 32, arrowRight: 39, arrowDown: 40 };
 // The edit hooks call the api through Array.map, which passes index and array along
 const firstArgs = (fn: unknown) => (fn as Mock).mock.calls.map(call => call[0]);
 
-const makeSlot = (id: number, exerciseId: number) => new Slot({
-    id, dayId: 1, order: id, comment: '', config: null,
-    entries: [
-        new SlotEntry({
-            id, slotId: id, exerciseId,
-            repetitionUnitId: 1, repetitionRounding: 1,
-            weightUnitId: 1, weightRounding: 1,
-            order: 1, comment: '', type: 'normal', config: null,
-        })
-    ]
-});
-
-const makeEmptySlot = (id: number) => new Slot({
-    id, dayId: 1, order: id, comment: '', config: null, entries: []
-});
-
-const makeSupersetSlot = (id: number, exerciseIds: number[]) => new Slot({
-    id, dayId: 1, order: id, comment: '', config: null,
-    entries: exerciseIds.map((exId, i) => new SlotEntry({
-        id: id * 100 + i, slotId: id, exerciseId: exId,
-        repetitionUnitId: 1, repetitionRounding: 1,
-        weightUnitId: 1, weightRounding: 1,
-        order: i + 1, comment: '', type: 'normal', config: null,
-    }))
-});
-
 describe("groupSlotsByExercise", () => {
 
     test('groups consecutive slots with the same exercise', () => {
-        const slots = [makeSlot(1, 10), makeSlot(2, 10), makeSlot(3, 10)];
+        const slots = [makeTestSlot(1, [10]), makeTestSlot(2, [10]), makeTestSlot(3, [10])];
         const groups = groupSlotsByExercise(slots);
 
         expect(groups).toHaveLength(1);
@@ -82,7 +55,7 @@ describe("groupSlotsByExercise", () => {
     });
 
     test('does not group non-consecutive slots with the same exercise', () => {
-        const slots = [makeSlot(1, 10), makeSlot(2, 20), makeSlot(3, 10)];
+        const slots = [makeTestSlot(1, [10]), makeTestSlot(2, [20]), makeTestSlot(3, [10])];
         const groups = groupSlotsByExercise(slots);
 
         expect(groups).toHaveLength(3);
@@ -92,7 +65,7 @@ describe("groupSlotsByExercise", () => {
     });
 
     test('does not group superset slots (multiple entries)', () => {
-        const slots = [makeSupersetSlot(1, [10, 20]), makeSlot(2, 10)];
+        const slots = [makeTestSlot(1, [10, 20]), makeTestSlot(2, [10])];
         const groups = groupSlotsByExercise(slots);
 
         expect(groups).toHaveLength(2);
@@ -101,7 +74,7 @@ describe("groupSlotsByExercise", () => {
     });
 
     test('does not group empty slots', () => {
-        const slots = [makeEmptySlot(1), makeEmptySlot(2)];
+        const slots = [makeTestSlot(1, []), makeTestSlot(2, [])];
         const groups = groupSlotsByExercise(slots);
 
         expect(groups).toHaveLength(2);
@@ -109,11 +82,11 @@ describe("groupSlotsByExercise", () => {
 
     test('handles mixed slots correctly', () => {
         const slots = [
-            makeSlot(1, 10),
-            makeSlot(2, 10),
-            makeSupersetSlot(3, [10, 20]),
-            makeSlot(4, 30),
-            makeSlot(5, 30),
+            makeTestSlot(1, [10]),
+            makeTestSlot(2, [10]),
+            makeTestSlot(3, [10, 20]),
+            makeTestSlot(4, [30]),
+            makeTestSlot(5, [30]),
         ];
         const groups = groupSlotsByExercise(slots);
 
@@ -124,7 +97,7 @@ describe("groupSlotsByExercise", () => {
     });
 
     test('preserves original indices', () => {
-        const slots = [makeSlot(1, 10), makeSlot(2, 20), makeSlot(3, 20)];
+        const slots = [makeTestSlot(1, [10]), makeTestSlot(2, [20]), makeTestSlot(3, [20])];
         const groups = groupSlotsByExercise(slots);
 
         expect(groups[1].slots[0].originalIndex).toBe(1);
@@ -499,7 +472,7 @@ describe("DayDetails component", () => {
     });
 
     describe('picking the exercise of an empty slot', () => {
-        const dayWithEmptySlot = Day.clone(testDayLegs, { slots: [makeEmptySlot(42)] });
+        const dayWithEmptySlot = Day.clone(testDayLegs, { slots: [makeTestSlot(42, [])] });
 
         beforeEach(() => {
             localStorage.clear();

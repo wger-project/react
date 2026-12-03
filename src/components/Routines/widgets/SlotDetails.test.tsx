@@ -14,9 +14,9 @@ import { deleteSlotEntry, editSlotEntry } from "@/components/Routines/api/slotEn
 import { searchResponse } from "@/tests/exercises/searchResponse";
 import { getRoutineRepUnits, getRoutineWeightUnits } from "@/components/Routines/api/workoutUnits";
 import { getProfile } from "@/components/User/api/profile";
-import { testExerciseCurls, testLanguages } from "@/tests/exerciseTestdata";
+import { testExerciseBenchPress, testExerciseCurls, testLanguages } from "@/tests/exerciseTestdata";
 import { testProfileDataVerified } from "@/tests/userTestdata";
-import { testRepUnit1, testWeightUnit1 } from "@/tests/workoutRoutinesTestData";
+import { makeTestSlot, testDayLegs, testRepUnit1, testWeightUnit1 } from "@/tests/workoutRoutinesTestData";
 import type { Mock } from "vitest";
 
 let queryClient: QueryClient;
@@ -44,31 +44,9 @@ vi.mock(import('@/core/lib/consts'), async importOriginal => ({
 
 describe('SlotDetails Component', () => {
 
-    const slotEntry = new SlotEntry(
-            {
-                id: 1,
-                slotId: 1,
-                exerciseId: testExerciseCurls.id!,
-                exercise: testExerciseCurls,
-                repetitionUnitId: 1,
-                repetitionRounding: 1,
-                weightUnitId: 1,
-                weightRounding: 1,
-                order: 1,
-                comment: 'test',
-                type: 'normal',
-                config: null
-            }
-        )
-    ;
-    const testSlot = new Slot({
-        id: 1,
-        dayId: 2,
-        order: 3,
-        comment: '',
-        config: null,
-        entries: [slotEntry]
-    });
+    // Benchpress, without progression rules
+    const testSlot = testDayLegs.slots[1];
+    const slotEntry = testSlot.entries[0];
 
     test('renders only sets, weight, and reps fields in simpleMode', () => {
         render(
@@ -120,7 +98,7 @@ describe('SlotDetails Component', () => {
 
         expect(screen.getByTestId('EditIcon')).toBeInTheDocument();
         expect(screen.getByTestId('DeleteOutlinedIcon')).toBeInTheDocument();
-        expect(screen.getByText('Curls')).toBeInTheDocument();
+        expect(screen.getByText('Benchpress')).toBeInTheDocument();
     });
 
     test('hides edit/delete icons and exercise name when isGrouped', () => {
@@ -138,11 +116,11 @@ describe('SlotDetails Component', () => {
         // Edit/delete icons and exercise name should be hidden
         expect(screen.queryByTestId('EditIcon')).not.toBeInTheDocument();
         expect(screen.queryByTestId('DeleteOutlinedIcon')).not.toBeInTheDocument();
-        expect(screen.queryByText('Curls')).not.toBeInTheDocument();
+        expect(screen.queryByText('Benchpress')).not.toBeInTheDocument();
     });
 
     test('an empty slot shows the hint to add an exercise', () => {
-        const emptySlot = new Slot({ id: 1, dayId: 2, order: 3, comment: '', config: null, entries: [] });
+        const emptySlot = makeTestSlot(1, []);
         render(
             <QueryClientProvider client={queryClient}>
                 <SlotDetails slot={emptySlot} routineId={1} simpleMode={true} />
@@ -160,7 +138,7 @@ describe('SlotDetails Component', () => {
             </QueryClientProvider>
         );
 
-        expect(screen.getByText('Curls')).toBeInTheDocument();
+        expect(screen.getByText('Benchpress')).toBeInTheDocument();
         expect(screen.queryByText('routines.setHasNoExercises')).not.toBeInTheDocument();
     });
 
@@ -223,7 +201,7 @@ describe('SlotDetails Component', () => {
         expect(saved.id).toBe(1);
         expect(saved.exerciseId).toBe(searchResponse[0].id);
         // The entry from the props is left alone
-        expect(slotEntry.exerciseId).toBe(testExerciseCurls.id);
+        expect(slotEntry.exerciseId).toBe(testExerciseBenchPress.id);
         expect(screen.queryByTestId('autocomplete')).not.toBeInTheDocument();
     });
 });

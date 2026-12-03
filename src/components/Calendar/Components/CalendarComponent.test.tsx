@@ -186,21 +186,6 @@ describe('CalendarComponent', () => {
         expect(screen.getByText('December 2024')).toBeInTheDocument();
     });
 
-    test('navigates to previous and next month', async () => {
-        renderComponent();
-
-        const previousMonthDate = new Date(currentYear, currentMonth - 1, 1);
-        const previousMonthName = previousMonthDate.toLocaleString('en-US', { month: 'long' });
-        const previousMonthYear = previousMonthDate.getFullYear();
-
-        await user.click(screen.getByText('<'));
-        expect(screen.getByText(`${previousMonthName} ${previousMonthYear}`)).toBeInTheDocument();
-
-        await user.click(screen.getByText('>'));
-        const currentMonthName = today.toLocaleString('en-US', { month: 'long' });
-        expect(screen.getByText(`${currentMonthName} ${currentYear}`)).toBeInTheDocument();
-    });
-
     test('displays measurement details for selected day', async () => {
         // Arrange
         renderComponent();

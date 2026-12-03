@@ -17,6 +17,7 @@ import { ChartPoint, PlanPeriod } from "@/components/Measurements/charts/series"
 import { MeasurementBucket } from "@/components/Measurements/models/Bucket";
 import { MeasurementCategory } from "@/components/Measurements/models/Category";
 import { MeasurementEntry } from "@/components/Measurements/models/Entry";
+import { testBloodPressureGroup, testSleepGroup } from "@/tests/measurementsTestData";
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 const entry = (date: Date, value: number, extraData: Record<string, unknown> = {}) =>
@@ -403,15 +404,6 @@ describe('bucketLevelFor', () => {
 });
 
 describe('chartQueryFor', () => {
-    const group = (metricType: 'blood_pressure' | 'sleep', childType: 'blood_pressure_systolic' | 'sleep_total') => {
-        const parent = new MeasurementCategory('g-1', 'Group', '', metricType);
-        parent.children = [
-            new MeasurementCategory('c-1', 'One', '', childType, false, 'g-1'),
-            new MeasurementCategory('c-2', 'Two', '', childType, false, 'g-1'),
-        ];
-        return parent;
-    };
-
     test('a single category asks for itself at the level of its chart', () => {
         const category = new MeasurementCategory('c-1', 'Biceps', 'cm', 'custom', false, null, 0, 'delta');
 
@@ -419,12 +411,12 @@ describe('chartQueryFor', () => {
     });
 
     test('a group asks for its components in one call', () => {
-        expect(chartQueryFor(group('blood_pressure', 'blood_pressure_systolic'), 'all'))
-            .toEqual({ ids: ['c-1', 'c-2'], level: 'auto', filters: {} });
+        expect(chartQueryFor(testBloodPressureGroup(), 'all'))
+            .toEqual({ ids: ['c-sys', 'c-dia'], level: 'auto', filters: {} });
     });
 
     test('a summed group reads daily totals', () => {
-        expect(chartQueryFor(group('sleep', 'sleep_total'), 'all').level).toBe('day');
+        expect(chartQueryFor(testSleepGroup(), 'all').level).toBe('day');
     });
 
     test('a range limits the read', () => {

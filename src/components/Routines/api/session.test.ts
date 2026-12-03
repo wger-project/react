@@ -3,6 +3,7 @@ import * as exerciseService from "@/components/Exercises/api/exercise";
 import { addSession, deleteSession, editSession, getSessions, searchSessions } from "@/components/Routines/api/session";
 import { WorkoutSession } from "@/components/Routines/models/WorkoutSession";
 import { testExerciseBenchPress, testExerciseSquats } from "@/tests/exerciseTestdata";
+import { responseRoutineLogData, responseRoutineLogs } from "@/tests/workoutRoutinesTestData";
 import axios from "axios";
 import type { Mock } from 'vitest';
 
@@ -22,77 +23,23 @@ describe("Session service tests", () => {
 
     test('Loads sessions with associated logs and exercises', async () => {
         // Arrange
-        (axios.get as Mock).mockImplementationOnce(() => {
-            return Promise.resolve({
-                data: {
-                    count: 2,
-                    next: null,
-                    previous: null,
-                    results: [
-                        {
-                            "id": LOG_UUID_1,
-                            "date": "2025-08-07T00:00:00+02:00",
-                            "session": SESSION_UUID,
-                            "routine": 39764,
-                            "iteration": 1,
-                            "slot_entry": 316691,
-                            "next_log": null,
-                            "exercise": 345,
-                            "repetitions_unit": 1,
-                            "repetitions": "2.00",
-                            "repetitions_target": "1.00",
-                            "weight_unit": 1,
-                            "weight": "33.00",
-                            "weight_target": null,
-                            "rir": "0.5",
-                            "rir_target": null,
-                            "rest": 167,
-                            "rest_target": null
-                        },
-                        {
-                            "id": LOG_UUID_2,
-                            "date": "2025-08-07T00:00:00+02:00",
-                            "session": SESSION_UUID,
-                            "routine": 39764,
-                            "iteration": 1,
-                            "slot_entry": 316693,
-                            "next_log": null,
-                            "exercise": 2,
-                            "repetitions_unit": 1,
-                            "repetitions": "2.00",
-                            "repetitions_target": "3.00",
-                            "weight_unit": 1,
-                            "weight": "46.00",
-                            "weight_target": null,
-                            "rir": "1.0",
-                            "rir_target": null,
-                            "rest": 178,
-                            "rest_target": null
-                        },
-                    ]
-                }
-            });
+        const [log1, log2] = responseRoutineLogs.results;
+        (axios.get as Mock).mockResolvedValueOnce({
+            data: {
+                ...responseRoutineLogs,
+                results: [
+                    { ...log1, id: LOG_UUID_1, session: SESSION_UUID },
+                    { ...log2, id: LOG_UUID_2, session: SESSION_UUID, exercise: 2 },
+                ],
+            }
         });
-
-        (axios.get as Mock).mockImplementationOnce(() => {
-            return Promise.resolve({
-                data: {
-                    count: 1,
-                    next: null,
-                    previous: null,
-                    results: [
-                        {
-                            "id": SESSION_UUID,
-                            "routine": 39764,
-                            "day": null,
-                            "notes": null,
-                            "impression": "3",
-                            "datetime_start": "2025-08-07T20:10:58+02:00",
-                            "datetime_end": "2025-08-07T23:28:21+02:00"
-                        },
-                    ]
-                }
-            });
+        (axios.get as Mock).mockResolvedValueOnce({
+            data: {
+                count: 1,
+                next: null,
+                previous: null,
+                results: [{ ...responseRoutineLogData[0].session, id: SESSION_UUID, day: null }],
+            }
         });
 
         (exerciseService.getExercisesByIds as Mock).mockResolvedValue([testExerciseSquats, testExerciseBenchPress]);
@@ -103,6 +50,7 @@ describe("Session service tests", () => {
         // Assert
         expect(sessions).toHaveLength(1);
         expect(sessions[0].id).toBe(SESSION_UUID);
+        expect(sessions[0].dayId).toBeNull();
         expect(sessions[0].logs).toHaveLength(2);
         expect(sessions[0].logs[0].exerciseId).toBe(345);
         expect(sessions[0].logs[0].exerciseObj).toBeDefined();

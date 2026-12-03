@@ -2,10 +2,10 @@ import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from '@testing-library/react';
 import { TrophiesCard } from "@/components/Dashboard/TrophiesCard";
-import { Trophy, UserTrophy } from "@/components/Trophies";
+import { UserTrophy } from "@/components/Trophies";
 import { getUserTrophies } from "@/components/Trophies/api/userTrophies";
 import { getTestQueryClient } from "@/tests/queryClient";
-import { testTrophies, testUserTrophies } from "@/tests/trophies/trophiesTestData";
+import { testTrophies, testUserTrophies, testUserTrophyPr } from "@/tests/trophies/trophiesTestData";
 import type { Mock } from 'vitest';
 
 let queryClient: QueryClient;
@@ -39,23 +39,7 @@ describe("test the TrophiesCard component", () => {
 
             // Arrange
             // PR trophies have their own treatment and must not show up here
-            const prTrophy = new UserTrophy({
-                id: 999,
-                isNotified: true,
-                trophy: new Trophy({
-                    id: 999,
-                    type: 'pr',
-                    isHidden: false,
-                    uuid: 'trophy-999',
-                    name: 'New bench press record',
-                    description: 'A new personal record',
-                    image: 'https://example.com/images/pr.png',
-                    isProgressive: false,
-                }),
-                earnedAt: new Date('2025-12-19T10:00:00Z'),
-                progress: 100,
-            });
-            (getUserTrophies as Mock).mockResolvedValue([...testUserTrophies(), prTrophy]);
+            (getUserTrophies as Mock).mockResolvedValue([...testUserTrophies(), testUserTrophyPr()]);
 
             // Act
             render(
@@ -72,23 +56,7 @@ describe("test the TrophiesCard component", () => {
         test('shows the empty card when the user only has PR trophies', async () => {
 
             // Arrange
-            const prTrophy = new UserTrophy({
-                id: 999,
-                isNotified: true,
-                trophy: new Trophy({
-                    id: 999,
-                    type: 'pr',
-                    isHidden: false,
-                    uuid: 'trophy-999',
-                    name: 'New bench press record',
-                    description: 'A new personal record',
-                    image: 'https://example.com/images/pr.png',
-                    isProgressive: false,
-                }),
-                earnedAt: new Date('2025-12-19T10:00:00Z'),
-                progress: 100,
-            });
-            (getUserTrophies as Mock).mockResolvedValue([prTrophy]);
+            (getUserTrophies as Mock).mockResolvedValue([testUserTrophyPr()]);
 
             // Act
             render(

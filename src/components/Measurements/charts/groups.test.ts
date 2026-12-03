@@ -10,9 +10,10 @@ import {
     stackableComponents,
 } from "@/components/Measurements/charts/groups";
 import { ChartPoint } from "@/components/Measurements/charts/series";
-import { MeasurementCategory, MetricType } from "@/components/Measurements/models/Category";
+import { MeasurementCategory } from "@/components/Measurements/models/Category";
 import { MeasurementEntry } from "@/components/Measurements/models/Entry";
 import { bucketsFor, CategorySeed } from "@/tests/chartQueries";
+import { testBloodPressureGroup, testSleepGroup } from "@/tests/measurementsTestData";
 import { describe, expect, test } from 'vitest';
 
 const point = (date: Date, value: number): ChartPoint => ({ date: date.getTime(), value: value });
@@ -29,9 +30,8 @@ const groupPoints = (seeded: SeededGroup) =>
 describe('groups', () => {
 
     const bloodPressure = (readings: [Date, number, number | null][]): SeededGroup => {
-        const group = new MeasurementCategory('g-1', 'Blood pressure', 'mmHg', 'blood_pressure');
-        const systolic = new MeasurementCategory('c-sys', 'Systolic', 'mmHg', 'custom', false, 'g-1', 0);
-        const diastolic = new MeasurementCategory('c-dia', 'Diastolic', 'mmHg', 'custom', false, 'g-1', 1);
+        const group = testBloodPressureGroup();
+        const [systolic, diastolic] = group.children;
         const systolicEntries: MeasurementEntry[] = [];
         const diastolicEntries: MeasurementEntry[] = [];
 
@@ -41,7 +41,6 @@ describe('groups', () => {
                 diastolicEntries.push(new MeasurementEntry(null, 'c-dia', date, low, ''));
             }
         }
-        group.children = [systolic, diastolic];
 
         return {
             group: group,
@@ -142,15 +141,6 @@ describe('groups', () => {
 
 describe('groupReadings', () => {
 
-    const group = () => {
-        const bloodPressure = new MeasurementCategory('g-1', 'Blood pressure', 'mmHg', 'blood_pressure');
-        bloodPressure.children = [
-            new MeasurementCategory('c-sys', 'Systolic', 'mmHg', 'blood_pressure_systolic', false, 'g-1', 0),
-            new MeasurementCategory('c-dia', 'Diastolic', 'mmHg', 'blood_pressure_diastolic', false, 'g-1', 1),
-        ];
-        return bloodPressure;
-    };
-
     /** The entries of one reading, newest first as the API returns them */
     const reading = (date: Date, high: number, low: number | null) => [
         new MeasurementEntry('e-sys', 'c-sys', date, high, ''),
@@ -158,7 +148,7 @@ describe('groupReadings', () => {
     ];
 
     test('pairs the components sharing a timestamp into one reading', () => {
-        const readings = groupReadings(group(), reading(day(1, 8), 120, 80));
+        const readings = groupReadings(testBloodPressureGroup(), reading(day(1, 8), 120, 80));
 
         expect(readings).toHaveLength(1);
         expect(readings[0].date).toEqual(day(1, 8));
@@ -166,13 +156,13 @@ describe('groupReadings', () => {
     });
 
     test('keeps a reading only some components reported', () => {
-        const readings = groupReadings(group(), reading(day(1, 8), 120, null));
+        const readings = groupReadings(testBloodPressureGroup(), reading(day(1, 8), 120, null));
 
         expect([...readings[0].values]).toEqual([['c-sys', 120]]);
     });
 
     test('returns the readings newest first', () => {
-        const readings = groupReadings(group(), [
+        const readings = groupReadings(testBloodPressureGroup(), [
             ...reading(day(1, 8), 120, 80),
             ...reading(day(3, 8), 130, 90),
         ]);
@@ -183,7 +173,7 @@ describe('groupReadings', () => {
     test('ignores entries of a category that is not a component', () => {
         const stray = new MeasurementEntry('e-x', 'c-other', day(1, 8), 42, '');
 
-        expect(groupReadings(group(), [stray])).toEqual([]);
+        expect(groupReadings(testBloodPressureGroup(), [stray])).toEqual([]);
     });
 
     test('reads the values through the unit helper', () => {
@@ -197,15 +187,6 @@ describe('groupReadings', () => {
 
 describe('groupReadingPage', () => {
 
-    const group = () => {
-        const bloodPressure = new MeasurementCategory('g-1', 'Blood pressure', 'mmHg', 'blood_pressure');
-        bloodPressure.children = [
-            new MeasurementCategory('c-sys', 'Systolic', 'mmHg', 'blood_pressure_systolic', false, 'g-1', 0),
-            new MeasurementCategory('c-dia', 'Diastolic', 'mmHg', 'blood_pressure_diastolic', false, 'g-1', 1),
-        ];
-        return bloodPressure;
-    };
-
     /** [count] complete readings, newest first */
     const entriesFor = (count: number) => {
         const entries: MeasurementEntry[] = [];
@@ -217,28 +198,28 @@ describe('groupReadingPage', () => {
     };
 
     test('hands over what it was given when the page was not truncated', () => {
-        const page = groupReadingPage(group(), entriesFor(3), 10, false);
+        const page = groupReadingPage(testBloodPressureGroup(), entriesFor(3), 10, false);
 
         expect(page.readings).toHaveLength(3);
         expect(page.hasMore).toBe(false);
     });
 
     test('drops the oldest reading of a truncated page, it may be missing components', () => {
-        const page = groupReadingPage(group(), entriesFor(3), 10, true);
+        const page = groupReadingPage(testBloodPressureGroup(), entriesFor(3), 10, true);
 
         expect(page.readings.map(r => r.date)).toEqual([day(3), day(2)]);
         expect(page.hasMore).toBe(true);
     });
 
     test('cuts at the page size, and says there is more', () => {
-        const page = groupReadingPage(group(), entriesFor(5), 2, false);
+        const page = groupReadingPage(testBloodPressureGroup(), entriesFor(5), 2, false);
 
         expect(page.readings.map(r => r.date)).toEqual([day(5), day(4)]);
         expect(page.hasMore).toBe(true);
     });
 
     test('keeps a page holding a single timestamp, there is nothing to drop it for', () => {
-        const page = groupReadingPage(group(), entriesFor(1), 10, true);
+        const page = groupReadingPage(testBloodPressureGroup(), entriesFor(1), 10, true);
 
         expect(page.readings).toHaveLength(1);
         expect(page.hasMore).toBe(true);
@@ -248,26 +229,20 @@ describe('groupReadingPage', () => {
 describe('sleep group', () => {
     /** A sleep group: the total plus two stages, all on the same night */
     const sleep = (withStages: boolean = true): SeededGroup => {
-        const group = new MeasurementCategory('g-s', 'Sleep', 'min', 'sleep');
-        const child = (
-            id: string,
-            name: string,
-            type: MetricType,
-            order: number,
-            value: number | null,
-        ): CategorySeed => ({
-            category: new MeasurementCategory(id, name, 'min', type, false, 'g-s', order),
+        const group = testSleepGroup();
+        const [total, deep, rem] = group.children;
+        const seed = (category: MeasurementCategory, value: number | null): CategorySeed => ({
+            category: category,
             entries: value === null
                 ? []
-                : [new MeasurementEntry(`e-${id}`, id, day(2), value, '')],
+                : [new MeasurementEntry(`e-${category.id}`, category.id!, day(2), value, '')],
         });
 
         const seeds = [
-            child('total', 'Total sleep', 'sleep_total', 0, 480),
-            child('deep', 'Deep sleep', 'sleep_deep', 1, withStages ? 90 : null),
-            child('rem', 'REM sleep', 'sleep_rem', 2, withStages ? 60 : null),
+            seed(total, 480),
+            seed(deep, withStages ? 90 : null),
+            seed(rem, withStages ? 60 : null),
         ];
-        group.children = seeds.map(seed => seed.category);
 
         return { group: group, seeds: seeds };
     };

@@ -52,3 +52,24 @@ export const TEST_MEASUREMENT_SEED_2 = {
     category: TEST_MEASUREMENT_CATEGORY_2,
     entries: TEST_MEASUREMENT_ENTRIES_2,
 };
+
+/** A blood pressure group with its two components, a fresh copy per call */
+export const testBloodPressureGroup = () => {
+    const group = new MeasurementCategory('g-1', 'Blood pressure', 'mmHg', 'blood_pressure');
+    group.children = [
+        new MeasurementCategory('c-sys', 'Systolic', 'mmHg', 'blood_pressure_systolic', false, 'g-1', 0),
+        new MeasurementCategory('c-dia', 'Diastolic', 'mmHg', 'blood_pressure_diastolic', false, 'g-1', 1),
+    ];
+    return group;
+};
+
+/** A sleep group: the total plus two stages, a fresh copy per call */
+export const testSleepGroup = () => {
+    const group = new MeasurementCategory('g-s', 'Sleep', 'min', 'sleep');
+    group.children = [
+        new MeasurementCategory('total', 'Total sleep', 'min', 'sleep_total', false, 'g-s', 0),
+        new MeasurementCategory('deep', 'Deep sleep', 'min', 'sleep_deep', false, 'g-s', 1),
+        new MeasurementCategory('rem', 'REM sleep', 'min', 'sleep_rem', false, 'g-s', 2),
+    ];
+    return group;
+};

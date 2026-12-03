@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { MeasurementCategory } from "@/components/Measurements/models/Category";
 import { MeasurementEntry } from "@/components/Measurements/models/Entry";
 import { getGroupEntryPage } from "@/components/Measurements/api/measurements";
 import { GroupReadingsGrid } from "@/components/Measurements/widgets/GroupReadingsGrid";
 import { PAGINATION_OPTIONS } from "@/core/lib/consts";
+import { testBloodPressureGroup } from "@/tests/measurementsTestData";
 import { getTestQueryClient } from "@/tests/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { ChartRange } from "@/components/Measurements/charts/range";
@@ -14,15 +14,6 @@ import { MemoryRouter } from "react-router-dom";
 import type { Mock } from 'vitest';
 
 vi.mock("@/components/Measurements/api/measurements");
-
-const bloodPressure = () => {
-    const group = new MeasurementCategory('g-1', 'Blood pressure', 'mmHg', 'blood_pressure');
-    group.children = [
-        new MeasurementCategory('c-sys', 'Systolic', 'mmHg', 'blood_pressure_systolic', false, 'g-1', 0),
-        new MeasurementCategory('c-dia', 'Diastolic', 'mmHg', 'blood_pressure_diastolic', false, 'g-1', 1),
-    ];
-    return group;
-};
 
 const reading = (date: Date, high: number, low: number) => [
     new MeasurementEntry('e-sys', 'c-sys', date, high, ''),
@@ -50,7 +41,7 @@ const mockPages = (pages: MeasurementEntry[][]) => {
 const renderGrid = (range: ChartRange = 'lastMonth') => render(
     <QueryClientProvider client={getTestQueryClient()}>
         <MemoryRouter>
-            <GroupReadingsGrid group={bloodPressure()} range={range} />
+            <GroupReadingsGrid group={testBloodPressureGroup()} range={range} />
         </MemoryRouter>
     </QueryClientProvider>
 );

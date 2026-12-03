@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from 'vitest';
 import { MeasurementCategory } from "@/components/Measurements/models/Category";
 import { AddMeasurementEntryFab } from "@/components/Measurements/widgets/fab";
-import { TEST_MEASUREMENT_CATEGORY_1 } from "@/tests/measurementsTestData";
+import { TEST_MEASUREMENT_CATEGORY_1, testBloodPressureGroup } from "@/tests/measurementsTestData";
 import { getTestQueryClient } from "@/tests/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from '@testing-library/react';
@@ -38,12 +38,7 @@ describe('AddMeasurementEntryFab', () => {
 
     test('a group opens the form with one value per component', async () => {
         const user = userEvent.setup();
-        const group = new MeasurementCategory('g-1', 'Blood pressure', 'mmHg', 'blood_pressure');
-        group.children = [
-            new MeasurementCategory('c-sys', 'Systolic', 'mmHg', 'blood_pressure_systolic', false, 'g-1'),
-            new MeasurementCategory('c-dia', 'Diastolic', 'mmHg', 'blood_pressure_diastolic', false, 'g-1'),
-        ];
-        renderFab(group);
+        renderFab(testBloodPressureGroup());
 
         await user.click(screen.getByRole('button', { name: 'add' }));
 

@@ -5,8 +5,9 @@ import userEvent from "@testing-library/user-event";
 import { getMeasurementBuckets, getMeasurementValueCounts } from "@/components/Measurements/api/measurements";
 import { CategorySeed, mockChartQueries } from "@/tests/chartQueries";
 import { hoverChart } from "@/tests/charts";
+import { testBloodPressureGroup, testSleepGroup } from "@/tests/measurementsTestData";
 import { getTestQueryClient } from "@/tests/queryClient";
-import { MeasurementCategory, MetricType } from "@/components/Measurements/models/Category";
+import { MeasurementCategory } from "@/components/Measurements/models/Category";
 import { MeasurementEntry } from "@/components/Measurements/models/Entry";
 import { MeasurementChart } from "@/components/Measurements/widgets/MeasurementChart";
 import React from 'react';
@@ -78,10 +79,8 @@ describe('MeasurementChart', () => {
     });
 
     test('draws the readings of a two-component group as range bars', async () => {
-        const group = new MeasurementCategory('g-1', 'Blood pressure', 'mmHg');
-        const systolic = new MeasurementCategory('c-sys', 'Systolic', 'mmHg', 'blood_pressure', false, 'g-1');
-        const diastolic = new MeasurementCategory('c-dia', 'Diastolic', 'mmHg', 'blood_pressure', false, 'g-1');
-        group.children = [systolic, diastolic];
+        const group = testBloodPressureGroup();
+        const [systolic, diastolic] = group.children;
 
         const { container } = renderChart(<MeasurementChart category={group} range="all" />, [
             seed(group),
@@ -102,10 +101,8 @@ describe('MeasurementChart', () => {
     });
 
     test('draws a group whose readings do not pair up as a line per component', async () => {
-        const group = new MeasurementCategory('g-1', 'Blood pressure', 'mmHg');
-        const systolic = new MeasurementCategory('c-sys', 'Systolic', 'mmHg', 'blood_pressure', false, 'g-1');
-        const diastolic = new MeasurementCategory('c-dia', 'Diastolic', 'mmHg', 'blood_pressure', false, 'g-1');
-        group.children = [systolic, diastolic];
+        const group = testBloodPressureGroup();
+        const [systolic, diastolic] = group.children;
 
         const { container } = renderChart(<MeasurementChart category={group} range="all" />, [
             seed(group),
@@ -363,17 +360,13 @@ describe('MeasurementChart', () => {
     });
 
     test('stacks the stages of a sleep group into one bar per night', async () => {
-        const group = new MeasurementCategory('g-s', 'Sleep', 'min', 'sleep');
-        const stage = (id: string, name: string, type: MetricType, value: number) => seed(
-            new MeasurementCategory(id, name, 'min', type, false, 'g-s'),
-            [new MeasurementEntry(`d-${id}`, id, new Date(2023, 1, 2), value, '')],
+        const group = testSleepGroup();
+        const [total, deep, rem] = group.children;
+        const stage = (category: MeasurementCategory, value: number) => seed(
+            category,
+            [new MeasurementEntry(`d-${category.id}`, category.id!, new Date(2023, 1, 2), value, '')],
         );
-        const stages = [
-            stage('total', 'Total sleep', 'sleep_total', 480),
-            stage('deep', 'Deep sleep', 'sleep_deep', 90),
-            stage('rem', 'REM sleep', 'sleep_rem', 60),
-        ];
-        group.children = stages.map(stage => stage.category);
+        const stages = [stage(total, 480), stage(deep, 90), stage(rem, 60)];
 
         const { container } = renderChart(<MeasurementChart category={group} range="all" />, [seed(group), ...stages]);
 

@@ -9,7 +9,11 @@ import type { Mock } from 'vitest';
 import { MeasurementCategory } from "@/components/Measurements/models/Category";
 import { EntryForm, GroupEntryForm } from "@/components/Measurements/widgets/EntryForm";
 import i18n from "i18next";
-import { TEST_MEASUREMENT_CATEGORY_1, TEST_MEASUREMENT_ENTRIES_1 } from "@/tests/measurementsTestData";
+import {
+    TEST_MEASUREMENT_CATEGORY_1,
+    TEST_MEASUREMENT_ENTRIES_1,
+    testBloodPressureGroup,
+} from "@/tests/measurementsTestData";
 
 vi.mock("@/components/Measurements/api/bodyWeight");
 
@@ -214,12 +218,6 @@ describe("Test the EntryForm component", () => {
 });
 
 describe("Test the GroupEntryForm component", () => {
-    const group = new MeasurementCategory('g-1', 'Blood pressure', 'mmHg', 'blood_pressure');
-    group.children = [
-        new MeasurementCategory('c-sys', 'Systolic', 'mmHg', 'blood_pressure_systolic', false, 'g-1'),
-        new MeasurementCategory('c-dia', 'Diastolic', 'mmHg', 'blood_pressure_diastolic', false, 'g-1'),
-    ];
-
     beforeEach(() => {
         (addMeasurementEntry as Mock).mockImplementation(async (entry: MeasurementEntry) => entry);
     });
@@ -227,7 +225,7 @@ describe("Test the GroupEntryForm component", () => {
     test('renders one value field per child', () => {
         render(
             <QueryClientProvider client={getTestQueryClient()}>
-                <GroupEntryForm group={group} />
+                <GroupEntryForm group={testBloodPressureGroup()} />
             </QueryClientProvider>
         );
 
@@ -239,7 +237,7 @@ describe("Test the GroupEntryForm component", () => {
         const user = userEvent.setup();
         render(
             <QueryClientProvider client={getTestQueryClient()}>
-                <GroupEntryForm group={group} />
+                <GroupEntryForm group={testBloodPressureGroup()} />
             </QueryClientProvider>
         );
 
@@ -257,7 +255,7 @@ describe("Test the GroupEntryForm component", () => {
         const user = userEvent.setup();
         render(
             <QueryClientProvider client={getTestQueryClient()}>
-                <GroupEntryForm group={group} />
+                <GroupEntryForm group={testBloodPressureGroup()} />
             </QueryClientProvider>
         );
 

@@ -9,7 +9,8 @@ import { TEST_MEAL_ITEM_1, TEST_WEIGHT_UNIT_SLICE } from "@/tests/nutritionTestd
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { getTestQueryClient } from "@/tests/queryClient";
 import { render, screen, waitFor, within } from "@testing-library/react";
-import userEvent, { UserEvent } from "@testing-library/user-event";
+import userEvent from "@testing-library/user-event";
+import { fillInEntry } from "./testHelpers";
 import type { Mock } from 'vitest';
 
 vi.mock('@/components/Nutrition/api/mealItem');
@@ -19,28 +20,6 @@ vi.mock(import('@/core/lib/consts'), async importOriginal => ({
     // the literal type of the real one is 400
     DEBOUNCE_SEARCH: 5 as 400,
 }));
-
-async function fillInEntry(user: UserEvent, ingredientName: string, amount: string = '120') {
-    // An already selected ingredient is shown instead of the search
-    const clearButton = screen.queryByRole('button', { name: 'nutrition.changeIngredient' });
-    if (clearButton !== null) {
-        await user.click(clearButton);
-    }
-
-    const autocomplete = screen.getByTestId('autocomplete');
-    const input = within(autocomplete).getByRole('combobox');
-    await user.click(autocomplete);
-    await user.type(input, 'Bagu');
-
-    // Wait for the debounced search results, then pick one by name
-    await user.click(await screen.findByText(ingredientName));
-
-    const amountInput = screen.getByLabelText('amount');
-    await user.clear(amountInput);
-    await user.type(amountInput, amount);
-    const submitButton = screen.getByRole('button', { name: 'submit' });
-    await user.click(submitButton);
-}
 
 describe('Test the MealItemForm component', () => {
     let queryClient: QueryClient;

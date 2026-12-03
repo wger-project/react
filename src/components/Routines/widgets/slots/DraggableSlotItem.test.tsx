@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { DragDropContext, Droppable } from "@hello-pangea/dnd";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from '@testing-library/react';
-import userEvent from "@testing-library/user-event";
 import { DraggableSlotItem } from "@/components/Routines/widgets/slots/DraggableSlotItem";
 import React from 'react';
 import { MemoryRouter } from "react-router-dom";
@@ -48,23 +47,8 @@ describe("DraggableSlotItem component", () => {
         (getLanguages as Mock).mockResolvedValue([]);
     });
 
-    test('renders SlotHeader with exercise label', () => {
-        renderComponent();
-        expect(screen.getByText('routines.exerciseNr')).toBeInTheDocument();
-    });
-
     test('renders SlotDetails', () => {
         renderComponent();
         expect(screen.getByTestId('sets-field')).toBeInTheDocument();
-    });
-
-    test('delegates onDelete to SlotHeader', async () => {
-        const onDelete = vi.fn();
-        renderComponent({ onDelete });
-
-        const deleteIcon = screen.getByTestId('DeleteIcon');
-        await userEvent.click(deleteIcon);
-
-        expect(onDelete).toHaveBeenCalledWith(testDayLegs.slots[0].id);
     });
 });

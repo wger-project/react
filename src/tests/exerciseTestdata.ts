@@ -1,7 +1,8 @@
 import { Alias } from "@/components/Exercises/models/alias";
 import { Category } from "@/components/Exercises/models/category";
 import { Equipment } from "@/components/Exercises/models/equipment";
-import { Exercise } from "@/components/Exercises/models/exercise";
+import { Exercise, ImageFormData } from "@/components/Exercises/models/exercise";
+import { ImageStyle } from "@/components/Exercises/models/image";
 import { Language } from "@/components/Exercises/models/language";
 import { Muscle } from "@/components/Exercises/models/muscle";
 import { Note } from "@/components/Exercises/models/note";
@@ -187,4 +188,17 @@ export const responseNote = {
     id: 42,
     translation: 7,
     comment: "keep your back straight",
+};
+
+// An image picked in the add-exercise wizard, before it is uploaded
+export const testImageFormData: ImageFormData = {
+    url: "blob://existing-image",
+    file: new File([new Uint8Array([1, 2, 3])], "existing.png", { type: "image/png" }),
+    author: "alice",
+    authorUrl: "",
+    title: "An existing image",
+    derivativeSourceUrl: "",
+    objectUrl: "",
+    style: ImageStyle.PHOTO,
+    isAi: false,
 };

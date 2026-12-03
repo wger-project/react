@@ -130,4 +130,12 @@ describe("Exercise base model tests", () => {
         expect(warnSpy).not.toHaveBeenCalled();
         warnSpy.mockRestore();
     });
+
+    test('lists that are not passed to the constructor default to empty', () => {
+        const exercise = new Exercise({ id: 1, uuid: null, category: testExerciseSquats.category });
+
+        expect(exercise.muscles).toEqual([]);
+        expect(exercise.musclesSecondary).toEqual([]);
+        expect(exercise.images).toEqual([]);
+    });
 });

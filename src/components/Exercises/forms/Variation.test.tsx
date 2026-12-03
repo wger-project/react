@@ -3,9 +3,8 @@ import { EditExerciseVariation } from "@/components/Exercises/forms/Variation";
 import { editExercise, getExercises } from "@/components/Exercises/api/exercise";
 import { getProfile } from "@/components/User/api/profile";
 import {
-    testExerciseBenchPress,
     testExerciseCrunches,
-    testExerciseCurls,
+    testExercises,
     testExerciseSkullCrusher,
     testExerciseSquats,
 } from "@/tests/exerciseTestdata";
@@ -52,13 +51,7 @@ describe("EditExerciseVariation", () => {
 
     beforeEach(() => {
         editMutateMock.mockResolvedValue(200);
-        (getExercises as Mock).mockResolvedValue([
-            testExerciseSquats,
-            testExerciseBenchPress,
-            testExerciseCurls,
-            testExerciseCrunches,
-            testExerciseSkullCrusher,
-        ]);
+        (getExercises as Mock).mockResolvedValue(testExercises);
         // the license author is the profile's username
         (getProfile as Mock).mockResolvedValue(testProfileDataVerified);
 
