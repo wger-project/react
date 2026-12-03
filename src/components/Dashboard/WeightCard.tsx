@@ -1,6 +1,7 @@
 import { LoadingPlaceholder } from "@/core/ui/LoadingWidget/LoadingWidget";
 import { WgerModal } from "@/core/ui/Modals/WgerModal";
 import { EmptyCard } from "@/components/Dashboard/EmptyCard";
+import { ErrorCard } from "@/components/Dashboard/ErrorCard";
 import {
     entryFilterFor,
     MeasurementEntry,
@@ -25,6 +26,10 @@ export const WeightCard = () => {
 
     if (weightyQuery.isLoading) {
         return <LoadingPlaceholder />;
+    }
+
+    if (weightyQuery.isError) {
+        return <ErrorCard title={t("weight")} error={weightyQuery.error} />;
     }
 
     return weightyQuery.data?.length !== undefined && weightyQuery.data?.length > 0 ? (

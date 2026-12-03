@@ -1,6 +1,7 @@
 import { LoadingPlaceholder } from "@/core/ui/LoadingWidget/LoadingWidget";
 import { DashboardCard } from "@/components/Dashboard/DashboardCard";
 import { EmptyCard } from "@/components/Dashboard/EmptyCard";
+import { ErrorCard } from "@/components/Dashboard/ErrorCard";
 import {
     categoryDisplayName,
     CategoryForm,
@@ -42,6 +43,10 @@ export const MeasurementCard = () => {
 
     if (categoryQuery.isLoading) {
         return <LoadingPlaceholder />;
+    }
+
+    if (categoryQuery.isError) {
+        return <ErrorCard title={t("measurements.measurements")} error={categoryQuery.error} />;
     }
 
     // The categories endpoint always returns an array, a new user simply gets an empty one

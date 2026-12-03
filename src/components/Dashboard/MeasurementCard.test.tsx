@@ -152,7 +152,7 @@ describe("smoke test the MeasurementCard component", () => {
             (getMeasurementCategories as Mock).mockRejectedValue(new Error('Server error'));
         });
 
-        test('falls back to the empty card instead of crashing', async () => {
+        test('shows the error instead of the empty card', async () => {
 
             // Act
             render(
@@ -162,7 +162,11 @@ describe("smoke test the MeasurementCard component", () => {
             );
 
             // Assert
-            expect(await screen.findByText('nothingHereYet')).toBeInTheDocument();
+            expect(await screen.findByText('anErrorOccurred')).toBeInTheDocument();
+            expect(screen.getByText('Server error')).toBeInTheDocument();
+            // No call to action, it would create a duplicate of what failed to load
+            expect(screen.queryByText('nothingHereYet')).not.toBeInTheDocument();
+            expect(screen.queryByRole('button', { name: 'add' })).not.toBeInTheDocument();
         });
     });
 

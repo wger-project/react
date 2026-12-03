@@ -1,5 +1,6 @@
 import { LoadingPlaceholder } from "@/core/ui/LoadingWidget/LoadingWidget";
 import { EmptyCard } from "@/components/Dashboard/EmptyCard";
+import { ErrorCard } from "@/components/Dashboard/ErrorCard";
 import {
     getDayName,
     Routine,
@@ -23,6 +24,10 @@ export const RoutineCard = () => {
 
     if (routineQuery.isLoading) {
         return <LoadingPlaceholder />;
+    }
+
+    if (routineQuery.isError) {
+        return <ErrorCard title={t("routines.routine")} error={routineQuery.error} />;
     }
 
     // The data is null when the user has no routine and undefined when the query failed

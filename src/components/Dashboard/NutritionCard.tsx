@@ -2,6 +2,7 @@ import { LoadingPlaceholder } from "@/core/ui/LoadingWidget/LoadingWidget";
 import { FormQueryErrorsSnackbar } from "@/core/ui/Widgets/FormError";
 import { WgerModal } from "@/core/ui/Modals/WgerModal";
 import { EmptyCard } from "@/components/Dashboard/EmptyCard";
+import { ErrorCard } from "@/components/Dashboard/ErrorCard";
 import {
     Meal,
     MealItem,
@@ -45,6 +46,10 @@ export const NutritionCard = () => {
 
     if (planQuery.isLoading) {
         return <LoadingPlaceholder />;
+    }
+
+    if (planQuery.isError) {
+        return <ErrorCard title={t("nutritionalPlan")} error={planQuery.error} />;
     }
 
     // The data is null when the user has no plan and undefined when the query failed

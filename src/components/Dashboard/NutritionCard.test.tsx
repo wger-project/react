@@ -211,7 +211,7 @@ describe("test the NutritionCard component", () => {
             (getLastNutritionalPlan as Mock).mockRejectedValue(new Error('the server said no'));
         });
 
-        test('falls back to the empty card instead of crashing', async () => {
+        test('shows the error instead of the empty card', async () => {
 
             // Act
             render(
@@ -221,7 +221,11 @@ describe("test the NutritionCard component", () => {
             );
 
             // Assert
-            expect(await screen.findByText('nothingHereYet')).toBeInTheDocument();
+            expect(await screen.findByText('anErrorOccurred')).toBeInTheDocument();
+            expect(screen.getByText('the server said no')).toBeInTheDocument();
+            // No call to action, it would create a duplicate of what failed to load
+            expect(screen.queryByText('nothingHereYet')).not.toBeInTheDocument();
+            expect(screen.queryByRole('button', { name: 'add' })).not.toBeInTheDocument();
         });
     });
 
