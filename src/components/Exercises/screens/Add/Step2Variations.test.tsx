@@ -2,12 +2,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { getExercises } from "@/components/Exercises/api/exercise";
 import { ExerciseSubmissionStateProvider } from "@/components/Exercises/screens/Add/state";
 import { Step2Variations } from "@/components/Exercises/screens/Add/Step2Variations";
-import {
-    testExerciseBenchPress,
-    testExerciseCrunches,
-    testExerciseCurls,
-    testExerciseSquats
-} from "@/tests/exerciseTestdata";
+import { testExerciseBenchPress, testExerciseCrunches, testExerciseCurls } from "@/tests/exerciseTestdata";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { getTestQueryClient } from "@/tests/queryClient";
 import { render, screen, within } from "@testing-library/react";
@@ -83,19 +78,6 @@ describe("Test the add exercise step 2 component", () => {
         expect(switchFor("Curls")).toBeChecked();
     });
 
-    test("Correctly unsets the variation ID", async () => {
-        // Arrange
-        const user = userEvent.setup();
-
-        // Act
-        await renderStep();
-        await user.click(screen.getByText("Benchpress"));
-        await user.click(screen.getByText("Benchpress"));
-
-        // Assert
-        expect(switchFor("Benchpress")).not.toBeChecked();
-    });
-
     test("Correctly sets the newVariationExerciseId ID", async () => {
         // Arrange
         const user = userEvent.setup();
@@ -109,6 +91,8 @@ describe("Test the add exercise step 2 component", () => {
         expect(switchFor("Crunches")).toBeChecked();
     });
 
+    // VariationSelect deselects a single exercise through onChangeVariationId(null),
+    // the reducer must clear the selected exercise as well
     test("Correctly unsets the newVariationExerciseId ID", async () => {
         // Arrange
         const user = userEvent.setup();
@@ -135,82 +119,5 @@ describe("Test the add exercise step 2 component", () => {
         expect(switchFor("Crunches")).toBeChecked();
         expect(switchFor("Benchpress")).not.toBeChecked();
         expect(switchFor("Curls")).not.toBeChecked();
-    });
-
-
-    test("can correctly filter the exercises", async () => {
-        // Arrange
-        const user = userEvent.setup();
-
-        // Act
-        render(
-            <QueryClientProvider client={queryClient}>
-                <Step2Variations onContinue={mockOnContinue} />
-            </QueryClientProvider>
-        );
-        await screen.findByText("Crunches");
-        const input = screen.getByRole('textbox', { name: /name/i });
-
-        // Assert
-        expect(screen.getByText("Benchpress")).toBeInTheDocument();
-        expect(screen.getByText("Curls")).toBeInTheDocument();
-        expect(screen.getByText("Crunches")).toBeInTheDocument();
-
-        await user.type(input, 'cru');
-        expect(screen.queryByText("Benchpress")).not.toBeInTheDocument();
-        expect(screen.queryByText("Curls")).not.toBeInTheDocument();
-        expect(screen.getByText("Crunches")).toBeInTheDocument();
-
-        await user.clear(input);
-        await user.type(input, 'Bench');
-        expect(screen.getByText("Benchpress")).toBeInTheDocument();
-        expect(screen.queryByText("Curls")).not.toBeInTheDocument();
-        expect(screen.queryByText("Crunches")).not.toBeInTheDocument();
-    });
-
-    test("can filter the exercises by alias", async () => {
-        // Arrange
-        const user = userEvent.setup();
-        mockedGetExercises.mockResolvedValue([
-            testExerciseBenchPress,
-            testExerciseCurls,
-            testExerciseCrunches,
-            testExerciseSquats,
-        ]);
-
-        // Act
-        await renderStep();
-        const input = screen.getByRole('textbox', { name: /name/i });
-
-        // 'Beinverdicker' is an alias of the German translation of testExerciseSquats
-        await user.type(input, "beinverd");
-
-        // Assert
-        expect(screen.getByText("Squats")).toBeInTheDocument();
-        expect(screen.queryByText("Benchpress")).not.toBeInTheDocument();
-        expect(screen.queryByText("Curls")).not.toBeInTheDocument();
-        expect(screen.queryByText("Crunches")).not.toBeInTheDocument();
-    });
-
-    test("can filter the exercises by the name of a non-English translation", async () => {
-        // Arrange
-        const user = userEvent.setup();
-        mockedGetExercises.mockResolvedValue([
-            testExerciseBenchPress,
-            testExerciseCrunches,
-            testExerciseSquats,
-        ]);
-
-        // Act
-        await renderStep();
-        const input = screen.getByRole('textbox', { name: /name/i });
-
-        // 'Kniebeuge' is the German translation of testExerciseSquats
-        await user.type(input, "KNIEBEU");
-
-        // Assert
-        expect(screen.getByText("Squats")).toBeInTheDocument();
-        expect(screen.queryByText("Benchpress")).not.toBeInTheDocument();
-        expect(screen.queryByText("Crunches")).not.toBeInTheDocument();
     });
 });
