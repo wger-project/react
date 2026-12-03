@@ -53,3 +53,22 @@ describe('Deleting a plan from its menu', () => {
         expect(screen.queryByText('plan overview')).not.toBeInTheDocument();
     });
 });
+
+describe('Leaving the app from the plan menu', () => {
+    test.each([
+        ['downloadAsPdf', WgerLink.NUTRITION_PLAN_PDF],
+        ['nutrition.copyPlan', WgerLink.NUTRITION_PLAN_COPY],
+    ])('the "%s" entry opens the server page of the plan', async (entry, link) => {
+        // The real location would start a page load
+        const location = { href: '' };
+        vi.spyOn(window, 'location', 'get').mockReturnValue(location as Location);
+        const user = userEvent.setup();
+        renderDropdown();
+
+        await user.click(screen.getByRole('button'));
+        await user.click(screen.getByRole('menuitem', { name: entry }));
+
+        expect(location.href).toBe(makeLink(link, 'en', { id: TEST_NUTRITIONAL_PLAN_1.id! }));
+        expect(deleteNutritionalPlan).not.toHaveBeenCalled();
+    });
+});

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { searchIngredient } from "@/components/Nutrition/api/ingredient";
 import { Ingredient } from "@/components/Nutrition/models/Ingredient";
 import { MealItem } from "@/components/Nutrition/models/mealItem";
-import { addMealItem, editMealItem } from "@/components/Nutrition/api/mealItem";
+import { addMealItem, deleteMealItem, editMealItem } from "@/components/Nutrition/api/mealItem";
 import { MealItemForm } from "@/components/Nutrition/widgets/forms/MealItemForm";
 import { TEST_INGREDIENT_1, TEST_INGREDIENT_2 } from "@/tests/ingredientTestdata";
 import { TEST_MEAL_ITEM_1, TEST_WEIGHT_UNIT_SLICE } from "@/tests/nutritionTestdata";
@@ -147,5 +147,47 @@ describe('Test the MealItemForm component', () => {
                 weightUnitId: null,
                 weightUnit: null,
             }));
+    });
+
+    const renderEditForm = () => render(
+        <QueryClientProvider client={queryClient}>
+            <MealItemForm planId="aaaaaaaa-0000-0000-0000-000000000987" item={TEST_MEAL_ITEM_1}
+                          closeFn={closeFnMock} />
+        </QueryClientProvider>
+    );
+
+    test('Deleting an entry removes it and closes the form', async () => {
+        const user = userEvent.setup();
+        (deleteMealItem as Mock).mockResolvedValue(undefined);
+        renderEditForm();
+
+        await user.click(screen.getByRole('button', { name: 'delete' }));
+
+        await waitFor(() => expect(closeFnMock).toHaveBeenCalled());
+        expect(deleteMealItem).toHaveBeenCalledWith(TEST_MEAL_ITEM_1.id);
+        expect(editMealItem).not.toHaveBeenCalled();
+    });
+
+    test('A refused delete keeps the form open and shows the error', async () => {
+        const user = userEvent.setup();
+        (deleteMealItem as Mock).mockRejectedValue(new Error('cannot delete item'));
+        renderEditForm();
+
+        await user.click(screen.getByRole('button', { name: 'delete' }));
+
+        expect(await screen.findByText('cannot delete item')).toBeInTheDocument();
+        expect(deleteMealItem).toHaveBeenCalledWith(TEST_MEAL_ITEM_1.id);
+        expect(closeFnMock).not.toHaveBeenCalled();
+    });
+
+    test('A new entry offers no delete', () => {
+        render(
+            <QueryClientProvider client={queryClient}>
+                <MealItemForm mealId="bbbbbbbb-0000-0000-0000-000000000123"
+                              planId="aaaaaaaa-0000-0000-0000-000000000987" closeFn={closeFnMock} />
+            </QueryClientProvider>
+        );
+
+        expect(screen.queryByRole('button', { name: 'delete' })).not.toBeInTheDocument();
     });
 });

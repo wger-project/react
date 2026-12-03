@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { MealDetailDropdown } from "@/components/Nutrition/widgets/MealDetailDropdown";
 import { addNutritionalDiaryEntry } from "@/components/Nutrition/api/nutritionalDiary";
+import { deleteMeal } from "@/components/Nutrition/api/meal";
 import { TEST_MEAL_1 } from "@/tests/nutritionTestdata";
 import { Meal } from "@/components/Nutrition/models/meal";
 import { DiaryEntry } from "@/components/Nutrition/models/diaryEntry";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { getTestQueryClient } from "@/tests/queryClient";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Mock } from "vitest";
 
@@ -129,5 +130,54 @@ describe('Meal logging actions', () => {
     test('calorie-only plans do not offer logging the meal', () => {
         renderDropdown(TEST_MEAL_1, true);
         expect(screen.queryByRole('button', { name: 'nutrition.logMeal' })).not.toBeInTheDocument();
+    });
+});
+
+describe('Deleting a meal from its menu', () => {
+    const renderDropdown = () => render(
+        <QueryClientProvider client={getTestQueryClient()}>
+            <MealDetailDropdown meal={TEST_MEAL_1} planId="plan-1" onlyLogging={false}
+                                isExpanded={false} handleExpanded={vi.fn()} />
+        </QueryClientProvider>
+    );
+
+    const deleteViaMenu = async () => {
+        const user = userEvent.setup();
+        await user.click(screen.getByRole('button', { name: 'actions' }));
+        await user.click(screen.getByRole('menuitem', { name: 'delete' }));
+        await user.click(within(await screen.findByRole('presentation')).getByRole('button', { name: 'delete' }));
+    };
+
+    test('deletes the meal after confirming, without an error', async () => {
+        (deleteMeal as Mock).mockResolvedValue(undefined);
+        renderDropdown();
+
+        await deleteViaMenu();
+
+        await waitFor(() => expect(deleteMeal).toHaveBeenCalledWith(TEST_MEAL_1.id));
+        expect(deleteMeal).toHaveBeenCalledTimes(1);
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    test('closing the confirmation does not delete the meal', async () => {
+        const user = userEvent.setup();
+        renderDropdown();
+
+        await user.click(screen.getByRole('button', { name: 'actions' }));
+        await user.click(screen.getByRole('menuitem', { name: 'delete' }));
+        await user.click(within(await screen.findByRole('presentation')).getByRole('button', { name: 'close' }));
+
+        await waitFor(() => expect(screen.queryByRole('presentation')).not.toBeInTheDocument());
+        expect(deleteMeal).not.toHaveBeenCalled();
+    });
+
+    test('shows the error when the server refuses', async () => {
+        (deleteMeal as Mock).mockRejectedValue(new Error('cannot delete meal'));
+        renderDropdown();
+
+        await deleteViaMenu();
+
+        expect(await screen.findByRole('alert')).toHaveTextContent('cannot delete meal');
+        expect(deleteMeal).toHaveBeenCalledWith(TEST_MEAL_1.id);
     });
 });

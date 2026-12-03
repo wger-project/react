@@ -1,6 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { getIngredients } from "@/components/Nutrition/api/ingredient";
 import { addMeal, deleteMeal, editMeal, getMealsForPlan } from "@/components/Nutrition/api/meal";
+import { Ingredient } from "@/components/Nutrition/models/Ingredient";
 import { Meal } from "@/components/Nutrition/models/meal";
 import { HHMMToDateTime } from "@/core/lib/date";
 import { TEST_INGREDIENT_1, TEST_INGREDIENT_2 } from "@/tests/ingredientTestdata";
@@ -10,6 +11,8 @@ import {
     responseMealDetail,
     responseMealItemsForMeal,
     responseMealsForPlan,
+    TEST_WEIGHT_UNIT_CUP,
+    TEST_WEIGHT_UNIT_SLICE,
 } from "@/tests/nutritionTestdata";
 import axios from "axios";
 import type { Mock } from "vitest";
@@ -99,6 +102,36 @@ describe("meal service tests", () => {
         expect(result[0].items[1].ingredient).toBe(TEST_INGREDIENT_2);
         // weightUnit stays null when the item has no weight_unit
         expect(result[0].items[0].weightUnit).toBeNull();
+    });
+
+    test("getMealsForPlan resolves the weight unit of each item from its ingredient", async () => {
+        const [item1, item2] = responseMealItemsForMeal.results;
+        (axios.get as Mock).mockImplementation((url: string) => {
+            if (url.includes("/mealitem/")) {
+                return Promise.resolve({
+                    data: {
+                        ...responseMealItemsForMeal,
+                        results: [
+                            { ...item1, weight_unit: TEST_WEIGHT_UNIT_CUP.id },
+                            // A unit the ingredient does not have
+                            { ...item2, weight_unit: 9999 },
+                        ],
+                    }
+                });
+            }
+            return Promise.resolve({ data: responseMealsForPlan });
+        });
+        const units = [TEST_WEIGHT_UNIT_SLICE, TEST_WEIGHT_UNIT_CUP];
+        (getIngredients as Mock).mockResolvedValue([
+            new Ingredient({ ...TEST_INGREDIENT_1, weightUnits: units }),
+            new Ingredient({ ...TEST_INGREDIENT_2, weightUnits: units }),
+        ]);
+
+        const result = await getMealsForPlan(RESPONSE_PLAN_UUID_2);
+
+        expect(result[0].items[0].weightUnit).toBe(TEST_WEIGHT_UNIT_CUP);
+        expect(result[0].items[1].weightUnitId).toBe(9999);
+        expect(result[0].items[1].weightUnit).toBeNull();
     });
 
     test("getMealsForPlan returns an empty array when the plan has no meals", async () => {

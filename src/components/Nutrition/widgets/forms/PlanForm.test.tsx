@@ -261,4 +261,55 @@ describe("Test the PlanForm component", () => {
             start: new Date(2026, 8, 27),
         })));
     });
+    test('An end date before the start date is rejected', async () => {
+        vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['en-US']);
+        const user = userEvent.setup();
+        render(
+            <QueryClientProvider client={queryClient}>
+                <PlanForm />
+            </QueryClientProvider>
+        );
+
+        // The new plan starts today, the end lies in the past
+        const sections = within(screen.getByRole('group', { name: 'end' })).getAllByRole('spinbutton');
+        await user.click(sections[0]);
+        await user.keyboard('01012000');
+        await user.click(screen.getByRole('button', { name: 'submit' }));
+
+        expect(await screen.findByText('forms.endBeforeStart')).toBeInTheDocument();
+        expect(addNutritionalPlan).not.toHaveBeenCalled();
+    });
+
+    test('A plan with goals opens with the goals switched on and filled in', () => {
+        const plan = TEST_NUTRITIONAL_PLAN_1.clone({ goalEnergy: 2200, goalProtein: 150 });
+
+        render(
+            <QueryClientProvider client={queryClient}>
+                <PlanForm plan={plan} />
+            </QueryClientProvider>
+        );
+
+        expect(screen.getByRole('switch', { name: 'nutrition.useGoalsHelpText' })).toBeChecked();
+        expect(screen.getByLabelText('nutrition.goalEnergy')).toHaveValue('2200');
+        expect(screen.getByLabelText('nutrition.goalProtein')).toHaveValue('150');
+        expect(screen.getByLabelText('nutrition.goalFat')).toHaveValue('');
+    });
+
+    test('A rejected save keeps the form open and shows the error', async () => {
+        (editNutritionalPlan as Mock).mockRejectedValue(new Error('server is down'));
+        const closeFn = vi.fn();
+        const user = userEvent.setup();
+        render(
+            <QueryClientProvider client={queryClient}>
+                <PlanForm plan={TEST_NUTRITIONAL_PLAN_1} closeFn={closeFn} />
+            </QueryClientProvider>
+        );
+
+        await user.click(screen.getByRole('button', { name: 'submit' }));
+
+        expect(await screen.findByText('server is down')).toBeInTheDocument();
+        expect(editNutritionalPlan).toHaveBeenCalled();
+        expect(closeFn).not.toHaveBeenCalled();
+        expect(screen.getByRole('button', { name: 'submit' })).toBeInTheDocument();
+    });
 });
