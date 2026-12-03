@@ -113,17 +113,30 @@ describe('MeasurementChart', () => {
         expect(bars(container)).toHaveLength(0);
     });
 
-    test('draws a heatmap when the category asks for one', async () => {
+    test('draws a heatmap with one tinted cell per measured day', async () => {
         const category = new MeasurementCategory('c-1', 'Steps', 'steps', 'steps', false, null, 0, 'heatmap');
+        const theme = createTheme({ palette: { primary: { main: 'rgb(1, 2, 3)' } } });
 
-        renderChart(
-            <MeasurementChart category={category} range="all" />,
-            [seed(category, [entry('d-1', new Date(2023, 1, 1), 4000)])],
+        mockChartQueries([seed(category, [
+            entry('d-1', new Date(2023, 1, 1, 8), 4000),
+            entry('d-2', new Date(2023, 1, 1, 18), 2000),
+            entry('d-3', new Date(2023, 1, 3), 5000),
+        ])]);
+        render(
+            <QueryClientProvider client={queryClient}>
+                <ThemeProvider theme={theme}>
+                    <MeasurementChart category={category} range="all" />
+                </ThemeProvider>
+            </QueryClientProvider>
         );
 
         // Unlike the recharts charts, the grid is plain elements and does
-        // render in jsdom
-        expect(await screen.findByRole('img')).toBeInTheDocument();
+        // render in jsdom. Two days measured, the two readings of 1 February
+        // share a cell
+        const grid = await screen.findByRole('img', { name: 'measurements.chartTypes.heatmap' });
+        const tinted = [...grid.querySelectorAll('div')]
+            .filter(cell => getComputedStyle(cell).backgroundColor.includes('1, 2, 3'));
+        expect(tinted).toHaveLength(2);
     });
 
     test('draws with the theme it is rendered in', async () => {
@@ -242,6 +255,27 @@ describe('MeasurementChart', () => {
             entry('d-1', new Date(2026, 0, 5), 30),
             entry('d-2', new Date(2026, 0, 12), 31),
         ])]);
+
+        await waitFor(() => expect(lines(container).length).toBeGreaterThan(0));
+        expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    });
+
+    test('a distribution only counts the values inside the range', async () => {
+        // 20 readings from two years ago would make a histogram, the two
+        // from last week are too few for one
+        const category = new MeasurementCategory(
+            'c-1', 'Biceps', 'cm', 'custom', false, null, 0, 'distribution',
+        );
+        const now = new Date();
+        const old = Array.from({ length: 20 }, (_, i) =>
+            entry(`old-${i}`, new Date(now.getFullYear() - 2, 0, 1 + i), 30 + i));
+        const recent = [1, 2].map(daysAgo =>
+            entry(`new-${daysAgo}`, new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo), 40));
+
+        const { container } = renderChart(
+            <MeasurementChart category={category} range="lastMonth" />,
+            [seed(category, [...old, ...recent])],
+        );
 
         await waitFor(() => expect(lines(container).length).toBeGreaterThan(0));
         expect(screen.queryByRole('img')).not.toBeInTheDocument();

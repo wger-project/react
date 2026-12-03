@@ -80,6 +80,8 @@ describe('CategoryDetailDataGrid', () => {
 
         await user.click(within(userRow).getByRole('button', { name: /edit/i }));
 
+        // The row is in edit mode, so the click went through
+        expect(await within(userRow).findByRole('button', { name: /save/i })).toBeInTheDocument();
         expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
 

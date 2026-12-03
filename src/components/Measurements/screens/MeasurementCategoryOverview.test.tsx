@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { getTestQueryClient } from "@/tests/queryClient";
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from "@testing-library/user-event";
 import {
     getLatestMeasurementEntries,
@@ -116,8 +116,10 @@ describe("Test the MeasurementCategoryOverview component", () => {
         await userEvent.click(screen.getByTestId('SortIcon').closest('button')!);
 
         // Assert - the modal shows the categories as a sortable list
-        // (the string can also appear in the tooltip of the button itself)
-        expect(screen.getAllByText('measurements.reorderCategories').length).toBeGreaterThan(0);
+        // MUI's Modal root carries role=presentation, not dialog
+        const dialog = await screen.findByRole('presentation');
+        expect(within(dialog).getByText('measurements.reorderCategories')).toBeInTheDocument();
+        expect(within(dialog).getByText('Biceps')).toBeInTheDocument();
         // Each category now appears twice, on its card and in the sortable list
         expect(screen.getAllByText('Biceps')).toHaveLength(2);
         expect(screen.getAllByText('Body fat')).toHaveLength(2);

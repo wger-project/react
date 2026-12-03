@@ -148,19 +148,28 @@ describe("Test the CategoryForm component", () => {
         await waitFor(() => expect(saveCategory).toHaveBeenCalledWith(new MeasurementCategory(null, 'calves', 'cm')));
     });
 
-    test('The metric type is not offered', () => {
+    test('Editing a typed category keeps its metric type', async () => {
         // It is picked when the category is created and immutable from then
-        // on, the server refuses a change
+        // on, the server refuses a change, so the form offers no field for it
+        const user = userEvent.setup();
+        const typed = MeasurementCategory.clone(TEST_MEASUREMENT_CATEGORY_1, {
+            metricType: 'heart_rate',
+        });
 
         // Act
         render(
             <QueryClientProvider client={getTestQueryClient()}>
-                <CategoryForm />
+                <CategoryForm category={typed} />
             </QueryClientProvider>
         );
+        await user.click(screen.getByRole('combobox', { name: 'measurements.chartType' }));
+        await user.click(screen.getByRole('option', { name: 'measurements.chartTypes.heatmap' }));
+        await user.click(screen.getByRole('button', { name: 'submit' }));
 
         // Assert
         expect(screen.queryByRole('combobox', { name: 'measurements.metricType' })).toBeNull();
+        await waitFor(() => expect(saveCategory).toHaveBeenCalledTimes(1));
+        expect(saveCategory.mock.calls[0][0]).toMatchObject({ metricType: 'heart_rate', chartType: 'heatmap' });
     });
 
     test('A typed category has neither a name nor a unit field', () => {

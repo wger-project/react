@@ -1,7 +1,9 @@
 import {
     aggregatePerDay,
     averagePerDay,
+    bucketLevelFor,
     chartPointsFor,
+    chartQueryFor,
     downsample,
     movingAverage,
     overallChange,
@@ -9,6 +11,7 @@ import {
     weeklyDeltas
 } from "@/components/Measurements/charts/data";
 import { ChartPoint } from "@/components/Measurements/charts/series";
+import { MeasurementCategory } from "@/components/Measurements/models/Category";
 import { MeasurementEntry } from "@/components/Measurements/models/Entry";
 import { describe, expect, test } from 'vitest';
 
@@ -317,5 +320,51 @@ describe('overallChange', () => {
 
     test('is the difference between the first and the last point', () => {
         expect(overallChange([point(day(1), 80), point(day(2), 78)])).toBe(-2);
+    });
+});
+
+describe('bucketLevelFor', () => {
+    test.each([
+        { metricType: 'custom', chartType: 'auto', level: 'auto' },
+        { metricType: 'steps', chartType: 'auto', level: 'day' },
+        { metricType: 'custom', chartType: 'heatmap', level: 'day' },
+        { metricType: 'custom', chartType: 'delta', level: 'week' },
+        { metricType: 'steps', chartType: 'delta', level: 'week' },
+        { metricType: 'custom', chartType: 'distribution', level: 'auto' },
+        { metricType: 'steps', chartType: 'distribution', level: 'day' },
+    ] as const)('$metricType drawn as $chartType reads $level buckets', ({ metricType, chartType, level }) => {
+        expect(bucketLevelFor(metricType, chartType)).toBe(level);
+    });
+});
+
+describe('chartQueryFor', () => {
+    const group = (metricType: 'blood_pressure' | 'sleep', childType: 'blood_pressure_systolic' | 'sleep_total') => {
+        const parent = new MeasurementCategory('g-1', 'Group', '', metricType);
+        parent.children = [
+            new MeasurementCategory('c-1', 'One', '', childType, false, 'g-1'),
+            new MeasurementCategory('c-2', 'Two', '', childType, false, 'g-1'),
+        ];
+        return parent;
+    };
+
+    test('a single category asks for itself at the level of its chart', () => {
+        const category = new MeasurementCategory('c-1', 'Biceps', 'cm', 'custom', false, null, 0, 'delta');
+
+        expect(chartQueryFor(category, 'all')).toEqual({ ids: ['c-1'], level: 'week', filters: {} });
+    });
+
+    test('a group asks for its components in one call', () => {
+        expect(chartQueryFor(group('blood_pressure', 'blood_pressure_systolic'), 'all'))
+            .toEqual({ ids: ['c-1', 'c-2'], level: 'auto', filters: {} });
+    });
+
+    test('a summed group reads daily totals', () => {
+        expect(chartQueryFor(group('sleep', 'sleep_total'), 'all').level).toBe('day');
+    });
+
+    test('a range limits the read', () => {
+        const category = new MeasurementCategory('c-1', 'Biceps', 'cm');
+
+        expect(chartQueryFor(category, 'lastMonth').filters).toEqual({ date__gte: expect.any(String) });
     });
 });

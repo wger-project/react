@@ -10,7 +10,7 @@ import { getBodyWeightCategory } from "@/components/Measurements/api/bodyWeight"
 import React from 'react';
 import { getTestQueryClient } from "@/tests/queryClient";
 import { testBodyWeightCategory, makeWeightEntry } from "@/tests/weight/testData";
-import { testProfileDataVerified } from "@/tests/userTestdata";
+import { testProfileDataImperial, testProfileDataVerified } from "@/tests/userTestdata";
 import type { Mock } from 'vitest';
 
 let queryClient: QueryClient;
@@ -34,10 +34,11 @@ describe("Test WeightForm component", () => {
         (getProfile as Mock).mockResolvedValue(testProfileDataVerified);
     });
 
-    test('waits for the profile before rendering, the unit default depends on it', () => {
+    test('waits for the profile before rendering, the unit default depends on it', async () => {
 
         // Arrange
-        (getProfile as Mock).mockReturnValue(new Promise(() => undefined));
+        const profile = Promise.withResolvers<typeof testProfileDataImperial>();
+        (getProfile as Mock).mockReturnValue(profile.promise);
 
         // Act
         render(
@@ -46,8 +47,17 @@ describe("Test WeightForm component", () => {
             </QueryClientProvider>
         );
 
-        // Assert
+        // Assert - the category is there, only the profile is still loading
+        await waitFor(() => expect(queryClient.isFetching()).toBe(1));
+        expect(getBodyWeightCategory).toHaveBeenCalled();
         expect(screen.queryByLabelText('weight')).not.toBeInTheDocument();
+
+        // Act - the profile arrives
+        profile.resolve(testProfileDataImperial);
+
+        // Assert - the form starts in the profile's unit, not in the kg fallback
+        expect(await screen.findByLabelText('weight')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'server.lb' })).toHaveAttribute('aria-pressed', 'true');
     });
 
 
