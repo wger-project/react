@@ -20,7 +20,7 @@ import {
 import { testWorkoutSession } from "@/tests/workoutLogsRoutinesTestData";
 import { dateToLocale, dateToYYYYMMDD } from "@/core/lib/date";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import i18n from "i18next";
 import React from "react";
@@ -170,33 +170,33 @@ describe('CalendarComponent', () => {
         expect(dayCells.length % 7).toBe(0);
     });
 
-    test('does not navigate past the current month', () => {
+    test('does not navigate past the current month', async () => {
         renderComponent();
 
         // Act - there is nothing to log in the future
-        fireEvent.click(screen.getByText('>'));
+        await user.click(screen.getByText('>'));
 
         // Assert
         expect(screen.getByText('December 2024')).toBeInTheDocument();
 
         // ...but going back and forth again works
-        fireEvent.click(screen.getByText('<'));
+        await user.click(screen.getByText('<'));
         expect(screen.getByText('November 2024')).toBeInTheDocument();
-        fireEvent.click(screen.getByText('>'));
+        await user.click(screen.getByText('>'));
         expect(screen.getByText('December 2024')).toBeInTheDocument();
     });
 
-    test('navigates to previous and next month', () => {
+    test('navigates to previous and next month', async () => {
         renderComponent();
 
         const previousMonthDate = new Date(currentYear, currentMonth - 1, 1);
         const previousMonthName = previousMonthDate.toLocaleString('en-US', { month: 'long' });
         const previousMonthYear = previousMonthDate.getFullYear();
 
-        fireEvent.click(screen.getByText('<'));
+        await user.click(screen.getByText('<'));
         expect(screen.getByText(`${previousMonthName} ${previousMonthYear}`)).toBeInTheDocument();
 
-        fireEvent.click(screen.getByText('>'));
+        await user.click(screen.getByText('>'));
         const currentMonthName = today.toLocaleString('en-US', { month: 'long' });
         expect(screen.getByText(`${currentMonthName} ${currentYear}`)).toBeInTheDocument();
     });

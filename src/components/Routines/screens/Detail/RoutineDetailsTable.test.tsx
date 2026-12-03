@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { compareValue, RoutineDetailsTable } from "@/components/Routines/screens/Detail/RoutineDetailsTable";
 import { WorkoutLogAdapter } from "@/components/Routines/models/WorkoutLog";
 import React from "react";
@@ -42,12 +42,10 @@ describe("Smoke tests the RoutineDetailsTable component", () => {
         );
 
         // Assert
-        await waitFor(() => {
-            expect(getRoutine).toHaveBeenCalledTimes(1);
-            expect(getLanguages).toHaveBeenCalledTimes(1);
-            expect(getRoutineLogData).toHaveBeenCalledTimes(1);
-        });
-        expect(screen.getByText('Test routine 1')).toBeInTheDocument();
+        expect(await screen.findByText('Test routine 1')).toBeInTheDocument();
+        expect(getRoutine).toHaveBeenCalledTimes(1);
+        expect(getLanguages).toHaveBeenCalledTimes(1);
+        expect(getRoutineLogData).toHaveBeenCalledTimes(1);
         expect(screen.getByText('routines.sets')).toBeInTheDocument();
         expect(screen.getByText('routines.reps')).toBeInTheDocument();
         expect(screen.getByText('weight')).toBeInTheDocument();

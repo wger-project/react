@@ -86,6 +86,9 @@ describe('Tests for the ProgressionForm', () => {
     }
 
 
+    /** The cell that labels a week and holds its add or delete button, the first week is 1 */
+    const weekCell = (week: number) => screen.getAllByText('routines.weekNr')[week - 1];
+
     test('smoke test - just render the form', async () => {
 
         // Act
@@ -195,8 +198,7 @@ describe('Tests for the ProgressionForm', () => {
         // Act
         // The third week has no config, its row only offers to add one
         renderWidget([1, 2, 3]);
-        const addButtons = screen.getAllByTestId('AddIcon');
-        await user.click(addButtons[0].closest('button')!);
+        await user.click(within(weekCell(3)).getByRole('button'));
 
         const minFields = screen.getAllByLabelText('min');
         await user.type(minFields[2], '9');
@@ -222,8 +224,7 @@ describe('Tests for the ProgressionForm', () => {
         // Act
         renderWidget();
         // The first row cannot be deleted while later ones exist
-        const deleteButtons = screen.getAllByTestId('DeleteIcon');
-        await user.click(deleteButtons[1].closest('button')!);
+        await user.click(within(weekCell(2)).getByRole('button'));
         await user.click(screen.getByRole('button', { name: /save/i }));
 
         // Assert
@@ -252,15 +253,14 @@ describe('Tests for the ProgressionForm', () => {
         renderWidget();
 
         // Assert
-        const deleteButtons = screen.getAllByTestId('DeleteIcon');
-        expect(deleteButtons[0].closest('button')).toBeDisabled();
-        expect(deleteButtons[1].closest('button')).toBeEnabled();
+        expect(within(weekCell(1)).getByRole('button')).toBeDisabled();
+        expect(within(weekCell(2)).getByRole('button')).toBeEnabled();
 
         // Act - with the second one gone, the first is the only one left
-        await user.click(deleteButtons[1].closest('button')!);
+        await user.click(within(weekCell(2)).getByRole('button'));
 
         // Assert
-        expect(screen.getAllByTestId('DeleteIcon')[0].closest('button')).toBeEnabled();
+        expect(within(weekCell(1)).getByRole('button')).toBeEnabled();
     });
 
     test('the max value may not be smaller than the min value', async () => {
@@ -338,8 +338,8 @@ describe('Tests for the ProgressionForm', () => {
         test('rules and all sets picked in the menu end up in the payload', async () => {
             // The first row is the baseline and has its menu locked
             renderWidget();
-            const menuButtons = screen.getAllByTestId('SettingsIcon');
-            await user.click(menuButtons[1].closest('button')!);
+            // One menu per row
+            await user.click(screen.getAllByTestId('SettingsIcon')[1]);
 
             await user.click(screen.getByRole('menuitem', { name: /requirementRules\.max_repetitions/ }));
             await user.click(screen.getByRole('menuitem', { name: /requirementsAllSets/ }));

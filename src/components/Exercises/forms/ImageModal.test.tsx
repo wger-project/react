@@ -107,9 +107,8 @@ describe("ImageFormModal", () => {
         render(
             <ImageFormModal open={true} onClose={onClose} image={editingImage} onSubmit={vi.fn()} submitLabel="Save" />
         );
-        const backdrop = document.querySelector(".MuiBackdrop-root");
-        expect(backdrop).not.toBeNull();
-        await user.click(backdrop!);
+        // eslint-disable-next-line testing-library/no-node-access -- the backdrop has no role
+        await user.click(document.querySelector(".MuiBackdrop-root")!);
         expect(onClose).toHaveBeenCalled();
     });
 

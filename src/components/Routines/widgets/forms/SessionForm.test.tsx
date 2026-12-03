@@ -113,15 +113,13 @@ describe('SessionForm', () => {
     test('updates the form values when a session is found', async () => {
 
         // Arrange
-        const formattedDate = new Date().toLocaleDateString(
-            'en-us',
-            { year: 'numeric', month: '2-digit', day: '2-digit' }
-        );
+        const day = DateTime.fromISO('2024-05-01');
+        const formattedDate = '05/01/2024';
 
-        const timeStart = DateTime.now().set({ hour: 10, minute: 30 });
+        const timeStart = day.set({ hour: 10, minute: 30 });
         const timeStartFormatted = timeStart.toLocaleString(DateTime.TIME_SIMPLE, { locale: 'en-us' });
 
-        const timeEnd = DateTime.now().set({ hour: 11, minute: 0 });
+        const timeEnd = day.set({ hour: 11, minute: 0 });
         const timeEndFormatted = timeEnd.toLocaleString(DateTime.TIME_SIMPLE, { locale: 'en-us' });
 
         const mockSession = new WorkoutSession({
@@ -138,7 +136,7 @@ describe('SessionForm', () => {
         lookupReturning([mockSession]);
 
         // Act
-        renderForm(DateTime.now());
+        renderForm(day);
 
         // Assert
         await waitFor(() => {

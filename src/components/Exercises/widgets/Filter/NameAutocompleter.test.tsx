@@ -23,6 +23,11 @@ beforeEach(() => {
 
 vi.mock("@/components/Exercises/api/exerciseTranslation");
 vi.mock("@/components/Exercises/api/language");
+vi.mock(import('@/core/lib/consts'), async importOriginal => ({
+    ...await importOriginal(),
+    // the literal type of the real one is 400
+    DEBOUNCE_SEARCH: 5 as 400,
+}));
 
 const mockedSearchExerciseTranslations = searchExerciseTranslations as Mock;
 const mockCallback = vi.fn();

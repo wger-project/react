@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from "@testing-library/user-event";
 import { Day } from "@/components/Routines/models/Day";
 import { Slot } from "@/components/Routines/models/Slot";
@@ -238,12 +238,12 @@ describe("DayDetails component", () => {
 
         expect(screen.getAllByText('routines.addSet')).toHaveLength(slotCount);
 
-        // Find the slot delete button (skip the DayForm's delete icon)
-        const deleteIcons = screen.getAllByTestId('DeleteIcon');
-        await user.click(deleteIcons[1].closest('button')!);
+        // The delete button sits in the heading of the first exercise
+        const firstExercise = screen.getAllByRole('heading', { name: /routines\.(exerciseNr|supersetNr)/ })[0];
+        await user.click(within(firstExercise).getByTestId('DeleteIcon'));
 
         // Snackbar should appear
-        expect(screen.getByText('Set successfully deleted')).toBeInTheDocument();
+        expect(screen.getByText('successfullyDeleted')).toBeInTheDocument();
         expect(screen.getByText('undo')).toBeInTheDocument();
 
         // The slot is gone from the day, but is only deleted on the server once the

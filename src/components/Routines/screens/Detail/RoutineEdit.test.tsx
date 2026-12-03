@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { RoutineEdit } from "@/components/Routines/screens/Detail/RoutineEdit";
 import React from "react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -44,11 +44,9 @@ describe("Smoke tests the RoutineEdit component", () => {
         );
 
         // Assert
-        await waitFor(() => {
-            expect(getRoutine).toHaveBeenCalled();
-            expect(getLanguages).toHaveBeenCalledTimes(1);
-        });
-        expect(screen.getByText('editName')).toBeInTheDocument();
+        expect(await screen.findByText('editName')).toBeInTheDocument();
+        expect(getRoutine).toHaveBeenCalled();
+        expect(getLanguages).toHaveBeenCalledTimes(1);
         expect(screen.queryAllByText('Every day is leg day 🦵🏻')).toHaveLength(3);
         expect(screen.getByText('durationWeeks, durationDays')).toBeInTheDocument();
         expect(screen.queryAllByText('routines.restDay')).toHaveLength(4);

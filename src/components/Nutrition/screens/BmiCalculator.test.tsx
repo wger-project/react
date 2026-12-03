@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { getBodyWeightCategory, getWeights } from "@/components/Measurements/api/bodyWeight";
 import { BmiCalculator } from "@/components/Nutrition/screens/BmiCalculator";
 import { getProfile } from "@/components/User/api/profile";
@@ -78,10 +78,8 @@ describe('BmiCalculator', () => {
         (getWeights as Mock).mockResolvedValue([]);
 
         render(<BmiCalculator />, { wrapper });
+        // The title only renders once the queries answered
         expect(await screen.findByText('bmi.calculator')).toBeInTheDocument();
-        await waitFor(() => expect(queryClient.isFetching()).toBe(0));
-        // the observers get the data one tick later
-        await act(() => new Promise(resolve => setTimeout(resolve, 0)));
 
         expect(screen.queryByText(/^BMI:/)).not.toBeInTheDocument();
     });

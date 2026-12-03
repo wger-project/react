@@ -5,7 +5,7 @@ import { PlanForm } from "@/components/Nutrition/widgets/forms/PlanForm";
 import { TEST_NUTRITIONAL_PLAN_1 } from "@/tests/nutritionTestdata";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { getTestQueryClient } from "@/tests/queryClient";
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from "@testing-library/user-event";
 import React from 'react';
 import type { Mock } from 'vitest';
@@ -200,8 +200,7 @@ describe("Test the PlanForm component", () => {
 
         expect(screen.getByLabelText('nutrition.goalEnergy')).toHaveValue('7000');
         await user.click(screen.getByRole('button', { name: 'submit' }));
-        // a started mutation would reach the api function a tick later
-        await act(() => new Promise(resolve => setTimeout(resolve, 0)));
+        expect(screen.getByText('forms.maxValue')).toBeInTheDocument();
         expect(addNutritionalPlan).not.toHaveBeenCalled();
 
         await user.clear(screen.getByLabelText('nutrition.goalEnergy'));

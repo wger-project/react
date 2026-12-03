@@ -19,7 +19,8 @@ import {
 import { Exercise } from "@/components/Exercises/models/exercise";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { getTestQueryClient } from "@/tests/queryClient";
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from "@testing-library/user-event";
 import React from 'react';
 import { BrowserRouter } from 'react-router-dom';
 
@@ -78,6 +79,7 @@ describe("Test the ExerciseOverview component", () => {
     });
 
     test('filter one category', async () => {
+        const user = userEvent.setup();
 
         // Act
         render(
@@ -89,7 +91,7 @@ describe("Test the ExerciseOverview component", () => {
         );
         await screen.findByText('Benchpress');
         const { findByText: categoriesComponent } = within(await screen.findByTestId('categories'));
-        fireEvent.click(await categoriesComponent("Arms"));
+        await user.click(await categoriesComponent("Arms"));
 
         // Assert
         expect(screen.queryByText('Benchpress')).not.toBeInTheDocument();
@@ -100,6 +102,7 @@ describe("Test the ExerciseOverview component", () => {
     });
 
     test('a filter goes back to the first page, where its results are', async () => {
+        const user = userEvent.setup();
         // Two pages of leg exercises, then the only arm exercise
         const legs = Array.from({ length: 22 }, (_, i) =>
             new Exercise({ ...testExerciseSquats, id: 1000 + i, uuid: `squats-${i}` }));
@@ -112,19 +115,20 @@ describe("Test the ExerciseOverview component", () => {
                 </QueryClientProvider>
             </BrowserRouter>
         );
-        fireEvent.click(await screen.findByRole('button', { name: 'Go to page 2' }));
+        await user.click(await screen.findByRole('button', { name: 'Go to page 2' }));
         expect(await screen.findByText('Curls')).toBeInTheDocument();
-        fireEvent.click(screen.getByRole('button', { name: 'Go to page 1' }));
+        await user.click(screen.getByRole('button', { name: 'Go to page 1' }));
         await waitFor(() => expect(screen.queryByText('Curls')).not.toBeInTheDocument());
-        fireEvent.click(screen.getByRole('button', { name: 'Go to page 2' }));
+        await user.click(screen.getByRole('button', { name: 'Go to page 2' }));
 
         const { findByText: categoriesComponent } = within(await screen.findByTestId('categories'));
-        fireEvent.click(await categoriesComponent("Arms"));
+        await user.click(await categoriesComponent("Arms"));
 
         expect(await screen.findByText('Curls')).toBeInTheDocument();
     });
 
     test('filter two categories', async () => {
+        const user = userEvent.setup();
 
         // Act
         render(
@@ -136,8 +140,8 @@ describe("Test the ExerciseOverview component", () => {
         );
         await screen.findByText('Benchpress');
         const { findByText: categoriesComponent } = within(await screen.findByTestId('categories'));
-        fireEvent.click(await categoriesComponent("Arms"));
-        fireEvent.click(await categoriesComponent("Legs"));
+        await user.click(await categoriesComponent("Arms"));
+        await user.click(await categoriesComponent("Legs"));
 
         // Assert
         expect(screen.getByText('Squats')).toBeInTheDocument();
@@ -148,6 +152,7 @@ describe("Test the ExerciseOverview component", () => {
     });
 
     test('filter equipment', async () => {
+        const user = userEvent.setup();
 
         // Act
         render(
@@ -159,7 +164,7 @@ describe("Test the ExerciseOverview component", () => {
         );
         await screen.findByText('Benchpress');
         const { findByText: equipmentComponent } = within(await screen.findByTestId('equipment'));
-        fireEvent.click(await equipmentComponent("Barbell"));
+        await user.click(await equipmentComponent("Barbell"));
 
         // Assert
         expect(screen.getByText('Squats')).toBeInTheDocument();
@@ -170,6 +175,7 @@ describe("Test the ExerciseOverview component", () => {
     });
 
     test('filter muscles', async () => {
+        const user = userEvent.setup();
 
         // Act
         render(
@@ -181,7 +187,7 @@ describe("Test the ExerciseOverview component", () => {
         );
         await screen.findByText('Benchpress');
         const { findByText: musclesComponent } = within(await screen.findByTestId('muscles'));
-        fireEvent.click(await musclesComponent("Biggus musculus"));
+        await user.click(await musclesComponent("Biggus musculus"));
 
         // Assert
         expect(screen.getByText('Squats')).toBeInTheDocument();
@@ -192,6 +198,7 @@ describe("Test the ExerciseOverview component", () => {
     });
 
     test('filter equipment and category', async () => {
+        const user = userEvent.setup();
 
         // Act
         render(
@@ -204,10 +211,10 @@ describe("Test the ExerciseOverview component", () => {
         await screen.findByText('Benchpress');
 
         const { findByText: categoryComponent } = within(await screen.findByTestId('categories'));
-        fireEvent.click(await categoryComponent('Legs'));
+        await user.click(await categoryComponent('Legs'));
 
         const { findByText: equipmentComponent } = within(await screen.findByTestId('equipment'));
-        fireEvent.click(await equipmentComponent('Rocks'));
+        await user.click(await equipmentComponent('Rocks'));
 
         // Assert
         expect(screen.getByText('Squats')).toBeInTheDocument();

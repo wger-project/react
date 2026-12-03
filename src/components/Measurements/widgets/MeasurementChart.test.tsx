@@ -1,6 +1,7 @@
 import { createTheme, ThemeProvider } from "@mui/material";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
+import userEvent from "@testing-library/user-event";
 import { CategorySeed, mockChartQueries } from "@/tests/chartQueries";
 import { hoverChart } from "@/tests/charts";
 import { getTestQueryClient } from "@/tests/queryClient";
@@ -34,6 +35,8 @@ const seed = (category: MeasurementCategory, entries: MeasurementEntry[] = []): 
 /** The bars and lines recharts drew; happy-dom renders the SVG, it only lays nothing out */
 const bars = (container: HTMLElement) => container.querySelectorAll('.recharts-bar-rectangle');
 const lines = (container: HTMLElement) => container.querySelectorAll('.recharts-line');
+/** The bins of the histogram, its role="img" keeps them out of the queries */
+const bins = (chart: HTMLElement) => [...chart.firstElementChild!.children];
 
 describe('MeasurementChart', () => {
     test('draws a line chart for a custom category', async () => {
@@ -183,6 +186,7 @@ describe('MeasurementChart', () => {
     });
 
     test('draws a distribution histogram when the category asks for one', async () => {
+        const user = userEvent.setup();
         const category = new MeasurementCategory(
             'c-1', 'Biceps', 'cm', 'custom', false, null, 0, 'distribution',
         );
@@ -199,11 +203,12 @@ describe('MeasurementChart', () => {
         expect(screen.getByText(/distributionMedian/)).toBeInTheDocument();
 
         // Hovering a bin swaps the read-out to that bin's range and count
-        fireEvent.mouseEnter(chart.firstChild!.firstChild as Element);
+        await user.hover(bins(chart)[0]);
         expect(screen.getByText(/distributionEntryCount/)).toBeInTheDocument();
     });
 
     test('a summed distribution counts days and reads out as days', async () => {
+        const user = userEvent.setup();
         const category = new MeasurementCategory(
             'c-1', 'Steps', 'steps', 'steps', false, null, 0, 'distribution',
         );
@@ -216,11 +221,12 @@ describe('MeasurementChart', () => {
         )]);
 
         const chart = await screen.findByRole('img', { name: 'measurements.chartTypes.distribution' });
-        fireEvent.mouseEnter(chart.firstChild!.firstChild as Element);
+        await user.hover(bins(chart)[0]);
         expect(screen.getByText(/distributionDayCount/)).toBeInTheDocument();
     });
 
     test('a selection from before the data changed is dropped, not read out of range', async () => {
+        const user = userEvent.setup();
         // 20 distinct values spread over 20 bins, then the same category
         // shrunk to a single bin while the last bin is still hovered
         const category = new MeasurementCategory(
@@ -235,7 +241,7 @@ describe('MeasurementChart', () => {
 
         renderChart(<MeasurementChart category={category} range="all" />, [wide]);
         const chart = await screen.findByRole('img', { name: 'measurements.chartTypes.distribution' });
-        fireEvent.mouseEnter(chart.firstChild!.lastChild as Element);
+        await user.hover(bins(chart).at(-1)!);
         expect(screen.getByText(/distributionEntryCount/)).toBeInTheDocument();
 
         // The server answers the next read with the narrow history

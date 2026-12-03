@@ -51,7 +51,9 @@ describe("Smoke tests the SessionAdd component", () => {
         );
 
         // Assert
-        // The day's session is looked up and loaded into the form
+        // The day's session is looked up and loaded into the form. By id: the set
+        // logs below have notes fields of their own
+        // eslint-disable-next-line testing-library/no-node-access
         await waitFor(() => expect(document.getElementById('notes')).toHaveValue(testWorkoutSession.notes));
         expect(getRoutine).toHaveBeenCalledWith(101);
     });
@@ -86,7 +88,7 @@ describe("Smoke tests the SessionAdd component", () => {
         );
         await user.click(await screen.findByText(/morning workout/));
         // The session's notes field, the set logs below have their own ones
-        // eslint-disable-next-line testing-library/prefer-find-by -- there is no find query by id
+        // eslint-disable-next-line testing-library/prefer-find-by, testing-library/no-node-access -- there is no find query by id
         await waitFor(() => expect(document.getElementById('notes')).toBeInTheDocument());
 
         // Act - move the form to another day

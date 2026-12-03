@@ -35,7 +35,10 @@ describe('ExerciseLog', () => {
     );
 
     const mockRoutineId = 123;
-    const user = userEvent.setup();
+    let user: ReturnType<typeof userEvent.setup>;
+    beforeEach(() => {
+        user = userEvent.setup();
+    });
 
     test('renders the DataGrid table correctly', () => {
         renderLog();

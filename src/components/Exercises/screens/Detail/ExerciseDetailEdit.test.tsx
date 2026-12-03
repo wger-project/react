@@ -22,15 +22,12 @@ import {
 import { getTestQueryClient } from "@/tests/queryClient";
 import { testProfileDataVerified } from "@/tests/userTestdata";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from "@testing-library/user-event";
 import type { Mock } from 'vitest';
 import { Exercise } from "@/components/Exercises/models/exercise";
 import { ExerciseImage } from "@/components/Exercises/models/image";
 import { Translation } from "@/components/Exercises/models/translation";
-
-// It seems we run into a timeout when running the tests on GitHub actions
-vi.setConfig({ testTimeout: 15000 });
 
 vi.mock("@/components/Exercises/api/alias");
 vi.mock("@/components/Exercises/api/category");
@@ -75,9 +72,8 @@ const renderEdit = async (language: Language) => {
             <ExerciseDetailEdit exerciseId={345} language={language} />
         </QueryClientProvider>
     );
+    // The form only renders once every query answered
     await screen.findByText('Squats');
-    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
-    await act(() => new Promise(resolve => setTimeout(resolve, 0)));
 };
 
 describe("Exercise translation edit tests", () => {
@@ -194,8 +190,8 @@ describe("Exercise translation edit tests", () => {
         await renderEdit(testLanguageGerman);
 
         // Assert - no delete icon on the saved aliases
-        const saved = screen.getByText('Beinverdicker').closest('.MuiChip-root') as HTMLElement;
-        expect(within(saved).queryByTestId('CancelIcon')).not.toBeInTheDocument();
+        expect(screen.getByText('Beinverdicker')).toBeInTheDocument();
+        expect(screen.queryByTestId('CancelIcon')).not.toBeInTheDocument();
 
         // Backspace in the empty input doesn't remove them either
         const aliasInput = screen.getByRole('combobox');
@@ -313,45 +309,29 @@ describe("Exercise image tests", () => {
         // Open image edit modal
         await user.click(screen.getByTestId("edit-image-77"));
 
-        // change fields in the modal
-        const getModalInput = async (name: string) => {
-            return await waitFor(() => {
-                const el = document.querySelector(`input[name="${name}"]`) as HTMLInputElement | null;
-                expect(el).not.toBeNull();
-                return el as HTMLInputElement;
-            });
-        };
-
         // Title
-        const titleInput = await getModalInput("title");
+        const titleInput = await screen.findByLabelText("licenses.originalTitle");
         await user.clear(titleInput);
         await user.type(titleInput, "Updated title");
         // ObjectURL
-        const objectUrlInput = await getModalInput("objectUrl");
+        const objectUrlInput = screen.getByLabelText("licenses.originalObjectUrl");
         await user.clear(objectUrlInput);
         await user.type(objectUrlInput, "https://updatedObjecturl.com");
         // Author
-        const authorInput = await getModalInput("author");
+        const authorInput = screen.getByLabelText("licenses.authors");
         await user.clear(authorInput);
         await user.type(authorInput, "Updated author");
         // Author URL
-        const authorURLInput = await getModalInput("authorUrl");
+        const authorURLInput = screen.getByLabelText("licenses.authorProfile");
         await user.clear(authorURLInput);
         await user.type(authorURLInput, "https://updatedAutorurl.com");
         // DerivativeSourceURL
-        const derivativeURLInput = await getModalInput("derivativeSourceUrl");
+        const derivativeURLInput = screen.getByLabelText("licenses.derivativeSourceUrl");
         await user.clear(derivativeURLInput);
         await user.type(derivativeURLInput, "https://updated-derivative.com");
 
-        const clickStyleByValue = async (value: string) => {
-            const styleGroup = await screen.findByRole("group", { name: "text alignment" });
-            const styleButton = styleGroup.querySelector(`button[value="${value}"]`) as HTMLButtonElement | null;
-            expect(styleButton).not.toBeNull();
-            await user.click(styleButton!);
-        };
-
         // Style
-        await clickStyleByValue("2");
+        await user.click(screen.getByRole("button", { name: "exercises.imageStyle3D" }));
 
         // Submit modal
         const submitButton = screen.getByTestId("submit-edit-image-form");

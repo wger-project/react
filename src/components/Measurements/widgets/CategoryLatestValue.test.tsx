@@ -1,6 +1,6 @@
-import { describe, expect, test, vi } from 'vitest';
-import { QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor } from '@testing-library/react';
 import { MeasurementCategory } from "@/components/Measurements/models/Category";
 import { MeasurementEntry } from "@/components/Measurements/models/Entry";
 import { getLatestMeasurementEntries } from "@/components/Measurements/api/measurements";
@@ -9,7 +9,7 @@ import {
     latestHeadline
 } from "@/components/Measurements/widgets/CategoryLatestValue";
 import React from 'react';
-import { getTestQueryClient } from "@/tests/queryClient";
+import { getTestQueryClient, queriesSettled } from "@/tests/queryClient";
 import { TEST_MEASUREMENT_CATEGORY_1 } from "@/tests/measurementsTestData";
 import type { Mock } from 'vitest';
 
@@ -88,9 +88,13 @@ describe('latestHeadline', () => {
 });
 
 describe("Test the CategoryLatestValue component", () => {
+    let queryClient: QueryClient;
+    beforeEach(() => {
+        queryClient = getTestQueryClient();
+    });
 
     const renderComponent = (category: MeasurementCategory) => render(
-        <QueryClientProvider client={getTestQueryClient()}>
+        <QueryClientProvider client={queryClient}>
             <CategoryLatestValue category={category} />
         </QueryClientProvider>
     );
@@ -150,8 +154,7 @@ describe("Test the CategoryLatestValue component", () => {
 
         // Assert
         await waitFor(() => expect(getLatestMeasurementEntries).toHaveBeenCalled());
-        // React Query tells the component a tick after the data arrived
-        await act(() => new Promise(resolve => setTimeout(resolve, 0)));
+        await queriesSettled(queryClient);
         expect(container).toBeEmptyDOMElement();
     });
 });

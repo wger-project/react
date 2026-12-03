@@ -14,6 +14,11 @@ import type { Mock } from 'vitest';
 
 vi.mock('@/components/Nutrition/api/mealItem');
 vi.mock("@/components/Nutrition/api/ingredient");
+vi.mock(import('@/core/lib/consts'), async importOriginal => ({
+    ...await importOriginal(),
+    // the literal type of the real one is 400
+    DEBOUNCE_SEARCH: 5 as 400,
+}));
 
 async function fillInEntry(user: UserEvent, ingredientName: string, amount: string = '120') {
     // An already selected ingredient is shown instead of the search

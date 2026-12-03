@@ -92,8 +92,8 @@ describe("Test the MeasurementCategoryOverview component", () => {
         const fab = screen.getAllByLabelText('add').find(b => b.classList.contains('MuiFab-root'))!;
         expect(fab).toBeDefined();
         await waitFor(() => expect(fab).toBeDisabled());
-        expect(fab.querySelector('[data-testid="AddIcon"]')).toBeNull();
-        expect(fab.querySelector('.MuiCircularProgress-root')).toBeInTheDocument();
+        expect(within(fab).queryByTestId('AddIcon')).toBeNull();
+        expect(within(fab).getByRole('progressbar')).toBeInTheDocument();
     });
 
     test('opens the reorder modal', async () => {
@@ -110,7 +110,7 @@ describe("Test the MeasurementCategoryOverview component", () => {
         await screen.findByText('Biceps');
 
         // Act
-        await userEvent.click(screen.getByTestId('SortIcon').closest('button')!);
+        await userEvent.click(screen.getByTestId('SortIcon'));
 
         // Assert - the modal shows the categories as a sortable list
         // MUI's Modal root carries role=presentation, not dialog

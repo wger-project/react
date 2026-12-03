@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { QueryClient } from "@tanstack/react-query";
 import { getTestQueryClient } from "@/tests/queryClient";
 import { renderWithSubmissionState } from "@/tests/exercises/submissionState";
-import { act, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Step1Basics } from "@/components/Exercises/screens/Add/Step1Basics";
 import { getCategories } from "@/components/Exercises/api/category";
@@ -13,9 +13,6 @@ import React from "react";
 import type { Mock } from 'vitest';
 import { testCategories, testEquipment, testMuscles } from "@/tests/exerciseTestdata";
 import { testProfileDataVerified } from "@/tests/userTestdata";
-
-// It seems we run into a timeout when running the tests on GitHub actions
-vi.setConfig({ testTimeout: 15000 });
 
 vi.mock("@/components/Exercises/api/category");
 vi.mock("@/components/Exercises/api/equipment");
@@ -39,9 +36,8 @@ describe("<Step1Basics />", () => {
      */
     const renderStep = async (onContinue: () => void = vi.fn()) => {
         const state = renderWithSubmissionState(<Step1Basics onContinue={onContinue} />, queryClient);
-        await waitFor(() => expect(queryClient.isFetching()).toBe(0));
-        // the observers get the data one tick later
-        await act(() => new Promise(resolve => setTimeout(resolve, 0)));
+        expect(await screen.findByLabelText("licenses.authors")).toHaveValue('admin');
+        await waitFor(() => expect(screen.queryByRole('progressbar')).not.toBeInTheDocument());
         return state;
     };
 

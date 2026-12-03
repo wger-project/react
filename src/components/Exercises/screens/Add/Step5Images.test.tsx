@@ -88,18 +88,15 @@ describe("Test the add exercise step 5 component", () => {
 
         expect(screen.getByText("An existing image")).toBeInTheDocument();
         expect(screen.getByText("alice")).toBeInTheDocument();
-        // The img has alt="" so it's decorative and not in the a11y tree;
-        // grab it by tag and check the src.
-        const imgs = document.querySelectorAll("img");
-        const matching = Array.from(imgs).find(i => i.src.includes(initialImage.url));
-        expect(matching).toBeDefined();
+        // The img has alt="", so it is decorative
+        expect(screen.getByRole("presentation")).toHaveAttribute("src", initialImage.url);
     });
 
     test("deleting an image removes it from the list and the submission state", async () => {
         const user = userEvent.setup();
         const { dispatch } = renderStep([initialImage]);
 
-        await user.click(screen.getByTestId("DeleteOutlinedIcon").closest("button")!);
+        await user.click(screen.getByRole("button", { name: "delete" }));
 
         expect(screen.queryByText("An existing image")).not.toBeInTheDocument();
         expect(dispatch).toHaveBeenLastCalledWith(setImages([]));

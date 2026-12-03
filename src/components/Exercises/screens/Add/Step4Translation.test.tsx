@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { QueryClient } from "@tanstack/react-query";
 import { getTestQueryClient } from "@/tests/queryClient";
 import { renderWithSubmissionState } from "@/tests/exercises/submissionState";
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { checkLanguage } from "@/core/api/languageCheck";
 import { AxiosError, AxiosResponse } from "axios";
@@ -11,9 +11,6 @@ import { getLanguages } from "@/components/Exercises/api/language";
 import React from "react";
 import { testLanguages } from "@/tests/exerciseTestdata";
 import type { Mock } from "vitest";
-
-// It seems we run into a timeout when running the tests on github actions
-vi.setConfig({ testTimeout: 30000 });
 
 vi.mock("@/components/Exercises/api/language");
 vi.mock("@/core/api/languageCheck");
@@ -26,19 +23,12 @@ beforeEach(() => {
     queryClient = getTestQueryClient();
 });
 
-/*
- * The language dropdown reads its options from a query, wait until they are in.
- * Returns a getter for the submission state the step writes to.
- */
-async function renderStep() {
-    const state = renderWithSubmissionState(
+/* Returns a getter for the submission state the step writes to */
+function renderStep() {
+    return renderWithSubmissionState(
         <Step4Translations onContinue={mockOnContinue} onBack={mockOnBack} />,
         queryClient,
     );
-    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
-    // the observers get the data one tick later
-    await act(() => new Promise(resolve => setTimeout(resolve, 0)));
-    return state;
 }
 
 describe("Test the add exercise step 4 component", () => {
@@ -48,7 +38,7 @@ describe("Test the add exercise step 4 component", () => {
     });
 
     test("Renders without crashing", async () => {
-        await renderStep();
+        renderStep();
 
         // The translation switch is the entry point; the form fields stay hidden
         expect(screen.getByText("exercises.translateExerciseNow")).toBeInTheDocument();
@@ -59,7 +49,7 @@ describe("Test the add exercise step 4 component", () => {
 
     test("clicking 'goBack' calls onBack", async () => {
         const user = userEvent.setup();
-        await renderStep();
+        renderStep();
 
         await user.click(screen.getByText("goBack"));
         expect(mockOnBack).toHaveBeenCalled();
@@ -67,7 +57,7 @@ describe("Test the add exercise step 4 component", () => {
 
     test("Form elements are shown after clicking on the switch", async () => {
         const user = userEvent.setup();
-        await renderStep();
+        renderStep();
 
         await user.click(screen.getByRole("switch"));
 
@@ -77,7 +67,7 @@ describe("Test the add exercise step 4 component", () => {
 
     test("with the toggle off: continue stores an empty translation without a language and skips the language check", async () => {
         const user = userEvent.setup();
-        const state = await renderStep();
+        const state = renderStep();
 
         await user.click(screen.getByText("continue"));
 
@@ -103,8 +93,8 @@ describe("Test the add exercise step 4 component", () => {
         // Enable the form
         await user.click(screen.getByRole("switch"));
 
-        // Pick a language
-        await user.click(screen.getByRole("combobox", { name: /language/i }));
+        // Pick a language, the options come from a query
+        await user.click(await screen.findByRole("combobox", { name: /language/i }));
         await user.click(screen.getByText(/deutsch/i));
 
         // Fill the name
@@ -124,7 +114,7 @@ describe("Test the add exercise step 4 component", () => {
 
     test("a translation filled in and then switched off is not submitted", async () => {
         const user = userEvent.setup();
-        const state = await renderStep();
+        const state = renderStep();
         await fillTranslation(user);
 
         await user.click(screen.getByRole("switch"));
@@ -138,7 +128,7 @@ describe("Test the add exercise step 4 component", () => {
 
     test("with translation enabled and a valid description: triggers the language check and stores the values", async () => {
         const user = userEvent.setup();
-        const state = await renderStep();
+        const state = renderStep();
 
         await fillTranslation(user);
         await user.click(screen.getByText("continue"));
@@ -171,7 +161,7 @@ describe("Test the add exercise step 4 component", () => {
         } as AxiosResponse));
 
         const user = userEvent.setup();
-        const state = await renderStep();
+        const state = renderStep();
 
         await fillTranslation(user);
         await user.click(screen.getByText("continue"));
@@ -188,10 +178,10 @@ describe("Test the add exercise step 4 component", () => {
 
     test("the language dropdown excludes English (the primary language is captured in step 3)", async () => {
         const user = userEvent.setup();
-        await renderStep();
+        renderStep();
 
         await user.click(screen.getByRole("switch"));
-        await user.click(screen.getByRole("combobox", { name: /language/i }));
+        await user.click(await screen.findByRole("combobox", { name: /language/i }));
 
         expect(screen.queryByRole("option", { name: /english/i })).not.toBeInTheDocument();
         expect(screen.getByRole("option", { name: /deutsch/i })).toBeInTheDocument();

@@ -101,31 +101,26 @@ describe("Test the EntryForm component", () => {
     });
 
     describe('Localization', () => {
-        afterEach(() => {
-            i18n.changeLanguage('en');
+        afterEach(async () => {
+            await i18n.changeLanguage('en');
         });
 
-        test('renders date in English format', () => {
-            i18n.changeLanguage('en');
+        test('renders date in English format', async () => {
+            await i18n.changeLanguage('en');
             const entry = TEST_MEASUREMENT_ENTRIES_1[0];
 
-            const { container } = renderComponent({ entry, category: TEST_MEASUREMENT_CATEGORY_1 });
+            renderComponent({ entry, category: TEST_MEASUREMENT_CATEGORY_1 });
 
-            const picker = container.querySelector('.MuiPickersInputBase-root');
-            expect(picker?.textContent).toContain('02/01/2023');
-            // expect(picker?.textContent).toContain('08:00 AM');
+            expect(screen.getByDisplayValue('02/01/2023 08:00 AM')).toBeInTheDocument();
         });
 
-        test('renders date in German format', () => {
-            i18n.changeLanguage('de');
+        test('renders date in German format', async () => {
+            await i18n.changeLanguage('de');
             const entry = TEST_MEASUREMENT_ENTRIES_1[0];
 
-            const { container } = renderComponent({ entry, category: TEST_MEASUREMENT_CATEGORY_1 });
+            renderComponent({ entry, category: TEST_MEASUREMENT_CATEGORY_1 });
 
-            const picker = container.querySelector('.MuiPickersInputBase-root');
-            expect(picker?.textContent).toContain('01.02.2023');
-            // expect(picker?.textContent).toContain('08:00');
-            expect(picker?.textContent).not.toContain('AM');
+            expect(screen.getByDisplayValue('01.02.2023 08:00')).toBeInTheDocument();
         });
     });
 });

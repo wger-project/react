@@ -63,7 +63,7 @@ describe("DraggableSlotItem component", () => {
         renderComponent({ onDelete });
 
         const deleteIcon = screen.getByTestId('DeleteIcon');
-        await userEvent.click(deleteIcon.closest('button')!);
+        await userEvent.click(deleteIcon);
 
         expect(onDelete).toHaveBeenCalledWith(testDayLegs.slots[0].id);
     });

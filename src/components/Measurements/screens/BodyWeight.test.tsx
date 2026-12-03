@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from "@testing-library/user-event";
 import { DEFAULT_CHART_RANGE, entryFilterFor } from "@/components/Measurements";
 import { getBodyWeightCategory, getWeights } from "@/components/Measurements/api/bodyWeight";
 import { getProfile } from "@/components/User/api/profile";
@@ -69,6 +70,7 @@ describe("Test BodyWeight component", () => {
     });
 
     test('picking a chart range fetches that range', async () => {
+        const user = userEvent.setup();
 
         (getWeights as Mock).mockImplementation(() => Promise.resolve(weightData));
 
@@ -80,7 +82,7 @@ describe("Test BodyWeight component", () => {
 
         expect(await screen.findByText("80 kg")).toBeInTheDocument();
 
-        fireEvent.click(screen.getByRole('button', { name: 'measurements.chartRangeAll' }));
+        await user.click(screen.getByRole('button', { name: 'measurements.chartRangeAll' }));
 
         // the full history has no lower bound, so the filterset is empty
         await waitFor(() => {

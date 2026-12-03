@@ -144,6 +144,9 @@ describe('Logging a meal with a portion', () => {
         await waitFor(() => expect(slider()).toBeDisabled());
         const button = screen.getByRole('button', { name: 'save' });
         expect(button).toBeDisabled();
+        // Bypasses the disabled button. Nothing on the screen would change, a second
+        // save reaches the api after the async submit handler, so give it that time
+        // eslint-disable-next-line testing-library/no-node-access
         fireEvent.submit(button.closest('form')!);
         await act(() => new Promise(resolve => setTimeout(resolve, 0)));
         expect(addNutritionalDiaryEntry).toHaveBeenCalledTimes(meal.items.length);

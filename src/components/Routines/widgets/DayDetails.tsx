@@ -457,7 +457,7 @@ export const DayDetails = (props: {
                     </Button>
                 }
             >
-                Set successfully deleted
+                {t('successfullyDeleted')}
             </Alert>
         </Snackbar>
         {!props.day.isRest && <Button

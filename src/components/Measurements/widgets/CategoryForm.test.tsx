@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { QueryClientProvider } from "@tanstack/react-query";
-import { getTestQueryClient } from "@/tests/queryClient";
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { getTestQueryClient, queriesSettled } from "@/tests/queryClient";
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from "@testing-library/user-event";
 import {
     addMeasurementCategory,
@@ -27,10 +27,12 @@ vi.mock("@/components/User/api/profile");
 vi.mock("@/components/Exercises/api/exercise");
 vi.mock("@/components/Exercises/api/language");
 
+let queryClient: QueryClient;
+
 /** Waits until the form has read the categories, before asserting what it does not offer */
 const categoriesRead = async () => {
     await waitFor(() => expect(getCategoryEntryFlags).toHaveBeenCalled());
-    await act(() => new Promise(resolve => setTimeout(resolve, 0)));
+    await queriesSettled(queryClient);
 };
 
 const EXERCISE_NAMES: Record<number, string> = { 73: 'Bench press', 615: 'Squats', 184: 'Deadlifts' };
@@ -70,6 +72,7 @@ describe("Test the CategoryForm component", () => {
     let saveCategory = vi.fn();
 
     beforeEach(() => {
+        queryClient = getTestQueryClient();
         saveCategory = vi.fn(async (category: MeasurementCategory) => category);
         (addMeasurementCategory as Mock).mockImplementation((category: MeasurementCategory) => saveCategory(category));
         (editMeasurementCategory as Mock).mockImplementation((category: MeasurementCategory) => saveCategory(category));
@@ -89,7 +92,7 @@ describe("Test the CategoryForm component", () => {
 
         // Act
         render(
-            <QueryClientProvider client={getTestQueryClient()}>
+            <QueryClientProvider client={queryClient}>
                 <CategoryForm category={TEST_MEASUREMENT_CATEGORY_1} />
             </QueryClientProvider>
         );
@@ -107,7 +110,7 @@ describe("Test the CategoryForm component", () => {
 
         // Act
         render(
-            <QueryClientProvider client={getTestQueryClient()}>
+            <QueryClientProvider client={queryClient}>
                 <CategoryForm category={TEST_MEASUREMENT_CATEGORY_2} />
             </QueryClientProvider>
         );
@@ -134,7 +137,7 @@ describe("Test the CategoryForm component", () => {
 
         // Act
         render(
-            <QueryClientProvider client={getTestQueryClient()}>
+            <QueryClientProvider client={queryClient}>
                 <CategoryForm />
             </QueryClientProvider>
         );
@@ -159,7 +162,7 @@ describe("Test the CategoryForm component", () => {
 
         // Act
         render(
-            <QueryClientProvider client={getTestQueryClient()}>
+            <QueryClientProvider client={queryClient}>
                 <CategoryForm category={typed} />
             </QueryClientProvider>
         );
@@ -181,7 +184,7 @@ describe("Test the CategoryForm component", () => {
 
         // Act
         render(
-            <QueryClientProvider client={getTestQueryClient()}>
+            <QueryClientProvider client={queryClient}>
                 <CategoryForm category={typed} />
             </QueryClientProvider>
         );
@@ -198,7 +201,7 @@ describe("Test the CategoryForm component", () => {
 
         // Act
         render(
-            <QueryClientProvider client={getTestQueryClient()}>
+            <QueryClientProvider client={queryClient}>
                 <CategoryForm />
             </QueryClientProvider>
         );
@@ -229,7 +232,7 @@ describe("Test the CategoryForm component", () => {
 
         // Act
         render(
-            <QueryClientProvider client={getTestQueryClient()}>
+            <QueryClientProvider client={queryClient}>
                 <CategoryForm category={typed} />
             </QueryClientProvider>
         );
@@ -248,7 +251,7 @@ describe("Test the CategoryForm component", () => {
 
         // Act
         render(
-            <QueryClientProvider client={getTestQueryClient()}>
+            <QueryClientProvider client={queryClient}>
                 <CategoryForm />
             </QueryClientProvider>
         );
@@ -264,7 +267,7 @@ describe("Test the CategoryForm component", () => {
 
         // Act
         render(
-            <QueryClientProvider client={getTestQueryClient()}>
+            <QueryClientProvider client={queryClient}>
                 <CategoryForm />
             </QueryClientProvider>
         );
@@ -292,7 +295,7 @@ describe("Test the CategoryForm component", () => {
 
         // Act
         render(
-            <QueryClientProvider client={getTestQueryClient()}>
+            <QueryClientProvider client={queryClient}>
                 <CategoryForm category={group} />
             </QueryClientProvider>
         );
@@ -313,7 +316,7 @@ describe("Test the CategoryForm component", () => {
 
         // Act
         render(
-            <QueryClientProvider client={getTestQueryClient()}>
+            <QueryClientProvider client={queryClient}>
                 <CategoryForm closeFn={closeFn} />
             </QueryClientProvider>
         );
@@ -336,7 +339,7 @@ describe("Test the CategoryForm component", () => {
 
         // Act
         render(
-            <QueryClientProvider client={getTestQueryClient()}>
+            <QueryClientProvider client={queryClient}>
                 <CategoryForm category={group} />
             </QueryClientProvider>
         );
@@ -351,7 +354,7 @@ describe("Test the CategoryForm component", () => {
 
         // Act
         render(
-            <QueryClientProvider client={getTestQueryClient()}>
+            <QueryClientProvider client={queryClient}>
                 <CategoryForm category={TEST_MEASUREMENT_CATEGORY_1} />
             </QueryClientProvider>
         );
@@ -365,7 +368,7 @@ describe("Test the CategoryForm component", () => {
 
         // Act
         render(
-            <QueryClientProvider client={getTestQueryClient()}>
+            <QueryClientProvider client={queryClient}>
                 <CategoryForm category={TEST_MEASUREMENT_CATEGORY_1} />
             </QueryClientProvider>
         );
@@ -385,7 +388,7 @@ describe("Test the CategoryForm component", () => {
 
         // Act
         render(
-            <QueryClientProvider client={getTestQueryClient()}>
+            <QueryClientProvider client={queryClient}>
                 <CategoryForm category={steps} />
             </QueryClientProvider>
         );
@@ -405,7 +408,7 @@ describe("Test the CategoryForm component", () => {
 
         // Act
         render(
-            <QueryClientProvider client={getTestQueryClient()}>
+            <QueryClientProvider client={queryClient}>
                 <CategoryForm category={category} />
             </QueryClientProvider>
         );
@@ -425,7 +428,7 @@ describe("Test the CategoryForm component", () => {
 
         // Act
         render(
-            <QueryClientProvider client={getTestQueryClient()}>
+            <QueryClientProvider client={queryClient}>
                 <CategoryForm category={category} />
             </QueryClientProvider>
         );
@@ -446,7 +449,7 @@ describe("Test the CategoryForm component", () => {
 
         // Act
         render(
-            <QueryClientProvider client={getTestQueryClient()}>
+            <QueryClientProvider client={queryClient}>
                 <CategoryForm category={category} />
             </QueryClientProvider>
         );
@@ -471,7 +474,7 @@ describe("Test the CategoryForm component", () => {
 
         // Act
         render(
-            <QueryClientProvider client={getTestQueryClient()}>
+            <QueryClientProvider client={queryClient}>
                 <CategoryForm category={category} />
             </QueryClientProvider>
         );
@@ -491,7 +494,7 @@ describe("Test the CategoryForm component", () => {
 
         // Act
         render(
-            <QueryClientProvider client={getTestQueryClient()}>
+            <QueryClientProvider client={queryClient}>
                 <CategoryForm category={TEST_MEASUREMENT_CATEGORY_1} />
             </QueryClientProvider>
         );
@@ -507,7 +510,7 @@ describe("Test the CategoryForm component", () => {
         // Arrange
         const user = userEvent.setup();
         render(
-            <QueryClientProvider client={getTestQueryClient()}>
+            <QueryClientProvider client={queryClient}>
                 <CategoryForm category={TEST_MEASUREMENT_CATEGORY_1} />
             </QueryClientProvider>
         );
@@ -533,7 +536,7 @@ describe("Test the CategoryForm component", () => {
         // Arrange
         const user = userEvent.setup();
         render(
-            <QueryClientProvider client={getTestQueryClient()}>
+            <QueryClientProvider client={queryClient}>
                 <CategoryForm />
             </QueryClientProvider>
         );
@@ -553,7 +556,7 @@ describe("Test the CategoryForm component", () => {
         // Arrange
         const user = userEvent.setup();
         render(
-            <QueryClientProvider client={getTestQueryClient()}>
+            <QueryClientProvider client={queryClient}>
                 <CategoryForm />
             </QueryClientProvider>
         );
@@ -573,7 +576,7 @@ describe("Test the CategoryForm component", () => {
 
         // Act
         render(
-            <QueryClientProvider client={getTestQueryClient()}>
+            <QueryClientProvider client={queryClient}>
                 <CategoryForm category={TEST_MEASUREMENT_CATEGORY_1} />
             </QueryClientProvider>
         );
@@ -595,7 +598,7 @@ describe("Test the CategoryForm component", () => {
 
         // Act
         render(
-            <QueryClientProvider client={getTestQueryClient()}>
+            <QueryClientProvider client={queryClient}>
                 <CategoryForm category={newer} />
             </QueryClientProvider>
         );
@@ -618,7 +621,7 @@ describe("Test the CategoryForm component", () => {
         // Arrange
         const user = userEvent.setup();
         render(
-            <QueryClientProvider client={getTestQueryClient()}>
+            <QueryClientProvider client={queryClient}>
                 <CategoryForm />
             </QueryClientProvider>
         );
@@ -649,7 +652,7 @@ describe("Test the CategoryForm component", () => {
 
         // Act
         render(
-            <QueryClientProvider client={getTestQueryClient()}>
+            <QueryClientProvider client={queryClient}>
                 <CategoryForm category={calculated} />
             </QueryClientProvider>
         );
@@ -673,7 +676,7 @@ describe("Test the CategoryForm component", () => {
 
         // Act
         render(
-            <QueryClientProvider client={getTestQueryClient()}>
+            <QueryClientProvider client={queryClient}>
                 <CategoryForm category={calculated} />
             </QueryClientProvider>
         );
@@ -687,7 +690,7 @@ describe("Test the CategoryForm component", () => {
         // Arrange
         const user = userEvent.setup();
         render(
-            <QueryClientProvider client={getTestQueryClient()}>
+            <QueryClientProvider client={queryClient}>
                 <CategoryForm />
             </QueryClientProvider>
         );
@@ -722,7 +725,7 @@ describe("Test the CategoryForm component", () => {
         (getCategoryEntryFlags as Mock).mockResolvedValue([]);
 
         render(
-            <QueryClientProvider client={getTestQueryClient()}>
+            <QueryClientProvider client={queryClient}>
                 <CategoryForm />
             </QueryClientProvider>
         );
@@ -763,7 +766,7 @@ describe("Test the CategoryForm component", () => {
         (getCategoryEntryFlags as Mock).mockResolvedValue([{ category: bmi, hasEntries: false }]);
 
         render(
-            <QueryClientProvider client={getTestQueryClient()}>
+            <QueryClientProvider client={queryClient}>
                 <CategoryForm />
             </QueryClientProvider>
         );

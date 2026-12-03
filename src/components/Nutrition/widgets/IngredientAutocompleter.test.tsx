@@ -20,6 +20,11 @@ beforeEach(() => {
 });
 
 vi.mock("@/components/Nutrition/api/ingredient");
+vi.mock(import('@/core/lib/consts'), async importOriginal => ({
+    ...await importOriginal(),
+    // the literal type of the real one is 400
+    DEBOUNCE_SEARCH: 5 as 400,
+}));
 
 const mockCallback = vi.fn();
 

@@ -67,8 +67,11 @@ describe('Meal logging actions', () => {
         await waitFor(() => expect(screen.getByRole('slider')).toBeDisabled());
         const dismiss = async () => {
             if (dismissal === 'Escape') {
-                fireEvent.keyDown(screen.getByRole('slider'), { key: 'Escape' });
+                // The disabled slider lost the focus, Escape only reaches a focused dialog
+                await user.click(screen.getByText('nutrition.logMeal'));
+                await user.keyboard('{Escape}');
             } else if (dismissal === 'backdrop') {
+                // eslint-disable-next-line testing-library/no-node-access -- the backdrop has no role
                 await user.click(document.querySelector('.MuiBackdrop-root')!);
             } else {
                 await user.click(screen.getByTestId('CloseIcon'));
@@ -76,6 +79,8 @@ describe('Meal logging actions', () => {
         };
         await dismiss();
         expect(screen.getByRole('slider')).toHaveValue('50');
+        // The disabled save button can't be clicked, the form is submitted directly
+        // eslint-disable-next-line testing-library/no-node-access
         fireEvent.submit(screen.getByRole('slider').closest('form')!);
         expect(addNutritionalDiaryEntry).toHaveBeenCalledTimes(TEST_MEAL_1.items.length);
 

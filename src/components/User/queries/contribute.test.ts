@@ -4,9 +4,11 @@ import { getProfile } from "@/components/User/api/profile";
 import { Profile } from "@/components/User/models/profile";
 import { WgerPermissions } from "@/components/User/permissions";
 import { useCanContributeExercises } from "@/components/User/queries/contribute";
+import { usePermissionQuery } from "@/components/User/queries/permission";
+import { useProfileQuery } from "@/components/User/queries/profile";
 import { getTestQueryClient } from "@/tests/queryClient";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, renderHook, waitFor } from "@testing-library/react";
+import { renderHook, waitFor } from "@testing-library/react";
 import { createElement, ReactNode } from "react";
 import type { Mock } from 'vitest';
 
@@ -39,15 +41,20 @@ describe("Test the exercise contribution query", () => {
 
     /* The result once both queries answered, before that it is the logged-out default */
     const settledResult = async () => {
-        const { result } = renderHook(() => useCanContributeExercises(), {
+        // The two queries next to it tell when the result is final
+        const { result } = renderHook(() => ({
+            contribute: useCanContributeExercises(),
+            profile: useProfileQuery(),
+            permission: usePermissionQuery(WgerPermissions.EDIT_EXERCISE),
+        }), {
             wrapper: ({ children }: { children: ReactNode }) =>
                 createElement(QueryClientProvider, { client: queryClient }, children),
         });
-        await waitFor(() => expect(getProfile).toHaveBeenCalled());
-        await waitFor(() => expect(queryClient.isFetching()).toBe(0));
-        // the observers get the data one tick later
-        await act(() => new Promise(resolve => setTimeout(resolve, 0)));
-        return result.current;
+        await waitFor(() => {
+            expect(result.current.profile.isSuccess).toBe(true);
+            expect(result.current.permission.isSuccess).toBe(true);
+        });
+        return result.current.contribute;
     };
 
 

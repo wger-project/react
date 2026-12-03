@@ -24,6 +24,11 @@ import type { Mock } from 'vitest';
 vi.mock("@/components/Exercises/api/exercise");
 vi.mock("@/components/Exercises/api/exerciseTranslation");
 vi.mock("@/components/Exercises/api/language");
+vi.mock(import('@/core/lib/consts'), async importOriginal => ({
+    ...await importOriginal(),
+    // the literal type of the real one is 400
+    DEBOUNCE_SEARCH: 5 as 400,
+}));
 
 describe("Test the ExerciseDeleteDialog component", () => {
 
