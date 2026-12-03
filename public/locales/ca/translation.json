@@ -15,7 +15,7 @@
     "language": "Llenguatge",
     "images": "Imatges",
     "translation": "Traducció",
-    "timeOfDay": "Hora",
+    "timeOfDay": "Hora del dia",
     "editName": "Editar {{name}}",
     "start": "Inici",
     "licenses": {
@@ -44,5 +44,6 @@
     "copyToClipboard": "Copia al porta-retalls",
     "min": "Mínim",
     "max": "Màxim",
-    "overview": "Visió general"
+    "overview": "Visió general",
+    "loading": "Carregant..."
 }
