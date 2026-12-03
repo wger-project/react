@@ -53,6 +53,11 @@ describe("nameValidator", () => {
     test("requires a name", () => {
         expect(() => nameValidator().validateSync(undefined)).toThrow("forms.fieldRequired");
     });
+
+    test("whitespace around the name doesn't count", () => {
+        expect(nameValidator().isValidSync("     ")).toBe(false);
+        expect(() => nameValidator().validateSync("  Curl  ")).toThrow("forms.minLength");
+    });
 });
 
 describe("alternativeNameValidator", () => {
@@ -69,6 +74,11 @@ describe("alternativeNameValidator", () => {
         expect(alternativeNameValidator().isValidSync([{ id: 1 }])).toBe(false);
     });
 
+    test("whitespace around an alias doesn't count", () => {
+        expect(alternativeNameValidator().isValidSync([{ alias: "     " }])).toBe(false);
+        expect(() => alternativeNameValidator().validateSync([{ alias: "  Curl  " }])).toThrow("forms.minLength");
+    });
+
     test("a missing list counts as no aliases", () => {
         expect(alternativeNameValidator().validateSync(undefined)).toEqual([]);
     });
@@ -81,6 +91,10 @@ describe("noteValidator", () => {
 
     test("rejects a note under 15 characters", () => {
         expect(() => noteValidator().validateSync(["Keep back flat"])).toThrow("forms.minLength");
+    });
+
+    test("whitespace around a note doesn't count", () => {
+        expect(() => noteValidator().validateSync(["   Keep back flat   "])).toThrow("forms.minLength");
     });
 
     test("empty notes are dropped instead of failing", () => {

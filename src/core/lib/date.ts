@@ -11,10 +11,10 @@ export const shiftDays = (date: Date, days: number): Date =>
     new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 // getDay() counts from Sunday, the week starts on Monday
 export const mondayOf = (date: Date): Date => shiftDays(date, -((date.getDay() + 6) % 7));
-export const daysBetween = (from: Date, to: Date): number => Math.round(
+// UTC days have no DST shift, so the difference is a whole number of days
+export const daysBetween = (from: Date, to: Date): number =>
     (Date.UTC(to.getFullYear(), to.getMonth(), to.getDate())
-        - Date.UTC(from.getFullYear(), from.getMonth(), from.getDate())) / DAY_MS
-);
+        - Date.UTC(from.getFullYear(), from.getMonth(), from.getDate())) / DAY_MS;
 
 export function isSameDay(date1: Date, date2: Date): boolean {
     return (

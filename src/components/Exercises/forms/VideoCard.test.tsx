@@ -5,7 +5,7 @@ import { getProfile } from "@/components/User/api/profile";
 import { testApiExercise1 } from "@/tests/responseApi";
 import { testProfileDataVerified } from "@/tests/userTestdata";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { getTestQueryClient, queriesSettled } from "@/tests/queryClient";
+import { getTestQueryClient } from "@/tests/queryClient";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Mock } from "vitest";
@@ -72,9 +72,20 @@ describe("AddVideoCard", () => {
                 <AddVideoCard exerciseId={42} />
             </QueryClientProvider>
         );
-        // The upload needs the profile, nothing on the card shows that it is loaded
-        await queriesSettled(queryClient);
+        // The upload needs the profile, the input is enabled once it is loaded
+        await waitFor(() => expect(screen.getByLabelText("add")).toBeEnabled());
     }
+
+    test("no file can be picked before the profile has loaded", async () => {
+        (getProfile as Mock).mockReturnValue(new Promise(() => undefined));
+        render(
+            <QueryClientProvider client={queryClient}>
+                <AddVideoCard exerciseId={42} />
+            </QueryClientProvider>
+        );
+
+        expect(screen.getByLabelText("add")).toBeDisabled();
+    });
 
     test("picking a file uploads it with the user as author", async () => {
         (postExerciseVideo as Mock).mockResolvedValue(video);
