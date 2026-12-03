@@ -76,6 +76,24 @@ describe("Test the widget to live edit the muscles", () => {
         await waitFor(() => expect(editExercise).toHaveBeenCalledWith(1234, { muscles_secondary: [1, 2, 3] }));
     });
 
+    test('a failed save shows the error and hands the stored muscles back', async () => {
+        (editExercise as Mock).mockRejectedValue(new Error('Saving failed'));
+        const setValue = vi.fn();
+        const user = userEvent.setup();
+        render(
+            <QueryClientProvider client={getTestQueryClient()}>
+                <EditExerciseMuscle exerciseId={100} value={[1, 2]} setValue={setValue} blocked={[]} isMain />
+            </QueryClientProvider>
+        );
+
+        await user.click(await screen.findByRole('combobox', { name: /exercises\.muscles/i }));
+        await user.click(await screen.findByText(/shoulders/i));
+
+        expect(await screen.findByText('Saving failed')).toBeInTheDocument();
+        expect(setValue).toHaveBeenNthCalledWith(1, [1, 2, 3]);
+        expect(setValue).toHaveBeenLastCalledWith([1, 2]);
+    });
+
     test('Blocked muscles (e.g. those of the other list) can not be picked', async () => {
 
         // Arrange

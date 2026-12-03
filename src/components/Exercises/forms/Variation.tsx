@@ -3,18 +3,22 @@ import { VariationSelect } from "@/components/Exercises/forms/VariationSelect";
 import { useEditExerciseQuery } from "@/components/Exercises/queries";
 import { useProfileQuery } from "@/components/User";
 import { randomUUID } from "@/core/lib/uuid";
+import { FormQueryErrorsSnackbar } from "@/core/ui/Widgets/FormError";
 
 export function EditExerciseVariation(props: { exerciseId: number, initial: string | null }) {
     const [selectedVariationId, setSelectedVariationId] = useState<string | null>(props.initial);
     const [selectedNewVariationExerciseId, setSelectedNewVariationExerciseId] = useState<number | null>(null);
     const profileQuery = useProfileQuery();
     const editMutation = useEditExerciseQuery();
+    // Separate, so undoing a half-done change doesn't hide the error of editMutation
+    const revertMutation = useEditExerciseQuery();
 
-    const handleChangeVariationId = async (id: string | null) => {
+    const handleChangeVariationId = (id: string | null) => {
+        const previousVariationId = selectedVariationId;
         setSelectedVariationId(id);
         setSelectedNewVariationExerciseId(null);
 
-        await editMutation.mutateAsync({
+        editMutation.mutate({
             id: props.exerciseId,
             data: {
                 // eslint-disable-next-line camelcase
@@ -22,6 +26,8 @@ export function EditExerciseVariation(props: { exerciseId: number, initial: stri
                 // eslint-disable-next-line camelcase
                 license_author: profileQuery.data!.username
             },
+        }, {
+            onError: () => setSelectedVariationId(previousVariationId),
         });
     };
 
@@ -33,6 +39,7 @@ export function EditExerciseVariation(props: { exerciseId: number, initial: stri
         if (id !== null) {
             // Generate a new variation group UUID and assign both exercises to it
             const variationGroup = randomUUID();
+            let currentExerciseSaved = false;
             try {
                 await editMutation.mutateAsync({
                     id: props.exerciseId,
@@ -43,6 +50,7 @@ export function EditExerciseVariation(props: { exerciseId: number, initial: stri
                         license_author: profileQuery.data!.username
                     },
                 });
+                currentExerciseSaved = true;
                 await editMutation.mutateAsync({
                     id,
                     data: {
@@ -55,7 +63,18 @@ export function EditExerciseVariation(props: { exerciseId: number, initial: stri
                 setSelectedVariationId(variationGroup);
                 setSelectedNewVariationExerciseId(null);
             } catch {
-                // Rollback on failure
+                // Rollback on failure, on the server too if the first exercise is already in the new group
+                if (currentExerciseSaved) {
+                    revertMutation.mutate({
+                        id: props.exerciseId,
+                        data: {
+                            // eslint-disable-next-line camelcase
+                            variation_group: previousVariationId,
+                            // eslint-disable-next-line camelcase
+                            license_author: profileQuery.data!.username
+                        },
+                    });
+                }
                 setSelectedVariationId(previousVariationId);
                 setSelectedNewVariationExerciseId(null);
             }
@@ -76,7 +95,8 @@ export function EditExerciseVariation(props: { exerciseId: number, initial: stri
         }
     };
 
-    return (
+    return (<>
+        <FormQueryErrorsSnackbar mutationQuery={editMutation} />
         <VariationSelect
             exerciseId={props.exerciseId}
             selectedVariationId={selectedVariationId}
@@ -84,5 +104,5 @@ export function EditExerciseVariation(props: { exerciseId: number, initial: stri
             onChangeVariationId={handleChangeVariationId}
             onChangeNewVariationExerciseId={handleChangeNewVariationExerciseId}
         />
-    );
+    </>);
 }

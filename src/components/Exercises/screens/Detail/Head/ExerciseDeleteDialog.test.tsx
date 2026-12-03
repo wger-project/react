@@ -218,6 +218,32 @@ describe("Test the ExerciseDeleteDialog component", () => {
         expect(screen.queryByText('overview page')).not.toBeInTheDocument();
     });
 
+    test('a failed exercise delete keeps the dialog open and shows the error', async () => {
+        deleteExerciseMock.mockRejectedValue(new Error('Deleting failed'));
+        const user = userEvent.setup();
+        renderWidget();
+
+        await user.click(screen.getByTestId('button-delete-all'));
+
+        expect(await screen.findByText('Deleting failed')).toBeInTheDocument();
+        expect(onCloseMock).not.toHaveBeenCalled();
+        expect(screen.queryByText('overview page')).not.toBeInTheDocument();
+        // Ready for another try
+        expect(screen.getByTestId('button-delete-all')).toBeEnabled();
+    });
+
+    test('a failed translation delete keeps the dialog open and shows the error', async () => {
+        deleteTranslationMock.mockRejectedValue(new Error('Deleting failed'));
+        const user = userEvent.setup();
+        renderWidget();
+
+        await user.click(screen.getByTestId('button-delete-translation'));
+
+        expect(await screen.findByText('Deleting failed')).toBeInTheDocument();
+        expect(onCloseMock).not.toHaveBeenCalled();
+        expect(onChangeLanguageMock).not.toHaveBeenCalled();
+    });
+
     test('closes the dialog and goes to the overview after deleting the exercise', async () => {
         const user = userEvent.setup();
         renderWidget();

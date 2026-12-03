@@ -38,6 +38,16 @@ describe("ImageEditCard", () => {
         await waitFor(() => expect(deleteExerciseImage).toHaveBeenCalledWith(image.id));
     });
 
+    test("a failed delete shows the error", async () => {
+        (deleteExerciseImage as Mock).mockRejectedValue(new Error("Deleting failed"));
+        const user = userEvent.setup();
+        renderCard(true);
+
+        await user.click(screen.getByRole("button", { name: "delete" }));
+
+        expect(await screen.findByText("Deleting failed")).toBeInTheDocument();
+    });
+
     test("'Edit' hands the image to the caller", async () => {
         const onEdit = vi.fn();
         const user = userEvent.setup();

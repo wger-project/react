@@ -90,6 +90,42 @@ describe("TranslationNotes", () => {
         await waitFor(() => expect(deleteNote).toHaveBeenCalledWith(11));
     });
 
+    test("a failed add shows the error and keeps the typed note", async () => {
+        (addNote as Mock).mockRejectedValue(new Error("Saving failed"));
+        const user = userEvent.setup();
+        renderNotes();
+
+        const input = screen.getByLabelText("exercises.newNote");
+        await user.type(input, "Knie nach außen");
+        await user.click(screen.getByTestId("AddIcon"));
+
+        expect(await screen.findByText("Saving failed")).toBeInTheDocument();
+        expect(input).toHaveValue("Knie nach außen");
+    });
+
+    test("a failed edit shows the error and keeps the edited text", async () => {
+        (editNote as Mock).mockRejectedValue(new Error("Saving failed"));
+        const user = userEvent.setup();
+        renderNotes();
+
+        await user.type(screen.getByDisplayValue("Rücken gerade halten"), "!");
+        await user.click(screen.getByTestId("SaveIcon"));
+
+        expect(await screen.findByText("Saving failed")).toBeInTheDocument();
+        expect(screen.getByDisplayValue("Rücken gerade halten!")).toBeInTheDocument();
+        expect(screen.getByTestId("SaveIcon")).toBeInTheDocument();
+    });
+
+    test("a failed delete shows the error", async () => {
+        (deleteNote as Mock).mockRejectedValue(new Error("Deleting failed"));
+        const user = userEvent.setup();
+        renderNotes();
+
+        await user.click(screen.getByTestId("DeleteIcon"));
+
+        expect(await screen.findByText("Deleting failed")).toBeInTheDocument();
+    });
+
     test("a translation that is not saved yet can't get new notes", () => {
         renderNotes(new Translation({ ...germanTranslation, id: null, notes: [] }));
 

@@ -48,4 +48,22 @@ describe("Test the edit widget to live edit the category", () => {
 
         await waitFor(() => expect(editExercise).toHaveBeenCalledWith(100, { category: 3, license_author: "admin" }));
     });
+
+    test('a failed save shows the error and the stored category again', async () => {
+        (getCategories as Mock).mockResolvedValue(testCategories);
+        (getProfile as Mock).mockResolvedValue(testProfileDataVerified);
+        (editExercise as Mock).mockRejectedValue(new Error('Saving failed'));
+        const user = userEvent.setup();
+        render(
+            <QueryClientProvider client={getTestQueryClient()}>
+                <EditExerciseCategory exerciseId={100} initial={2} />
+            </QueryClientProvider>
+        );
+
+        await user.click(await screen.findByRole('combobox', { name: 'category' }));
+        await user.click(await screen.findByRole('option', { name: /chest/i }));
+
+        expect(await screen.findByText('Saving failed')).toBeInTheDocument();
+        expect(screen.getByRole('combobox', { name: 'category' })).toHaveTextContent(/legs/i);
+    });
 });

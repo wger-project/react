@@ -182,4 +182,17 @@ describe("Exercise translation service API tests", () => {
 
         expect(result).toEqual([testApiExercise1]);
     });
+
+    test('searchExerciseTranslations skips a broken result instead of dropping all', async () => {
+        // An exercise without translations can't be parsed
+        const broken = { ...responseApiExerciseInfo.results[0], translations: [] };
+        (axios.get as Mock).mockResolvedValue({
+            data: { ...responseApiExerciseInfo, results: [broken, ...responseApiExerciseInfo.results] }
+        });
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+        const result = await searchExerciseTranslations("squat");
+
+        expect(result).toEqual([testApiExercise1]);
+    });
 });

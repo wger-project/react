@@ -146,15 +146,21 @@ describe("EditExerciseVariation", () => {
         // Click on a standalone exercise to start the new-group flow
         await user.click(screen.getByText("Crunches"));
 
-        // Both calls happen (first success, second fail)
+        // The first exercise is already in the new group on the server, so a
+        // third call puts it back into its old one
         await waitFor(() => {
-            expect(editMutateMock).toHaveBeenCalledTimes(2);
+            expect(editMutateMock).toHaveBeenCalledTimes(3);
+        });
+        expect(editMutateMock).toHaveBeenNthCalledWith(3, SQUATS_ID, {
+            variation_group: SKULL_CRUSHER_GROUP,
+            license_author: testProfileDataVerified.username,
         });
 
         // After rollback the originally-selected variation group is restored,
         // the picked exercise is no longer selected
         await waitFor(() => expect(switchOf("Skull crusher")).toBeChecked());
         expect(switchOf("Crunches")).not.toBeChecked();
+        expect(screen.getByText("network")).toBeInTheDocument();
     });
 
     test("if the first mutation call fails, the other exercise is not touched and the state is rolled back", async () => {
@@ -175,6 +181,18 @@ describe("EditExerciseVariation", () => {
             variation_group: FIXED_UUID,
             license_author: testProfileDataVerified.username,
         });
+        expect(screen.getByText("network")).toBeInTheDocument();
+    });
+
+    test("if picking an existing group fails, the error shows and the previous group is selected again", async () => {
+        const user = userEvent.setup();
+        editMutateMock.mockRejectedValueOnce(new Error("network"));
+        await renderVariation({ exerciseId: SQUATS_ID, initial: null });
+
+        await user.click(screen.getByText("Skull crusher"));
+
+        expect(await screen.findByText("network")).toBeInTheDocument();
+        expect(switchOf("Skull crusher")).not.toBeChecked();
     });
 
 });

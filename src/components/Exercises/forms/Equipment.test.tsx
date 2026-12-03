@@ -85,4 +85,23 @@ describe("Test the edit widget to live edit the equipment", () => {
 
         await waitFor(() => expect(editExercise).toHaveBeenCalledWith(100, { equipment: [1], license_author: "admin" }));
     });
+
+    test('a failed save shows the error and the stored equipment again', async () => {
+        (editExercise as Mock).mockRejectedValue(new Error('Saving failed'));
+        const user = userEvent.setup();
+        render(
+            <QueryClientProvider client={getTestQueryClient()}>
+                <EditExerciseEquipment exerciseId={100} initial={[1, 2]} />
+            </QueryClientProvider>
+        );
+
+        await user.click(await screen.findByRole('combobox', { name: /equipment/i }));
+        await user.click(await screen.findByRole('option', { name: /rocks/i }));
+        await user.keyboard('{Escape}');
+
+        expect(await screen.findByText('Saving failed')).toBeInTheDocument();
+        // The picked chip is gone again, the stored ones stay
+        expect(screen.queryByRole('button', { name: /rocks/i })).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /barbell/i })).toBeInTheDocument();
+    });
 });

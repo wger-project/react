@@ -1,4 +1,5 @@
-import { Exercise, ExerciseAdapter } from "@/components/Exercises/models/exercise";
+import { processExerciseApiData } from "@/components/Exercises/api/exercise";
+import { Exercise } from "@/components/Exercises/models/exercise";
 import { Translation, TranslationAdapter } from "@/components/Exercises/models/translation";
 import { ResponseType } from "@/core/api/responseType";
 import { ENGLISH_LANGUAGE_CODE, LANGUAGE_SHORT_ENGLISH } from "@/core/lib/consts";
@@ -38,8 +39,8 @@ export const searchExerciseTranslations = async (
             return [];
         }
 
-        const adapter = new ExerciseAdapter();
-        return data.results.map((item: unknown) => adapter.fromJson(item));
+        // Skips single broken results instead of losing the whole search
+        return processExerciseApiData(data);
     } catch {
         return [];
     }
