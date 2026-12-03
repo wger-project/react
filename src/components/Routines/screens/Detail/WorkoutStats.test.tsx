@@ -77,11 +77,8 @@ const tableRows = () => within(screen.getByRole('table')).getAllByRole('row')
     .map(row => [...within(row).queryAllByRole('columnheader'), ...within(row).queryAllByRole('cell')]
         .map(cell => cell.textContent));
 
-// By position: the labels contain spaces, which break the aria-labelledby ids
-const DROPDOWNS = ['type', 'sub type', 'group by'];
-
 const selectOption = async (user: ReturnType<typeof userEvent.setup>, dropdown: string, option: string) => {
-    await user.click(screen.getAllByRole('combobox')[DROPDOWNS.indexOf(dropdown)]);
+    await user.click(screen.getByRole('combobox', { name: dropdown }));
     await user.click(await screen.findByRole('option', { name: option }));
 };
 

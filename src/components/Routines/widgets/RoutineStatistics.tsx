@@ -5,7 +5,7 @@ import { FormControl, MenuItem, Select } from "@mui/material";
 import InputLabel from "@mui/material/InputLabel";
 import { SelectChangeEvent } from "@mui/material/Select";
 import i18n from 'i18next';
-import React from "react";
+import React, { useId } from "react";
 
 export const enum StatType {
     Volume = "volume",
@@ -46,13 +46,15 @@ interface FullStatsData {
 
 
 export const StatsOptionDropdown: React.FC<DropdownProps> = ({ label, options, value, onChange }) => {
+    // Not derived from the label, which may contain spaces and break aria-labelledby
+    const id = useId();
 
     return (
         <FormControl fullWidth>
-            <InputLabel id={`${label}-label`}>{label}</InputLabel>
+            <InputLabel id={`${id}-label`}>{label}</InputLabel>
             <Select
-                labelId={`${label}-label`}
-                id={`${label}-select`}
+                labelId={`${id}-label`}
+                id={`${id}-select`}
                 value={value}
                 label={label}
                 onChange={onChange}

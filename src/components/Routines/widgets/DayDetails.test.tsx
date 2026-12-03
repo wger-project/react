@@ -404,6 +404,46 @@ describe("DayDetails component", () => {
             });
             expect(deleteSlot).not.toHaveBeenCalled();
         });
+
+        test('a click elsewhere keeps the undo open and the slot is still deleted', async () => {
+            vi.useFakeTimers({ shouldAdvanceTime: true });
+            const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+            (deleteSlot as Mock).mockResolvedValue(undefined);
+            renderComponent(testDayLegs);
+
+            await deleteFirstSlot(user);
+            await user.click(screen.getAllByRole('heading', { name: /routines\.exerciseNr/ })[0]);
+
+            expect(screen.getByRole('button', { name: 'undo' })).toBeInTheDocument();
+            act(() => {
+                vi.advanceTimersByTime(SNACKBAR_AUTO_HIDE_DURATION);
+            });
+            await waitFor(() => expect(deleteSlot).toHaveBeenCalledWith(testDayLegs.slots[0].id));
+        });
+
+        test('a second deletion makes the first one final and undo only restores the second', async () => {
+            vi.useFakeTimers({ shouldAdvanceTime: true });
+            const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+            (deleteSlot as Mock).mockResolvedValue(undefined);
+            renderComponent(testDayLegs);
+
+            await deleteFirstSlot(user);
+            // Halfway through the undo time of the first deletion
+            act(() => {
+                vi.advanceTimersByTime(SNACKBAR_AUTO_HIDE_DURATION / 2);
+            });
+            await deleteFirstSlot(user);
+            await waitFor(() => expect(deleteSlot).toHaveBeenCalledWith(testDayLegs.slots[0].id));
+
+            // The second deletion gets the full undo time
+            act(() => {
+                vi.advanceTimersByTime(SNACKBAR_AUTO_HIDE_DURATION * 3 / 4);
+            });
+            await user.click(screen.getByRole('button', { name: 'undo' }));
+
+            expect(screen.getAllByText('routines.addSet')).toHaveLength(testDayLegs.slots.length - 1);
+            expect(deleteSlot).toHaveBeenCalledTimes(1);
+        });
     });
 
     test('duplicating a slot moves the following slots one position down', async () => {

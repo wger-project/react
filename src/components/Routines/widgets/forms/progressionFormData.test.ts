@@ -132,6 +132,27 @@ describe('progressionSchema', () => {
         ])).toEqual(['entries.0.value: routines.progressionNeedsReplace']);
     });
 
+    test('a replace row without a value is no base for a progression', () => {
+        expect(issuesOf([
+            row(1, { value: '' }),
+            row(2, { value: '2', operation: OPERATION_ADD }),
+        ])).toEqual(['entries.1.value: routines.progressionNeedsReplace']);
+    });
+
+    test('a progressed max value needs a replaced max value before it', () => {
+        expect(issuesOf([
+            row(1, { value: '10' }),
+            row(2, { value: '2', valueMax: '3', operation: OPERATION_ADD }),
+        ])).toEqual(['entries.1.valueMax: routines.progressionNeedsReplace']);
+    });
+
+    test('a progression without a max value needs no replaced max value', () => {
+        expect(issuesOf([
+            row(1, { value: '10' }),
+            row(2, { value: '2', operation: OPERATION_ADD }),
+        ])).toEqual([]);
+    });
+
     test('a replaced max value below the min value is rejected', () => {
         expect(issuesOf([row(1, { value: '10', valueMax: '8' })]))
             .toEqual(['entries.0.valueMax: forms.maxLessThanMin']);
@@ -188,8 +209,9 @@ describe('progressionPayload', () => {
             repeat: false,
             requirements: { rules: [], all_sets: false },
         }]);
-        // A row whose value the user cleared is deleted on the server
+        // A row whose value the user cleared is deleted on the server, not edited
         expect(values.toDelete).toEqual([2]);
+        expect(values.toEdit.map(config => config.id)).toEqual([1]);
     });
 
     test('deletes the configs of iterations the user removed', () => {
@@ -210,7 +232,8 @@ describe('progressionPayload', () => {
     test('adds and edits the max configs of the rows with a max value', () => {
         const entries = [
             row(1, { id: 1, idMax: 5, value: '10', valueMax: '12', step: 'percent', stepMax: 'abs' }),
-            row(2, { value: '10', valueMax: '14', step: 'abs', stepMax: 'percent' }),
+            // stepMax has no input in the form, the row's step applies to both
+            row(2, { value: '10', valueMax: '14', step: 'percent', stepMax: 'abs' }),
             // No max value and none stored: nothing for the max configs
             row(3, { value: '10' }),
         ];
@@ -218,8 +241,7 @@ describe('progressionPayload', () => {
         const { maxValues } = progressionPayload(entries, context);
 
         expect(maxValues.apiPath).toBe(ApiPath.MAX_REPS_CONFIG);
-        expect(maxValues.toEdit).toEqual([expect.objectContaining({ id: 5, value: 12, iteration: 1 })]);
-        // A new max config gets its own step
+        expect(maxValues.toEdit).toEqual([expect.objectContaining({ id: 5, value: 12, iteration: 1, step: 'percent' })]);
         expect(maxValues.toAdd).toEqual([expect.objectContaining({ value: 14, iteration: 2, step: 'percent' })]);
         expect(maxValues.toDelete).toEqual([]);
     });
