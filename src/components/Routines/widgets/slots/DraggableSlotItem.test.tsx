@@ -44,7 +44,6 @@ describe("DraggableSlotItem component", () => {
     );
 
     beforeEach(() => {
-        vi.clearAllMocks();
         (getLanguages as Mock).mockResolvedValue([]);
     });
 

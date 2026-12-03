@@ -241,8 +241,7 @@ describe("Test the PlanForm component", () => {
     ])('A start date typed in the %s order is submitted as that day', async (browserLanguage, keys) => {
 
         // Arrange
-        const languages = vi.spyOn(navigator, 'languages', 'get').mockReturnValue([browserLanguage]);
-        onTestFinished(() => languages.mockRestore());
+        vi.spyOn(navigator, 'languages', 'get').mockReturnValue([browserLanguage]);
         const user = userEvent.setup();
 
         render(

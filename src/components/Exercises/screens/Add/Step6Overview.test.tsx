@@ -94,10 +94,6 @@ describe("Test the add exercise step 6 component", () => {
         mockedUseExerciseStateValue.mockImplementation(() => [baseState]);
     });
 
-    afterEach(() => {
-        vi.clearAllMocks();
-    });
-
     test("Smoketest: renders the EN and translated overviews", async () => {
         await renderStep();
 

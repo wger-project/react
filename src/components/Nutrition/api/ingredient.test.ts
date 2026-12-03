@@ -67,10 +67,6 @@ describe("Ingredient service tests", () => {
         name: "another ingredient",
     };
 
-    beforeEach(() => {
-        vi.clearAllMocks();
-    });
-
     test('GET an ingredient', async () => {
         // Act
         (axios.get as Mock).mockImplementation(() => Promise.resolve({ data: ingredientInfoResponse }));

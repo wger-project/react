@@ -15,10 +15,6 @@ describe("Slot service tests", () => {
         config: null
     };
 
-    beforeEach(() => {
-        vi.clearAllMocks();
-    });
-
     test('Creates a new Slot', async () => {
         (axios.post as Mock).mockImplementation(() => Promise.resolve({ data: { id: 123, ...slotApiData } }));
         const slot = Slot.fromJson(slotApiData);

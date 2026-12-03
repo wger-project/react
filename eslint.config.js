@@ -5,6 +5,8 @@ import reactPlugin from '@eslint-react/eslint-plugin';
 import reactHooksPlugin from 'eslint-plugin-react-hooks';
 import stylisticPlugin from '@stylistic/eslint-plugin';
 import importPlugin from 'eslint-plugin-import-x';
+import vitestPlugin from '@vitest/eslint-plugin';
+import testingLibraryPlugin from 'eslint-plugin-testing-library';
 
 // Domains with a public surface (`index.ts`). Other code must import via the
 // domain root, never via internal sub-paths.
@@ -136,6 +138,29 @@ export default tseslint.config(
             // API adapters and test fixtures mirror the backend's snake_case field names
             "camelcase": "off",
         }
+    },
+    {
+        files: ['src/**/*.test.{ts,tsx}'],
+        plugins: { vitest: vitestPlugin },
+        rules: {
+            ...vitestPlugin.configs.recommended.rules,
+            // Helpers like expectWidgets() assert for the test
+            'vitest/expect-expect': ['error', { assertFunctionNames: ['expect', 'expect*'] }],
+            // The second argument is vitest's failure message
+            'vitest/valid-expect': ['error', { maxArgs: 2 }],
+        },
+    },
+    {
+        files: ['src/**/*.test.tsx'],
+        ...testingLibraryPlugin.configs['flat/react'],
+        rules: {
+            ...testingLibraryPlugin.configs['flat/react'].rules,
+            // Warnings until the tests stop selecting by DOM structure and CSS classes
+            'testing-library/no-node-access': 'warn',
+            'testing-library/no-container': 'warn',
+            // Our render helpers return other things too (the submission state, a merged value)
+            'testing-library/render-result-naming-convention': 'off',
+        },
     },
     {
         ignores: ['build/**/*']

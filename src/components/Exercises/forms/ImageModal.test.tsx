@@ -32,10 +32,6 @@ describe("ImageFormModal", () => {
         }
     });
 
-    afterEach(() => {
-        vi.restoreAllMocks();
-    });
-
     test("does not render when image is null", () => {
         render(
             <ImageFormModal open={true} onClose={vi.fn()} image={null} onSubmit={vi.fn()} submitLabel="Add" />

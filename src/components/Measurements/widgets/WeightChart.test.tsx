@@ -12,6 +12,10 @@ let queryClient: QueryClient;
 beforeEach(() => {
     queryClient = getTestQueryClient();
 });
+// One test fakes the clock, a failure there must not leak into the rest
+afterEach(() => {
+    vi.useRealTimers();
+});
 
 // The fixtures are years old, so the whole history is drawn, not the default range
 const renderChart = (weights: MeasurementEntry[], height?: number) =>
@@ -83,8 +87,6 @@ describe("WeightChart", () => {
         // clock shows, so the morning entry is part of it. With only one entry
         // left there would be nothing to average and no overall change
         expect(screen.getByText(/overallChangeWeight/)).toBeInTheDocument();
-
-        vi.useRealTimers();
     });
 
     test('respects the height prop', () => {

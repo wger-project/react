@@ -7,9 +7,6 @@ import type { Mock } from "vitest";
 vi.mock("axios");
 
 describe("userTrophies service tests", () => {
-    beforeEach(() => {
-        vi.clearAllMocks();
-    });
 
     test("getUserTrophies hits /user-trophy/ and parses paginated results", async () => {
         (axios.get as Mock).mockResolvedValue({ data: responseUserTrophies });

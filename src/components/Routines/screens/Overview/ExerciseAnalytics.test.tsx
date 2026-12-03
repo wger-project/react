@@ -23,7 +23,6 @@ const renderPage = () => render(<MemoryRouter>
 </MemoryRouter>);
 
 beforeEach(() => {
-    vi.clearAllMocks();
     window.localStorage.removeItem('wgerAnalyticsRange');
     vi.mocked(getLanguages).mockResolvedValue(testLanguages);
     vi.mocked(getWorkoutLogs).mockResolvedValue([

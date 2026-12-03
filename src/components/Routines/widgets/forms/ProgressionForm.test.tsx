@@ -108,7 +108,7 @@ describe('Tests for the ProgressionForm', () => {
 
     });
 
-    test('test that the save button is disabled till a value is changed', async () => {
+    test('the save button is disabled till a value is changed', async () => {
         // Act
         renderWidget();
 
@@ -122,7 +122,7 @@ describe('Tests for the ProgressionForm', () => {
         expect(saveButton).toBeEnabled();
     });
 
-    test('test that the correct data is sent to the server - editing', async () => {
+    test('the correct data is sent to the server - editing', async () => {
         // Act
         renderWidget();
 

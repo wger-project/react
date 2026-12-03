@@ -7,9 +7,6 @@ import type { Mock } from "vitest";
 vi.mock("axios");
 
 describe("Trophies service tests", () => {
-    beforeEach(() => {
-        vi.clearAllMocks();
-    });
 
     test("getTrophies hits /trophy/ with the max page size and parses paginated results", async () => {
         (axios.get as Mock)

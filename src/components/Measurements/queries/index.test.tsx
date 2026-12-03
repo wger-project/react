@@ -50,7 +50,6 @@ describe('entry flags', () => {
     };
 
     beforeEach(() => {
-        vi.clearAllMocks();
         (getCategoryEntryFlags as Mock).mockResolvedValue([]);
         (addMeasurementEntry as Mock).mockResolvedValue(
             new MeasurementEntry(null, CATEGORY_UUID, new Date(), 42, '', 'user', {})
@@ -95,7 +94,6 @@ describe('entry flags', () => {
 describe('category mutations', () => {
 
     beforeEach(() => {
-        vi.clearAllMocks();
         (getMeasurementEntries as Mock).mockResolvedValue([]);
         (addMeasurementCategory as Mock).mockResolvedValue(category);
         (editMeasurementCategory as Mock).mockResolvedValue(category);

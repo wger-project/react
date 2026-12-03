@@ -17,9 +17,6 @@ vi.mock("axios");
 vi.mock("@/components/Nutrition/api/ingredient");
 
 describe("meal service tests", () => {
-    beforeEach(() => {
-        vi.clearAllMocks();
-    });
 
     test("addMeal POSTs the serialized meal and returns the parsed Meal", async () => {
         const meal = new Meal({

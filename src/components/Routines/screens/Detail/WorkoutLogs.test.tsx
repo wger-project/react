@@ -37,10 +37,6 @@ describe("Test the RoutineLogs component", () => {
         (getProfile as Mock).mockResolvedValue(testProfileDataVerified);
     });
 
-    afterEach(() => {
-        vi.restoreAllMocks();
-    });
-
     test('renders the log page for a routine', async () => {
 
         // Act

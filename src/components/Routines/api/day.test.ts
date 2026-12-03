@@ -21,11 +21,6 @@ describe('editDay', () => {
     const testDay = Day.fromJson(mockDayData);
     testDay.name = 'Test Day';
 
-    beforeEach(() => {
-        // Reset mocks before each test
-        vi.clearAllMocks();
-    });
-
     test('should update a day and return the updated day', async () => {
         // What the server stored, not what was sent
         mockedAxios.patch.mockResolvedValue({ data: { ...mockDayData, name: 'Leg day', is_rest: true } });
@@ -81,10 +76,6 @@ describe('addDay', () => {
         needLogsToAdvance: false,
     });
 
-    beforeEach(() => {
-        vi.clearAllMocks();
-    });
-
     test('should create a new day and return the created day', async () => {
         mockedAxios.post.mockResolvedValue({ data: mockDayData });
 
@@ -120,10 +111,6 @@ describe('addDay', () => {
 
 describe('deleteDay', () => {
     const mockDayId = 1;
-
-    beforeEach(() => {
-        vi.clearAllMocks();
-    });
 
     test('should delete a day', async () => {
         mockedAxios.delete.mockResolvedValue({ status: 204 }); // Assuming a successful delete returns 204 No Content

@@ -1,7 +1,6 @@
 import { loadAnalyticsRange, saveAnalyticsRange } from "./analyticsRange";
 
 afterEach(() => {
-    vi.restoreAllMocks();
     window.localStorage.removeItem('wgerAnalyticsRange');
 });
 

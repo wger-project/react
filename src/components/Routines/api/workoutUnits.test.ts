@@ -12,9 +12,6 @@ import type { Mock } from "vitest";
 vi.mock("axios");
 
 describe("workoutUnits service tests", () => {
-    beforeEach(() => {
-        vi.clearAllMocks();
-    });
 
     test("getRoutineRepUnits hits /setting-repetitionunit/ and parses results", async () => {
         (axios.get as Mock).mockResolvedValue({ data: responseRepetitionUnits });

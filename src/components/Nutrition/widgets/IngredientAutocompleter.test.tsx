@@ -112,8 +112,6 @@ describe("Test the IngredientAutocompleter component", () => {
         await user.click(screen.getByLabelText('language'));
         await user.click(screen.getByRole('option', { name: 'nutrition.languageFilterAll' }));
         expect(setItemSpy).toHaveBeenCalledWith(STORAGE_KEY_LANGUAGE_FILTER, 'all');
-
-        setItemSpy.mockRestore();
     });
 
     test('shows vegan chip only when ingredient is vegan, not both vegan and vegetarian', async () => {
@@ -221,8 +219,6 @@ describe("Test the IngredientAutocompleter component", () => {
 
         // Assert — index 1 -> 'a'
         expect(setItemSpy).toHaveBeenCalledWith(STORAGE_KEY_NUTRISCORE_MAX, 'a');
-
-        setItemSpy.mockRestore();
     });
 
     test('moving the slider back to Off removes the stored grade', async () => {
@@ -240,8 +236,6 @@ describe("Test the IngredientAutocompleter component", () => {
 
         // Assert
         expect(removeItemSpy).toHaveBeenCalledWith(STORAGE_KEY_NUTRISCORE_MAX);
-
-        removeItemSpy.mockRestore();
     });
 
     test('nutriscore filter state is loaded from local storage', async () => {

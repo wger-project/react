@@ -65,10 +65,6 @@ describe("EditExerciseVariation", () => {
         vi.spyOn(globalThis.crypto, "randomUUID").mockReturnValue(FIXED_UUID);
     });
 
-    afterEach(() => {
-        vi.restoreAllMocks();
-    });
-
     test("clicking on an existing variation group calls the edit mutation with that group", async () => {
         const user = userEvent.setup();
         await renderVariation({ exerciseId: SQUATS_ID, initial: null });

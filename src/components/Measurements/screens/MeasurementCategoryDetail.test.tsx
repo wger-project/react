@@ -40,10 +40,6 @@ describe("Test the MeasurementCategoryDetail component", () => {
         (getOldestMeasurementEntry as Mock).mockResolvedValue(null);
     });
 
-    afterEach(() => {
-        vi.restoreAllMocks();
-    });
-
     test('renders the current category correctly', async () => {
 
         // Act

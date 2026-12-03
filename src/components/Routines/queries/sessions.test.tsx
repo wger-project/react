@@ -32,7 +32,6 @@ const sessionMutations: [string, () => () => void][] = [
 describe("session queries", () => {
 
     beforeEach(() => {
-        vi.clearAllMocks();
         (searchSessions as Mock).mockResolvedValue([]);
         (getSessions as Mock).mockResolvedValue([]);
         (addSession as Mock).mockResolvedValue(testWorkoutSession);

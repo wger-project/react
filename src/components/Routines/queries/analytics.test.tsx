@@ -10,8 +10,6 @@ import React from "react";
 
 vi.mock('@/components/Routines/api/workoutLogs');
 
-beforeEach(() => vi.clearAllMocks());
-
 test('switching ranges fetches distinct histories instead of reusing an unrelated cache entry', async () => {
     const client = getTestQueryClient();
     const wrapper = ({ children }: { children: React.ReactNode }) =>

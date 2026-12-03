@@ -7,9 +7,6 @@ import type { Mock } from "vitest";
 vi.mock("axios");
 
 describe("Note service tests", () => {
-    beforeEach(() => {
-        vi.clearAllMocks();
-    });
 
     test("addNote POSTs the serialized note and returns the parsed Note", async () => {
         (axios.post as Mock).mockResolvedValue({ data: responseNote });

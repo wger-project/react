@@ -101,8 +101,6 @@ describe("Test the EntryForm component", () => {
             42.42,
             'The Shiba Inu is a breed of hunting dog from Japan.',
         )));
-
-        vi.useRealTimers();
     });
 
     describe('Localization', () => {

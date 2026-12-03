@@ -4,12 +4,10 @@ import { TEST_DIARY_ENTRY_13, TEST_DIARY_ENTRY_3, TEST_DIARY_ENTRY_4 } from "@/t
 import { TEST_MEAL_1, TEST_NUTRITIONAL_PLAN_1 } from "@/tests/nutritionTestdata";
 import { yyyymmddToDate } from "@/core/lib/date";
 
-
-vi.useFakeTimers();
-
 describe("Test the nutritional plan model", () => {
 
     beforeAll(() => {
+        vi.useFakeTimers();
         // local midnight, so that "today" is July 1st in every timezone
         vi.setSystemTime(yyyymmddToDate('2023-07-01').getTime());
     });

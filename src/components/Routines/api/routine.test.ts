@@ -51,10 +51,6 @@ vi.mock("@/components/Exercises/api/exercise");
 
 describe("workout routine service tests", () => {
 
-    beforeEach(() => {
-        vi.clearAllMocks();
-    });
-
 
     test('GET the routine data - shallow', async () => {
 

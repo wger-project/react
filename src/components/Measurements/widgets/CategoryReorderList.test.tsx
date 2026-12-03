@@ -17,10 +17,6 @@ describe("Test the CategoryReorderList component", () => {
         (updateMeasurementCategoryOrder as Mock).mockResolvedValue(undefined);
     });
 
-    afterEach(() => {
-        vi.clearAllMocks();
-    });
-
     const renderComponent = () => render(
         <QueryClientProvider client={getTestQueryClient()}>
             <CategoryReorderList

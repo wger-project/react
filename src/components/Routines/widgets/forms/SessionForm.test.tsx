@@ -311,7 +311,7 @@ describe('SessionForm', () => {
         // Act
         renderForm(DateTime.fromISO('2024-05-01'));
         await user.click(await screen.findByText(/evening workout/));
-        await waitFor(() => expect(screen.getByRole('textbox', { name: /notes/i })).toBeInTheDocument());
+        expect(await screen.findByRole('textbox', { name: /notes/i })).toBeInTheDocument();
         await user.click(screen.getByText('routines.changeSession'));
 
         // Assert

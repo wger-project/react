@@ -343,7 +343,7 @@ describe("Exercise image tests", () => {
         await user.type(derivativeURLInput, "https://updated-derivative.com");
 
         const clickStyleByValue = async (value: string) => {
-            const styleGroup = await waitFor(() => screen.getByRole("group", { name: "text alignment" }));
+            const styleGroup = await screen.findByRole("group", { name: "text alignment" });
             const styleButton = styleGroup.querySelector(`button[value="${value}"]`) as HTMLButtonElement | null;
             expect(styleButton).not.toBeNull();
             await user.click(styleButton!);

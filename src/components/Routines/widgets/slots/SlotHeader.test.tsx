@@ -42,10 +42,6 @@ describe("SlotHeader component", () => {
         </MemoryRouter>
     );
 
-    beforeEach(() => {
-        vi.clearAllMocks();
-    });
-
     test('renders exercise label for single-entry slot', () => {
         renderComponent();
         expect(screen.getByText('routines.exerciseNr')).toBeInTheDocument();

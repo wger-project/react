@@ -37,10 +37,6 @@ describe("Test the add exercise step 2 component", () => {
 
     });
 
-    afterEach(() => {
-        vi.clearAllMocks();
-    });
-
     // The step only reacts to clicks when it can dispatch to the submission state,
     // outside of the provider the dispatch is a no-op.
     const renderStep = async () => {

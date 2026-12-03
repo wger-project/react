@@ -39,7 +39,6 @@ const entryMutations: [string, () => () => void][] = [
 describe("body weight queries", () => {
 
     beforeEach(() => {
-        vi.clearAllMocks();
         (getBodyWeightCategory as Mock).mockResolvedValue(testBodyWeightCategory);
         (getWeights as Mock).mockResolvedValue([]);
         (addMeasurementEntry as Mock).mockResolvedValue(testWeightEntry1);

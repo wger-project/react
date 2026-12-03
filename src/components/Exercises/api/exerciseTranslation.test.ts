@@ -12,10 +12,6 @@ vi.mock("axios");
 
 describe("Exercise translation service API tests", () => {
 
-    beforeEach(() => {
-        vi.clearAllMocks();
-    });
-
 
     test('POST a new exercise translation', async () => {
 

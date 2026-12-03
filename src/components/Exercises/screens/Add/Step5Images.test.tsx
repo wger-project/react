@@ -53,11 +53,6 @@ describe("Test the add exercise step 5 component", () => {
         }
     });
 
-    afterEach(() => {
-        vi.clearAllMocks();
-        vi.restoreAllMocks();
-    });
-
     test("renders the upload prompt and continue/back buttons", () => {
         render(
             <QueryClientProvider client={queryClient}>

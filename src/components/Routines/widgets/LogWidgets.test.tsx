@@ -33,9 +33,6 @@ describe('ExerciseLog', () => {
         </QueryClientProvider>
     );
 
-    afterEach(() => {
-        vi.restoreAllMocks();
-    });
     const mockRoutineId = 123;
     const user = userEvent.setup();
 

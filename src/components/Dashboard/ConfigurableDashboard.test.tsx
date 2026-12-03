@@ -169,7 +169,6 @@ describe('loadDashboardState migration', () => {
         // Assert
         expect(res).toBeNull();
         expect(consoleError).toHaveBeenCalled();
-        consoleError.mockRestore();
     });
 
     test('keeps the selection of a saved state without layouts', () => {

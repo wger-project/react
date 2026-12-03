@@ -17,7 +17,6 @@ beforeEach(() => {
 
 vi.mock("@/components/Measurements/api/bodyWeight");
 vi.mock("@/components/User/api/profile");
-console.log = vi.fn();
 
 describe("Test BodyWeight component", () => {
 
@@ -28,7 +27,6 @@ describe("Test BodyWeight component", () => {
 
     // See https://github.com/maslianok/react-resize-detector#testing-with-enzyme-and-jest
     afterEach(() => {
-        vi.restoreAllMocks();
         // The range store is shared module state, a picked range would leak
         // into the next test
         resetChartRange();

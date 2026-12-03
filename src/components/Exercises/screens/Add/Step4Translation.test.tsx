@@ -46,10 +46,6 @@ describe("Test the add exercise step 4 component", () => {
         mutateAsync.mockResolvedValue({});
     });
 
-    afterEach(() => {
-        vi.clearAllMocks();
-    });
-
     test("Renders without crashing", async () => {
         await renderStep();
 

@@ -73,15 +73,13 @@ describe('the calculation table', () => {
 
         for (const type of CALCULATION_TYPES) {
             expect(strings.names).toHaveProperty(type.slug);
-            for (const param of type.params) {
-                // An exercise picker labels itself, the other fields do not
-                if (param.kind === 'category' || param.kind === 'int') {
-                    expect(strings.params).toHaveProperty(param.key);
-                }
-                // the bounds of a number are explained under the field
-                if (param.kind === 'int') {
-                    expect(strings.paramsHelp).toHaveProperty(param.key);
-                }
+            // An exercise picker labels itself, the other fields do not
+            for (const param of type.params.filter(p => p.kind === 'category' || p.kind === 'int')) {
+                expect(strings.params).toHaveProperty(param.key);
+            }
+            // the bounds of a number are explained under the field
+            for (const param of type.params.filter(p => p.kind === 'int')) {
+                expect(strings.paramsHelp).toHaveProperty(param.key);
             }
         }
 

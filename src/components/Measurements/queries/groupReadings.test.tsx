@@ -38,8 +38,6 @@ const renderReadings = (pageSize: number) => {
 
 describe("useGroupReadingsQuery", () => {
 
-    beforeEach(() => vi.clearAllMocks());
-
     test('cuts the readings into pages and reports there is more', async () => {
         // Three readings' worth of entries for a page of two, i.e. the server
         // had more than the page holds

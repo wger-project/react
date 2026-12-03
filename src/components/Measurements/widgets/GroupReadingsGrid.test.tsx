@@ -55,8 +55,6 @@ const renderGrid = () => render(
 
 describe('GroupReadingsGrid', () => {
 
-    afterEach(() => vi.restoreAllMocks());
-
     test('lists one row per reading, one column per component', async () => {
         mockPages([[
             ...reading(new Date(2023, 1, 2, 8, 0), 130, 90),

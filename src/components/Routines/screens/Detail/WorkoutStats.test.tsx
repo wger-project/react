@@ -25,10 +25,6 @@ describe("Smoke tests the WorkoutStats component", () => {
         (getMuscles as Mock).mockResolvedValue(testMuscles);
     });
 
-    afterEach(() => {
-        vi.restoreAllMocks();
-    });
-
     test('renders the statistics page', async () => {
 
         // Act

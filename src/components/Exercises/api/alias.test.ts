@@ -8,10 +8,6 @@ vi.mock("axios");
 
 describe("Exercise alias service API tests", () => {
 
-    beforeEach(() => {
-        vi.clearAllMocks();
-    });
-
 
     test('POST a new alias', async () => {
 

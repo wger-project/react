@@ -34,10 +34,6 @@ vi.mock("@/components/Nutrition/api/nutritionalDiary", async () => {
 
 describe("Nutritional plan service tests", () => {
 
-    beforeEach(() => {
-        vi.clearAllMocks();
-    });
-
     test('GET plans - sparse', async () => {
 
         const PLAN_UUID_A = 'aaaaaaaa-0000-0000-0000-000000072559';

@@ -11,10 +11,6 @@ const ENTRY_UUID_2 = 'dddddddd-dddd-dddd-dddd-000000000002';
 
 describe("weight service tests", () => {
 
-    beforeEach(() => {
-        vi.clearAllMocks();
-    });
-
     test('an empty category response raises a clear error', async () => {
 
         (axios.get as Mock).mockImplementation(() => Promise.resolve({

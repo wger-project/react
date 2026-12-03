@@ -5,9 +5,6 @@ import type { Mock } from "vitest";
 vi.mock("axios");
 
 describe("checkLanguage service tests", () => {
-    beforeEach(() => {
-        vi.clearAllMocks();
-    });
 
     test("POSTs to /check-language/ with the input and the languageId", async () => {
         const apiResponse = { result: true };

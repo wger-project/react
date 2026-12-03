@@ -7,9 +7,6 @@ import type { Mock } from "vitest";
 vi.mock("axios");
 
 describe("SlotEntry service tests", () => {
-    beforeEach(() => {
-        vi.clearAllMocks();
-    });
 
     test("addSlotEntry POSTs the serialized entry and returns the parsed SlotEntry", async () => {
         (axios.post as Mock).mockResolvedValue({ data: responseSlotEntry });

@@ -34,7 +34,6 @@ describe("Test the PlanDetail component", () => {
     });
 
     afterEach(() => {
-        vi.restoreAllMocks();
         vi.useRealTimers();
     });
 

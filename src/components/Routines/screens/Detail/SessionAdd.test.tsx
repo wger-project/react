@@ -83,9 +83,9 @@ describe("Smoke tests the SessionAdd component", () => {
                 </MemoryRouter>
             </QueryClientProvider>
         );
-        await waitFor(() => expect(screen.getByText(/morning workout/)).toBeInTheDocument());
-        await user.click(screen.getByText(/morning workout/));
+        await user.click(await screen.findByText(/morning workout/));
         // The session's notes field, the set logs below have their own ones
+        // eslint-disable-next-line testing-library/prefer-find-by -- there is no find query by id
         await waitFor(() => expect(document.getElementById('notes')).toBeInTheDocument());
 
         // Act - move the form to another day
@@ -96,6 +96,6 @@ describe("Smoke tests the SessionAdd component", () => {
         // Assert
         // The sessions of another date are different ones, so the screen drops
         // the pick instead of carrying it over
-        await waitFor(() => expect(screen.getByText('routines.multipleSessions')).toBeInTheDocument());
+        expect(await screen.findByText('routines.multipleSessions')).toBeInTheDocument();
     });
 });

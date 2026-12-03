@@ -38,10 +38,6 @@ describe("Test the MeasurementCategoryOverview component", () => {
         mockChartQueries([TEST_MEASUREMENT_SEED_1, TEST_MEASUREMENT_SEED_2]);
     });
 
-    afterEach(() => {
-        vi.restoreAllMocks();
-    });
-
     test('renders all measurement categories correctly', async () => {
 
         // Act

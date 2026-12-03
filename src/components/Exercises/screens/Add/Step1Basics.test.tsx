@@ -32,10 +32,6 @@ describe("<Step1Basics />", () => {
         (getProfile as Mock).mockResolvedValue(testProfileDataVerified);
     });
 
-    afterEach(() => {
-        vi.clearAllMocks();
-    });
-
     /*
      * The options and the author come from the queries, wait until they are in.
      * Returns a getter for the submission state the step writes to.

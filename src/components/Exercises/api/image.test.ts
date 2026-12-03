@@ -8,10 +8,6 @@ vi.mock("axios");
 
 describe("Image service API tests", () => {
 
-    beforeEach(() => {
-        vi.clearAllMocks();
-    });
-
 
     test('POST a new exercise image', async () => {
 

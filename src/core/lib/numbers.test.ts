@@ -132,10 +132,6 @@ describe('the region of the browser', () => {
         vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['de-CH']);
     });
 
-    afterEach(() => {
-        vi.restoreAllMocks();
-    });
-
     test('formats, fills in and reads a plain language with it', () => {
         const swiss = (1234.5).toLocaleString('de-CH');
 

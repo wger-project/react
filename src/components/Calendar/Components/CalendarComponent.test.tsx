@@ -118,7 +118,6 @@ describe('CalendarComponent', () => {
     });
 
     afterEach(() => {
-        vi.clearAllMocks();
         vi.useRealTimers();
     });
 

@@ -22,10 +22,6 @@ vi.mock("@/components/Nutrition/api/ingredient");
 
 describe("Nutritional diary service tests", () => {
 
-    beforeEach(() => {
-        vi.clearAllMocks();
-    });
-
     test('Correctly filters diary entries', async () => {
         (axios.get as Mock).mockImplementation(() => {
             return Promise.resolve({

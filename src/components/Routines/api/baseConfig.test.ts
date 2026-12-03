@@ -30,10 +30,6 @@ describe('editBaseConfig', () => {
 
     const mockUrl = ApiPath.WEIGHT_CONFIG;
 
-    beforeEach(() => {
-        vi.clearAllMocks();
-    });
-
     test('should update a base config and return the updated config', async () => {
         mockedAxios.patch.mockResolvedValue({ data: mockBaseConfigData });
 
@@ -60,10 +56,6 @@ describe('addBaseConfig', () => {
         iteration: 1,
     };
 
-    beforeEach(() => {
-        vi.clearAllMocks();
-    });
-
     test('POSTs the params and returns the parsed config', async () => {
         const apiResponse = { id: 99, value: "100.00", slot_entry: 7 };
         mockedAxios.post.mockResolvedValue({ data: apiResponse });
@@ -80,9 +72,6 @@ describe('addBaseConfig', () => {
 });
 
 describe('deleteBaseConfig', () => {
-    beforeEach(() => {
-        vi.clearAllMocks();
-    });
 
     test('DELETEs at the configured path with the id in the URL', async () => {
         mockedAxios.delete.mockResolvedValue({ status: 204 });
@@ -98,7 +87,6 @@ describe('deleteBaseConfig', () => {
 
 describe('processBaseConfigs', () => {
     beforeEach(() => {
-        vi.clearAllMocks();
         // Generic happy-path mocks for the inner CRUD operations
         mockedAxios.post.mockResolvedValue({ data: { id: 1, value: 0, slot_entry: 1 } });
         mockedAxios.patch.mockResolvedValue({ data: { id: 1, value: 0, slot_entry: 1 } });

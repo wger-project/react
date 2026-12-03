@@ -88,10 +88,6 @@ describe('latestHeadline', () => {
 
 describe("Test the CategoryLatestValue component", () => {
 
-    afterEach(() => {
-        vi.clearAllMocks();
-    });
-
     const renderComponent = (category: MeasurementCategory) => render(
         <QueryClientProvider client={getTestQueryClient()}>
             <CategoryLatestValue category={category} />

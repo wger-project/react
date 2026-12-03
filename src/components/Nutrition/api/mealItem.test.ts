@@ -7,9 +7,6 @@ import type { Mock } from "vitest";
 vi.mock("axios");
 
 describe("mealItem service tests", () => {
-    beforeEach(() => {
-        vi.clearAllMocks();
-    });
 
     test("addMealItem POSTs the serialized item and returns the parsed MealItem", async () => {
         const item = new MealItem({

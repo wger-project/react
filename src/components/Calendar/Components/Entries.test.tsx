@@ -117,7 +117,7 @@ describe('Entries Component', () => {
         const user = userEvent.setup();
         await user.click(screen.getByText('measurements.measurements'));
 
-        expect(screen.queryByText('Chest size')).toBeInTheDocument();
+        expect(screen.getByText('Chest size')).toBeInTheDocument();
         expect(screen.getByText('Arm size')).toBeInTheDocument();
     });
 
