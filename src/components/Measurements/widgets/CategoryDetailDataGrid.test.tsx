@@ -248,9 +248,12 @@ describe('CategoryDetailDataGrid', () => {
             expect(submitted.extraData.unit).toBe('lb');
         });
 
-        test('editing the value cell stamps the display unit', async () => {
+        test('editing the value cell converts the recorded range to the display unit', async () => {
             const user = userEvent.setup();
-            renderGrid([makeWeightEntry(new Date('2021/12/10'), 90, { id: ENTRY_UUID_1, unit: 'lb' })]);
+            const weight = makeWeightEntry(new Date('2021/12/10'), 90, { id: ENTRY_UUID_1, unit: 'lb' });
+            renderGrid([MeasurementEntry.clone(weight, {
+                extraData: { ...weight.extraData, min: 85, max: 95, device: 'scale' },
+            })]);
 
             await screen.findByText(/40[.,]82/);
             await user.click(screen.getByRole('button', { name: /edit/i }));
@@ -265,7 +268,9 @@ describe('CategoryDetailDataGrid', () => {
             await waitFor(() => expect(editMeasurementEntry).toHaveBeenCalled());
             const submitted = (editMeasurementEntry as Mock).mock.calls[0][0] as MeasurementEntry;
             expect(Number(submitted.value)).toBe(41);
-            expect(submitted.extraData.unit).toBe('kg');
+            expect(submitted.extraData).toMatchObject({
+                unit: 'kg', min: 38.56, max: 43.09, device: 'scale',
+            });
         });
 
         test('shows and reads the value with a decimal comma in german', async () => {

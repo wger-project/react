@@ -102,6 +102,31 @@ describe("Test WeightForm component", () => {
         expect(weightEntry.value).toBe(80);
     });
 
+    test('changing the unit also converts the original range', async () => {
+        const user = userEvent.setup();
+        const weight = makeWeightEntry(new Date('2022-02-28'), 80, { id: ENTRY_UUID, unit: 'kg' });
+        const weightEntry = MeasurementEntry.clone(weight, {
+            extraData: { ...weight.extraData, min: 75, max: 85, device: 'scale' },
+        });
+
+        render(
+            <QueryClientProvider client={queryClient}>
+                <WeightForm weightEntry={weightEntry} />
+            </QueryClientProvider>
+        );
+        const weightInput = await screen.findByLabelText('weight');
+        await user.click(screen.getByRole('button', { name: 'server.lb' }));
+        await user.clear(weightInput);
+        await user.type(weightInput, '176');
+        await user.click(screen.getByRole('button', { name: 'submit' }));
+
+        await waitFor(() => expect(editMeasurementEntry).toHaveBeenCalled());
+        const submitted = (editMeasurementEntry as Mock).mock.calls[0][0] as MeasurementEntry;
+        expect(submitted.extraData).toMatchObject({
+            unit: 'lb', min: 165.35, max: 187.39, device: 'scale',
+        });
+    });
+
     test('shows and reads the weight with a decimal comma in german', async () => {
         const user = userEvent.setup();
         await i18n.changeLanguage('de');

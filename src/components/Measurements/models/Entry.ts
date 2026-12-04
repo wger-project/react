@@ -61,10 +61,18 @@ export class MeasurementEntry {
      * The entry's extra_data with the unit its value is in.
      *
      * The server replaces extra_data as a whole on update, so the keys we do
-     * not know about have to travel back with it.
+     * not know about have to travel back with it. The bounds are stored in the
+     * same unit as the value, so a unit change also has to rebase them.
      */
-    extraDataInUnit(unit: string): Record<string, unknown> {
-        return { ...this.extraData, unit: unit };
+    extraDataInUnit(unit: string, categoryUnit: string): Record<string, unknown> {
+        const extraData: Record<string, unknown> = { ...this.extraData, unit: unit };
+        for (const key of ['min', 'max'] as const) {
+            const bound = this.extraData[key];
+            if (typeof bound === 'number') {
+                extraData[key] = this.boundIn(bound, unit, categoryUnit);
+            }
+        }
+        return extraData;
     }
 
     /**
