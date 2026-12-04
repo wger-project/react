@@ -11,8 +11,7 @@ describe('fetchCutoffFor', () => {
     test('fetches the widest average window beyond the cutoff', () => {
         // The first days in range average the days before them, so those have
         // to be fetched as well, and how many depends on a setting this bound
-        // must not vary with. Rounding to midnight also makes it immune to the
-        // hour the clock change shifts cutoffFor by
+        // must not vary with.
         expect(fetchCutoffFor('lastMonth', noon)).toStrictEqual(new Date(2026, 3, 16));
         expect(fetchCutoffFor('last3Months', noon)).toStrictEqual(new Date(2026, 1, 15));
         expect(fetchCutoffFor('lastYear', noon)).toStrictEqual(new Date(2025, 4, 16));
@@ -32,6 +31,15 @@ describe('fetchCutoffFor', () => {
 
         expect(fetchCutoffFor('last3Months', morning))
             .toStrictEqual(fetchCutoffFor('last3Months', evening));
+    });
+
+    test.each([
+        { now: new Date(2026, 2, 9, 0, 30), display: new Date(2026, 2, 3), fetch: new Date(2026, 1, 1) },
+        { now: new Date(2026, 10, 2, 23, 30), display: new Date(2026, 9, 27), fetch: new Date(2026, 8, 27) },
+    ])('keeps calendar-day boundaries across clock changes ($now)', ({ now, display, fetch }) => {
+        expect(displayCutoffFor('lastWeek', now)).toStrictEqual(display);
+        expect(fetchCutoffFor('lastWeek', now)).toStrictEqual(fetch);
+        expect(entryFilterFor('lastWeek', now)).toStrictEqual({ date__gte: fetch.toISOString() });
     });
 
     test('the full history is fetched whole', () => {

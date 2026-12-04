@@ -55,14 +55,14 @@ const AVERAGE_LEAD_DAYS = Math.max(...AVERAGE_WINDOWS);
  * from the current instant would differ on every render and refetch forever.
  */
 const cutoffAtMidnight = (range: ChartRange, now: Date, leadDays: number): Date | null => {
-    const cutoff = cutoffFor(range, now);
-    if (cutoff === null) {
+    const days = DAYS[range];
+    if (days === null) {
         return null;
     }
 
-    const lead = new Date(cutoff.getTime() - leadDays * DAY_MS);
-
-    return new Date(lead.getFullYear(), lead.getMonth(), lead.getDate());
+    // Step back by local calendar dates: a day around a clock change need
+    // not have 24 hours, and rounding an elapsed offset can pick the wrong date.
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate() - days - leadDays);
 };
 
 /** Oldest entry to fetch for a range, null for the full history */
