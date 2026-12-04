@@ -325,7 +325,7 @@ const TranslationEditForm = ({
     const exerciseId = exercise.id!;
 
     const addTranslationQuery = useAddTranslationQuery(exerciseId);
-    const editTranslationQuery = useEditTranslationQuery(exerciseId);
+    const editTranslationQuery = useEditTranslationQuery(exerciseId, exercise.variationGroup);
     const postAliasQuery = usePostAliasQuery(exerciseId);
     const deleteAliasQuery = useDeleteAliasQuery(exerciseId);
 
