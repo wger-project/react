@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { MarkdownEditor } from './MarkdownEditor';
 import '@testing-library/jest-dom';
@@ -128,4 +129,36 @@ describe('MarkdownEditor', () => {
 
         expect(screen.getByText('No content')).toBeInTheDocument();
     });
+});
+
+test('uses the visible label as the accessible name for each Markdown editor', () => {
+    render(
+        <>
+            <MarkdownEditor value="First" onChange={vi.fn()} />
+            <MarkdownEditor value="Second" onChange={vi.fn()} label="Training notes" helperText="Optional notes" />
+        </>
+    );
+
+    expect(screen.getByRole('textbox', { name: 'description' })).toHaveValue('First');
+    const notes = screen.getByRole('textbox', { name: 'Training notes' });
+    expect(notes).toHaveValue('Second');
+    expect(notes).toHaveAccessibleDescription('Optional notes');
+});
+
+test('restores the accessible label when switching back from preview', async () => {
+    const user = userEvent.setup();
+    render(
+        <section aria-label="Training notes editor">
+            <MarkdownEditor value="**Example**" onChange={vi.fn()} label="Training notes" />
+        </section>
+    );
+    const editor = within(screen.getByRole('region', { name: 'Training notes editor' }));
+
+    await user.click(editor.getByRole('button', { name: 'preview' }));
+    expect(editor.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(editor.getByText('Training notes')).toBeVisible();
+    expect(editor.getByText('Example')).toBeVisible();
+
+    await user.click(editor.getByRole('button', { name: 'edit' }));
+    expect(editor.getByRole('textbox', { name: 'Training notes' })).toHaveValue('**Example**');
 });
