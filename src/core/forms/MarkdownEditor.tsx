@@ -1,6 +1,6 @@
 import { Box, Button, ButtonGroup, Paper, TextField, Typography } from '@mui/material';
 import Markdown from 'markdown-to-jsx';
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { useTranslation } from "react-i18next";
 import { MarkdownOptions } from "@/core/lib/markdown";
 
@@ -20,6 +20,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
                                                                   error,
                                                                   helperText
                                                               }) => {
+    const editorId = useId();
     const [isPreview, setIsPreview] = useState(false);
     const [t] = useTranslation();
 
@@ -28,7 +29,12 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
     return (
         <Box sx={{ mb: 2 }}>
             <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1 }}>
-                <Typography variant="subtitle2" color={error ? 'error' : 'textSecondary'}>
+                <Typography
+                    component={isPreview ? 'span' : 'label'}
+                    htmlFor={isPreview ? undefined : editorId}
+                    variant="subtitle2"
+                    color={error ? 'error' : 'textSecondary'}
+                >
                     {resolvedLabel}
                 </Typography>
                 <ButtonGroup size="small" variant="outlined">
@@ -64,6 +70,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
                 </Paper>
             ) : (
                 <TextField
+                    id={editorId}
                     fullWidth
                     multiline
                     minRows={4}
