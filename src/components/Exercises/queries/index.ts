@@ -128,7 +128,7 @@ export function useAddTranslationQuery(exerciseId: number) {
     });
 }
 
-export function useEditTranslationQuery(exerciseId: number) {
+export function useEditTranslationQuery(exerciseId: number, variationGroup: string | null) {
     const queryClient = useQueryClient();
 
     return useMutation({
@@ -136,6 +136,12 @@ export function useEditTranslationQuery(exerciseId: number) {
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: [QueryKey.EXERCISES] });
             queryClient.invalidateQueries({ queryKey: [QueryKey.EXERCISE_DETAIL, exerciseId] });
+            if (variationGroup) {
+                queryClient.invalidateQueries({
+                    queryKey: [QueryKey.EXERCISE_VARIATIONS, variationGroup],
+                    exact: true,
+                });
+            }
         },
     });
 }
