@@ -98,7 +98,7 @@ const WeightFormFields = ({ category, displayUnit, weightEntry, closeFn }: Weigh
                 editWeightQuery.mutate(MeasurementEntry.clone(weightEntry, {
                     value: weight,
                     date: value.date,
-                    extraData: weightEntry.extraDataInUnit(value.unit),
+                    extraData: weightEntry.extraDataInUnit(value.unit, category.unit),
                 }), options);
 
                 // Create a new weight entry

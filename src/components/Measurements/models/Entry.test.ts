@@ -61,6 +61,25 @@ describe('MeasurementEntry units', () => {
         expect(entry(42, { unit: 'cm' }).valueIn('kg', 'cm')).toBe(42);
     });
 
+    test('rebases numeric bounds when saving a new unit without changing metadata', () => {
+        const extraData = { unit: 'lb', min: 170, max: 190, device: 'scale' };
+        const aggregate = entry(180, extraData);
+
+        expect(aggregate.extraDataInUnit('kg', 'kg')).toStrictEqual({
+            unit: 'kg', min: 77.11, max: 86.18, device: 'scale',
+        });
+        expect(aggregate.extraData).toStrictEqual(extraData);
+        expect(aggregate.extraDataInUnit('lb', 'kg')).toStrictEqual(extraData);
+    });
+
+    test('uses the category unit when stored bounds lack an explicit unit', () => {
+        const aggregate = entry(80, { min: 75, metadata: 'kept' });
+
+        expect(aggregate.extraDataInUnit('lb', 'kg')).toStrictEqual({
+            unit: 'lb', min: 165.35, metadata: 'kept',
+        });
+    });
+
     test('bounds follow the value through the same conversion', () => {
         const aggregate = entry(80, { unit: 'lb', min: 70, max: 90 });
 

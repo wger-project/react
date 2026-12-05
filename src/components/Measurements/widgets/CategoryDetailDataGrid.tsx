@@ -172,7 +172,7 @@ export const CategoryDetailDataGrid = (props: {
             notes: newRow.notes,
             // The typed value is in the unit the grid shows, which for body
             // weight is not necessarily the one it was stored in
-            ...(props.displayUnit ? { extraData: entry.extraDataInUnit(unit) } : {}),
+            ...(props.displayUnit ? { extraData: entry.extraDataInUnit(unit, props.category.unit) } : {}),
         }));
 
         return { ...newRow, isNew: false };
