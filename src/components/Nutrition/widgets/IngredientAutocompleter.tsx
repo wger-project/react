@@ -134,34 +134,37 @@ export function IngredientAutocompleter({ callback, initialIngredient }: Ingredi
 
     const searchIngredient = useSearchIngredientQuery();
 
-    const fetchName = useMemo(
-        () =>
-            debounce(
-                (request: string) =>
-                    searchIngredient(request, {
-                        languageCode: i18n.language,
-                        languageFilter,
-                        isVegan: filterVegan || undefined,
-                        isVegetarian: filterVegetarian || undefined,
-                        nutriscoreMax: nutriscoreMax ?? undefined,
-                    }).then((res) => setOptions(res)),
-                SEARCH_DEBOUNCE_MS
-            ),
-        [searchIngredient, i18n.language, languageFilter, filterVegan, filterVegetarian, nutriscoreMax]
-    );
-
     useEffect(() => {
         if (inputValue === "") {
             setOptions(value ? [value] : []);
             return undefined;
         }
 
-        fetchName(inputValue);
+        let active = true;
+        const fetchName = debounce(() => {
+            void searchIngredient(inputValue, {
+                languageCode: i18n.language,
+                languageFilter,
+                isVegan: filterVegan || undefined,
+                isVegetarian: filterVegetarian || undefined,
+                nutriscoreMax: nutriscoreMax ?? undefined,
+            }).then(
+                (results) => {
+                    if (active) setOptions(results);
+                },
+                () => {
+                    if (active) setOptions([]);
+                },
+            );
+        }, SEARCH_DEBOUNCE_MS);
+        fetchName();
 
         return () => {
+            // Cancelling the debounce does not cancel a search already in flight.
+            active = false;
             fetchName.cancel();
         };
-    }, [value, inputValue, fetchName]);
+    }, [value, inputValue, searchIngredient, i18n.language, languageFilter, filterVegan, filterVegetarian, nutriscoreMax]);
 
     const isFiltersOpen = Boolean(filtersAnchorEl);
     const filtersPopoverId = isFiltersOpen ? "ingredient-filters-popover" : undefined;
