@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from "@testing-library/user-event";
 import {
     IngredientAutocompleter,
@@ -51,6 +51,59 @@ describe("Test the IngredientAutocompleter component", () => {
         await waitFor(() => expect(searchIngredient).toHaveBeenCalled());
         expect(await screen.findByText('0% fat Greek style yogurt')).toBeInTheDocument();
         expect(screen.getByText('1001 Nacht Haferbrei')).toBeInTheDocument();
+    });
+
+    test('keeps vegan results when the unfiltered search finishes last', async () => {
+        const user = userEvent.setup();
+        let resolveUnfiltered!: (results: typeof TEST_INGREDIENT_1[]) => void;
+        const unfiltered = new Promise<typeof TEST_INGREDIENT_1[]>((resolve) => {
+            resolveUnfiltered = resolve;
+        });
+        (searchIngredient as Mock).mockImplementation((_term, options) =>
+            options.isVegan ? Promise.resolve([TEST_INGREDIENT_2]) : unfiltered
+        );
+
+        renderAutocompleter();
+        const input = within(screen.getByTestId('autocomplete')).getByRole('combobox');
+        await user.type(input, 'food');
+        await waitFor(() => expect(searchIngredient).toHaveBeenCalledWith(
+            'food', expect.objectContaining({ isVegan: undefined })
+        ));
+
+        await user.click(screen.getByLabelText('Toggle filters'));
+        await user.click(screen.getByLabelText('nutrition.filterVegan'));
+        await user.keyboard('{Escape}');
+        // Opening the filter popover blurs the input; re-enter the same term.
+        await user.clear(input);
+        await user.type(input, 'food');
+        expect(await screen.findByText('1001 Nacht Haferbrei')).toBeInTheDocument();
+        expect(searchIngredient).toHaveBeenCalledWith(
+            'food', expect.objectContaining({ isVegan: true })
+        );
+
+        await act(async () => resolveUnfiltered([TEST_INGREDIENT_1]));
+        expect(screen.getByText('1001 Nacht Haferbrei')).toBeInTheDocument();
+        expect(screen.queryByText('0% fat Greek style yogurt')).not.toBeInTheDocument();
+    });
+
+    test('does not restore ingredient results after clearing the search', async () => {
+        const user = userEvent.setup();
+        let resolveSearch!: (results: typeof TEST_INGREDIENT_1[]) => void;
+        (searchIngredient as Mock).mockReturnValue(
+            new Promise<typeof TEST_INGREDIENT_1[]>((resolve) => {
+                resolveSearch = resolve;
+            })
+        );
+
+        renderAutocompleter();
+        const input = within(screen.getByTestId('autocomplete')).getByRole('combobox');
+        await user.type(input, 'food');
+        await waitFor(() => expect(searchIngredient).toHaveBeenCalledWith('food', expect.anything()));
+        await user.clear(input);
+
+        await act(async () => resolveSearch([TEST_INGREDIENT_1]));
+        expect(input).toHaveValue('');
+        expect(screen.queryByText('0% fat Greek style yogurt')).not.toBeInTheDocument();
     });
 
     test('callback was correctly called', async () => {
