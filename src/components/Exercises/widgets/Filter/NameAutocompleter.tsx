@@ -83,28 +83,31 @@ export function NameAutocompleter({ callback }: NameAutocompleterProps) {
 
     const searchExerciseTranslations = useSearchExerciseTranslationsQuery();
 
-    const fetchName = React.useMemo(
-        () =>
-            debounce(
-                (request: string) =>
-                    searchExerciseTranslations(request, i18n.language, languageFilter, exactMatch).then((res) => setOptions(res)),
-                SEARCH_DEBOUNCE_MS
-            ),
-        [searchExerciseTranslations, i18n.language, languageFilter, exactMatch]
-    );
-
     React.useEffect(() => {
         if (inputValue === "") {
             setOptions(value ? [value] : []);
             return undefined;
         }
 
-        fetchName(inputValue);
+        let active = true;
+        const fetchName = debounce(() => {
+            void searchExerciseTranslations(inputValue, i18n.language, languageFilter, exactMatch).then(
+                (results) => {
+                    if (active) setOptions(results);
+                },
+                () => {
+                    if (active) setOptions([]);
+                },
+            );
+        }, SEARCH_DEBOUNCE_MS);
+        fetchName();
 
         return () => {
+            // Cancelling the debounce does not cancel a search already in flight.
+            active = false;
             fetchName.cancel();
         };
-    }, [value, inputValue, fetchName]);
+    }, [value, inputValue, searchExerciseTranslations, i18n.language, languageFilter, exactMatch]);
 
     return (
         <>
