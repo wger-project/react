@@ -9,7 +9,7 @@ import { testLanguages } from "@/tests/exerciseTestdata";
 import { searchResponse } from "@/tests/exercises/searchResponse";
 import { getTestQueryClient } from "@/tests/queryClient";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from "@testing-library/user-event";
 import React from 'react';
 
@@ -69,6 +69,54 @@ describe("Test the NameAutocompleter component", () => {
         expect(screen.getByText("Bauch")).toBeInTheDocument();
         expect(screen.getByText("Crunches am Seil")).toBeInTheDocument();
         expect(screen.getByText("Brust")).toBeInTheDocument();
+    });
+
+    test('keeps newer results when an older search resolves last', async () => {
+        const user = userEvent.setup();
+        let resolveOld!: (results: typeof searchResponse) => void;
+        const oldSearch = new Promise<typeof searchResponse>((resolve) => {
+            resolveOld = resolve;
+        });
+        mockedSearchExerciseTranslations.mockImplementation((name: string) =>
+            name === 'old' ? oldSearch : Promise.resolve([searchResponse[1]])
+        );
+
+        renderAutocompleter();
+        const input = within(screen.getByTestId('autocomplete')).getByRole('combobox');
+        await user.type(input, 'old');
+        await waitFor(() => expect(mockedSearchExerciseTranslations).toHaveBeenCalledWith(
+            'old', 'en', 'current', false
+        ));
+
+        await user.clear(input);
+        await user.type(input, 'new');
+        expect(await screen.findByText('Crunches am Seil')).toBeInTheDocument();
+
+        await act(async () => resolveOld([searchResponse[0]]));
+        expect(screen.getByText('Crunches am Seil')).toBeInTheDocument();
+        expect(screen.queryByText('Crunches an Negativbank')).not.toBeInTheDocument();
+    });
+
+    test('does not restore results after the search input is cleared', async () => {
+        const user = userEvent.setup();
+        let resolveSearch!: (results: typeof searchResponse) => void;
+        mockedSearchExerciseTranslations.mockReturnValue(
+            new Promise<typeof searchResponse>((resolve) => {
+                resolveSearch = resolve;
+            })
+        );
+
+        renderAutocompleter();
+        const input = within(screen.getByTestId('autocomplete')).getByRole('combobox');
+        await user.type(input, 'old');
+        await waitFor(() => expect(mockedSearchExerciseTranslations).toHaveBeenCalledWith(
+            'old', 'en', 'current', false
+        ));
+
+        await user.clear(input);
+        await act(async () => resolveSearch([searchResponse[0]]));
+        expect(input).toHaveValue('');
+        expect(screen.queryByText('Crunches an Negativbank')).not.toBeInTheDocument();
     });
 
     test('callback was correctly called', async () => {
