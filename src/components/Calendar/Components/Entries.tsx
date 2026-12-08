@@ -57,7 +57,7 @@ const Entries: React.FC<LogProps> = ({ selectedDay, isStandalone }) => {
             <CardHeader
                 title={
                     <Typography variant="h5" component="div" sx={{ fontWeight: 'bold' }}>
-                        {t("entries")} - {dateToLocale(selectedDay.date)}
+                        {t("yourLogFor")} {dateToLocale(selectedDay.date)}
                     </Typography>
                 }
             />
