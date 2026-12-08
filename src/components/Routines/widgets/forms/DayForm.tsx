@@ -1,9 +1,9 @@
-import { Day, DayType } from "@/components/Routines/models/Day";
+import { Day, DayRecurrence, DayType, Weekday } from "@/components/Routines/models/Day";
 import { useDeleteDayQuery, useEditDayQuery } from "@/components/Routines/queries";
 import { DayTypeSelect } from "@/components/Routines/widgets/forms/DayTypeSelect";
 import { DefaultRoundingMenu } from "@/components/Routines/widgets/forms/RoutineForm";
 import { useAppForm } from "@/core/forms/appForm";
-import { submitHandler, yupSchema } from "@/core/forms/formUtils";
+import { fieldError, submitHandler, yupSchema } from "@/core/forms/formUtils";
 import { DeleteConfirmationModal } from "@/core/ui/Modals/DeleteConfirmationModal";
 import { FormQueryErrorsSnackbar } from "@/core/ui/Widgets/FormError";
 import DeleteIcon from "@mui/icons-material/Delete";
@@ -14,8 +14,13 @@ import {
     DialogActions,
     DialogContent,
     DialogTitle,
+    FormControl,
     FormControlLabel,
+    FormHelperText,
     IconButton,
+    InputLabel,
+    MenuItem,
+    Select,
     Switch,
     Tooltip
 } from "@mui/material";
@@ -31,6 +36,8 @@ interface DayFormValues {
     isRest: boolean,
     needsLogsToAdvance: boolean,
     type: string,
+    recurrence: DayRecurrence,
+    weekday: Weekday | '',
 }
 
 export const DayForm = (props: {
@@ -86,6 +93,13 @@ export const DayForm = (props: {
         isRest: Yup.boolean(),
         needsLogsToAdvance: Yup.boolean(),
         type: Yup.string(),
+        recurrence: Yup.string().oneOf(['sequential', 'weekly', 'daily']),
+        weekday: Yup.mixed<Weekday | ''>()
+            .when('recurrence', {
+                is: 'weekly',
+                then: (schema) => schema.required(t('routines.weekdayRequired')),
+                otherwise: (schema) => schema.nullable(),
+            }),
     });
 
     const handleSubmit = (values: Partial<DayFormValues>) =>
@@ -97,6 +111,12 @@ export const DayForm = (props: {
                 ...({ isRest: values.isRest }),
                 ...(values.needsLogsToAdvance !== undefined && { needLogsToAdvance: values.needsLogsToAdvance }),
                 ...(values.type !== undefined && { type: values.type as DayType }),
+                ...(values.recurrence !== undefined && { recurrence: values.recurrence }),
+                ...(values.recurrence !== undefined && {
+                    weekday: values.recurrence === 'weekly' && values.weekday !== ''
+                        ? values.weekday as Weekday
+                        : null,
+                }),
             })
         );
 
@@ -106,6 +126,8 @@ export const DayForm = (props: {
         isRest: props.day.isRest,
         needsLogsToAdvance: props.day.needLogsToAdvance,
         type: props.day.type,
+        recurrence: props.day.recurrence,
+        weekday: props.day.weekday ?? '',
     };
 
     const form = useAppForm({
@@ -155,6 +177,72 @@ export const DayForm = (props: {
                             <HelpOutlineIcon fontSize="small" />
                         </IconButton>
                     </Tooltip>
+                </Grid>
+                <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+                    <form.Field name="recurrence">
+                        {field => {
+                            const error = fieldError(field);
+                            return <FormControl fullWidth variant="standard" disabled={isRestDay} error={error !== undefined}>
+                                <InputLabel id="day-recurrence-label">{t('routines.recurrence')}</InputLabel>
+                                <Select
+                                    labelId="day-recurrence-label"
+                                    name={field.name}
+                                    value={field.state.value}
+                                    onChange={event => {
+                                        const value = event.target.value as DayRecurrence;
+                                        field.handleChange(value);
+                                        if (value !== 'weekly') {
+                                            form.setFieldValue('weekday', '');
+                                        } else if (form.state.values.weekday === '') {
+                                            form.setFieldValue('weekday', 0);
+                                        }
+                                    }}
+                                    onBlur={field.handleBlur}
+                                    label={t('routines.recurrence')}
+                                >
+                                    <MenuItem value="sequential">{t('routines.recurrenceSequential')}</MenuItem>
+                                    <MenuItem value="weekly">{t('routines.recurrenceWeekly')}</MenuItem>
+                                    <MenuItem value="daily">{t('routines.recurrenceDaily')}</MenuItem>
+                                </Select>
+                            </FormControl>;
+                        }}
+                    </form.Field>
+                    <Tooltip title={t('routines.recurrenceHelpText')}>
+                        <IconButton size="small">
+                            <HelpOutlineIcon fontSize="inherit" />
+                        </IconButton>
+                    </Tooltip>
+                </Grid>
+                <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+                    <form.Subscribe selector={state => state.values.recurrence}>
+                        {recurrence => recurrence === 'weekly' && (
+                            <form.Field name="weekday">
+                                {field => {
+                                    const error = fieldError(field);
+                                    return <FormControl fullWidth variant="standard" disabled={isRestDay} error={error !== undefined}>
+                                        <InputLabel id="day-weekday-label">{t('routines.weekday')}</InputLabel>
+                                        <Select
+                                            labelId="day-weekday-label"
+                                            name={field.name}
+                                            value={field.state.value}
+                                            onChange={event => field.handleChange(event.target.value as Weekday | '')}
+                                            onBlur={field.handleBlur}
+                                            label={t('routines.weekday')}
+                                        >
+                                            <MenuItem value={0}>{t('routines.weekdayMonday')}</MenuItem>
+                                            <MenuItem value={1}>{t('routines.weekdayTuesday')}</MenuItem>
+                                            <MenuItem value={2}>{t('routines.weekdayWednesday')}</MenuItem>
+                                            <MenuItem value={3}>{t('routines.weekdayThursday')}</MenuItem>
+                                            <MenuItem value={4}>{t('routines.weekdayFriday')}</MenuItem>
+                                            <MenuItem value={5}>{t('routines.weekdaySaturday')}</MenuItem>
+                                            <MenuItem value={6}>{t('routines.weekdaySunday')}</MenuItem>
+                                        </Select>
+                                        {error !== undefined && <FormHelperText>{error}</FormHelperText>}
+                                    </FormControl>;
+                                }}
+                            </form.Field>
+                        )}
+                    </form.Subscribe>
                 </Grid>
                 <Grid size={12}>
                     <form.AppField name="description">

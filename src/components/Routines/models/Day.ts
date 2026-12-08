@@ -5,6 +5,10 @@ import i18n from 'i18next';
 import { Adapter } from "@/core/lib/Adapter";
 
 export type DayType = 'custom' | 'enom' | 'amrap' | 'hiit' | 'tabata' | 'edt' | 'rft' | 'afap';
+export type DayRecurrence = 'sequential' | 'weekly' | 'daily';
+
+/** Python ``date.weekday()``: 0=Monday … 6=Sunday */
+export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
 interface DayConstructorParams {
     id?: number;
@@ -15,6 +19,8 @@ interface DayConstructorParams {
     isRest?: boolean;
     needLogsToAdvance?: boolean;
     type?: DayType;
+    recurrence?: DayRecurrence;
+    weekday?: Weekday | null;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     config?: any | null;
     slots?: Slot[];
@@ -33,6 +39,8 @@ export class Day {
     isRest: boolean;
     needLogsToAdvance: boolean;
     type: DayType;
+    recurrence: DayRecurrence;
+    weekday: Weekday | null;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     config: any | null;
 
@@ -47,6 +55,8 @@ export class Day {
         this.isRest = data.isRest ?? false;
         this.needLogsToAdvance = data.needLogsToAdvance ?? false;
         this.type = data.type ?? 'custom';
+        this.recurrence = data.recurrence ?? 'sequential';
+        this.weekday = data.weekday ?? null;
         this.config = data.config ?? null;
         this.slots = data.slots ?? [];
     }
@@ -78,6 +88,12 @@ export class Day {
             isRest: overrides?.isRest ?? other.isRest,
             needLogsToAdvance: overrides?.needLogsToAdvance ?? other.needLogsToAdvance,
             type: overrides?.type ?? other.type,
+            recurrence: overrides !== undefined && 'recurrence' in overrides
+                ? overrides.recurrence ?? 'sequential'
+                : other.recurrence,
+            weekday: overrides !== undefined && 'weekday' in overrides
+                ? overrides.weekday ?? null
+                : other.weekday,
             config: overrides?.config ?? other.config,
             slots: overrides?.slots ?? other.slots,
         });
@@ -107,6 +123,8 @@ class DayAdapter implements Adapter<Day> {
         isRest: item.is_rest,
         needLogsToAdvance: item.need_logs_to_advance,
         type: item.type,
+        recurrence: item.recurrence ?? 'sequential',
+        weekday: item.weekday ?? null,
         config: item.config,
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         slots: Object.hasOwn(item, 'slots') ? item.slots.map((slot: any) => Slot.fromJson(slot)) : [],
@@ -120,6 +138,8 @@ class DayAdapter implements Adapter<Day> {
         is_rest: item.isRest,
         need_logs_to_advance: item.needLogsToAdvance,
         type: item.type,
+        recurrence: item.recurrence,
+        weekday: item.recurrence === 'weekly' ? item.weekday : null,
         config: item.config,
     });
 }

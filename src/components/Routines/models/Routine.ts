@@ -3,7 +3,7 @@ import { RoutineDayData } from "@/components/Routines/models/RoutineDayData";
 import i18n from 'i18next';
 import { DateTime } from "luxon";
 import { Adapter } from "@/core/lib/Adapter";
-import { dateToYYYYMMDD, isSameDay, yyyymmddToDate } from "@/core/lib/date";
+import { dateToLocale, dateToYYYYMMDD, isSameDay, yyyymmddToDate } from "@/core/lib/date";
 
 export const NAME_MIN_LENGTH = 3;
 export const NAME_MAX_LENGTH = 25;
@@ -20,8 +20,8 @@ type RoutineConstructorParams = {
     name?: string;
     description?: string;
     created?: Date;
-    start?: Date;
-    end?: Date;
+    start?: Date | null;
+    end?: Date | null;
     fitInWeek?: boolean;
     isTemplate?: boolean;
     isPublic?: boolean;
@@ -35,8 +35,8 @@ export class Routine {
     name: string = '';
     description: string = '';
     created: Date = new Date();
-    start: Date = new Date();
-    end: Date = DateTime.local().plus({ weeks: DEFAULT_WORKOUT_DURATION }).toJSDate();
+    start: Date | null = new Date();
+    end: Date | null = DateTime.local().plus({ weeks: DEFAULT_WORKOUT_DURATION }).toJSDate();
     fitInWeek: boolean = true;
     isTemplate: boolean = false;
     isPublic: boolean = false;
@@ -124,6 +124,9 @@ export class Routine {
     }
 
     get duration() {
+        if (this.start === null || this.end === null) {
+            return null;
+        }
         const duration = DateTime.fromJSDate(this.end).diff(DateTime.fromJSDate(this.start), ['weeks', 'days']);
         const durationWeeks = Math.floor(duration.weeks);
         const durationDays = Math.floor(duration.days);
@@ -132,12 +135,29 @@ export class Routine {
     }
 
     get durationText() {
+        if (this.duration === null) {
+            return i18n.t('routines.ongoing');
+        }
         const durationDays = this.duration.days;
         const durationWeeks = this.duration.weeks;
 
         const weeksText = i18n.t('durationWeeks', { count: durationWeeks });
 
         return durationDays === 0 ? weeksText : `${weeksText}, ${i18n.t('durationDays', { count: durationDays })}`;
+    }
+
+    get dateRangeText() {
+        const ongoing = i18n.t('routines.ongoing');
+        if (this.start === null && this.end === null) {
+            return ongoing;
+        }
+        if (this.start === null) {
+            return `${ongoing} – ${dateToLocale(this.end)}`;
+        }
+        if (this.end === null) {
+            return `${dateToLocale(this.start)} – ${ongoing}`;
+        }
+        return `${dateToLocale(this.start)} - ${dateToLocale(this.end)}`;
     }
 
     get mainMuscles() {
@@ -180,8 +200,8 @@ export class Routine {
             name: overrides?.name ?? routine.name,
             description: overrides?.description ?? routine.description,
             created: overrides?.created ?? new Date(),
-            start: overrides?.start ?? routine.start,
-            end: overrides?.end ?? routine.end ?? undefined,
+            start: overrides !== undefined && 'start' in overrides ? overrides.start ?? null : routine.start,
+            end: overrides !== undefined && 'end' in overrides ? overrides.end ?? null : routine.end,
             fitInWeek: overrides?.fitInWeek ?? routine.fitInWeek,
             isTemplate: overrides?.isTemplate ?? routine.isTemplate,
             isPublic: overrides?.isPublic ?? routine.isPublic,
@@ -241,8 +261,8 @@ class RoutineAdapter implements Adapter<Routine> {
             name: item.name,
             description: item.description,
             created: new Date(item.created),
-            start: yyyymmddToDate(item.start),
-            end: yyyymmddToDate(item.end),
+            start: item.start == null ? null : yyyymmddToDate(item.start),
+            end: item.end == null ? null : yyyymmddToDate(item.end),
             fitInWeek: item.fit_in_week,
             isTemplate: item.is_template,
             isPublic: item.is_public,
@@ -255,8 +275,8 @@ class RoutineAdapter implements Adapter<Routine> {
         return {
             name: item.name,
             description: item.description,
-            start: dateToYYYYMMDD(item.start),
-            end: dateToYYYYMMDD(item.end),
+            start: item.start == null ? null : dateToYYYYMMDD(item.start),
+            end: item.end == null ? null : dateToYYYYMMDD(item.end),
             "fit_in_week": item.fitInWeek,
             "is_template": item.isTemplate,
             "is_public": item.isPublic

@@ -1,4 +1,5 @@
 import {
+    DEFAULT_WORKOUT_DURATION,
     DESCRIPTION_MAX_LENGTH,
     MAX_WORKOUT_DURATION,
     MIN_WORKOUT_DURATION,
@@ -37,8 +38,10 @@ interface RoutineFormValues {
     name: string,
     description: string,
     // What the pickers hand over; yup casts the ISO string a DateTime prints as
-    start: DateTime,
-    end: DateTime,
+    start: DateTime | null,
+    end: DateTime | null,
+    noStartDate: boolean,
+    noEndDate: boolean,
     fitInWeek: boolean,
 }
 
@@ -60,14 +63,24 @@ export const RoutineForm = ({
             isTemplate: isTemplate,
             isPublic: isPublicTemplate
         });
+    // Clearing start on an existing routine breaks schedule/cache paths; only allow on create
+    const isNewRoutine = existingRoutine == null || existingRoutine.id == null;
 
     // The pickers keep their own copy of the dates, the duration below reads it
-    const [startDate, setStartDate] = useState<DateTime>(DateTime.fromJSDate(routine.start));
-    const [endDate, setEndDate] = useState<DateTime>(DateTime.fromJSDate(routine.end));
+    const [startDate, setStartDate] = useState<DateTime | null>(
+        routine.start === null ? null : DateTime.fromJSDate(routine.start)
+    );
+    const [endDate, setEndDate] = useState<DateTime | null>(
+        routine.end === null ? null : DateTime.fromJSDate(routine.end)
+    );
+    const [noStartDate, setNoStartDate] = useState<boolean>(isNewRoutine && routine.start === null);
+    const [noEndDate, setNoEndDate] = useState<boolean>(routine.end === null);
 
-    const duration = endDate.diff(startDate, ['weeks', 'days']);
-    const durationWeeks = Math.floor(duration.weeks);
-    const durationDays = Math.floor(duration.days);
+    const duration = startDate === null || endDate === null
+        ? null
+        : endDate.diff(startDate, ['weeks', 'days']);
+    const durationWeeks = duration === null ? null : Math.floor(duration.weeks);
+    const durationDays = duration === null ? null : Math.floor(duration.days);
 
     const validationSchema = yup.object({
         name: yup
@@ -78,44 +91,64 @@ export const RoutineForm = ({
         description: yup
             .string()
             .max(DESCRIPTION_MAX_LENGTH, t('forms.maxLength', { count: DESCRIPTION_MAX_LENGTH })),
+        noStartDate: yup.boolean(),
+        noEndDate: yup.boolean(),
         start: yup
             .date()
-            .required(),
+            .nullable()
+            .when('noStartDate', {
+                is: (value: boolean) => isNewRoutine && value,
+                then: (schema) => schema.nullable().notRequired(),
+                otherwise: (schema) => schema.required(),
+            }),
         end: yup
             .date()
-            .required()
-            .min(
-                yup.ref('start'),
-                t('forms.endBeforeStart')
-            )
-            .test(
-                'hasMinimumDuration',
-                t('routines.minLengthRoutine', { count: MIN_WORKOUT_DURATION }),
-                function (value) {
-                    const startDate = this.parent.start;
-                    if (startDate && value) {
-                        const startDateTime = DateTime.fromJSDate(startDate);
-                        const endDateTime = DateTime.fromJSDate(value);
+            .nullable()
+            .when('noEndDate', {
+                is: false,
+                then: (schema) => schema
+                    .required()
+                    .test(
+                        'endAfterStart',
+                        t('forms.endBeforeStart'),
+                        function (value) {
+                            const startValue = this.parent.start;
+                            if (!startValue || !value) {
+                                return true;
+                            }
+                            return DateTime.fromJSDate(value) >= DateTime.fromJSDate(startValue);
+                        }
+                    )
+                    .test(
+                        'hasMinimumDuration',
+                        t('routines.minLengthRoutine', { count: MIN_WORKOUT_DURATION }),
+                        function (value) {
+                            const startValue = this.parent.start;
+                            if (startValue && value) {
+                                const startDateTime = DateTime.fromJSDate(startValue);
+                                const endDateTime = DateTime.fromJSDate(value);
 
-                        return endDateTime.diff(startDateTime, 'weeks').weeks >= MIN_WORKOUT_DURATION;
-                    }
-                    return true;
-                }
-            )
-            .test(
-                'hasMaximumDuration',
-                t('routines.maxLengthRoutine', { count: MAX_WORKOUT_DURATION }),
-                function (value) {
-                    const startDate = this.parent.start;
-                    if (startDate && value) {
-                        const startDateTime = DateTime.fromJSDate(startDate);
-                        const endDateTime = DateTime.fromJSDate(value);
+                                return endDateTime.diff(startDateTime, 'weeks').weeks >= MIN_WORKOUT_DURATION;
+                            }
+                            return true;
+                        }
+                    )
+                    .test(
+                        'hasMaximumDuration',
+                        t('routines.maxLengthRoutine', { count: MAX_WORKOUT_DURATION }),
+                        function (value) {
+                            const startValue = this.parent.start;
+                            if (startValue && value) {
+                                const startDateTime = DateTime.fromJSDate(startValue);
+                                const endDateTime = DateTime.fromJSDate(value);
 
-                        return endDateTime.diff(startDateTime, 'weeks').weeks <= MAX_WORKOUT_DURATION;
-                    }
-                    return true;
-                }
-            ),
+                                return endDateTime.diff(startDateTime, 'weeks').weeks <= MAX_WORKOUT_DURATION;
+                            }
+                            return true;
+                        }
+                    ),
+                otherwise: (schema) => schema.nullable().notRequired(),
+            }),
         fitInWeek: yup.boolean()
     });
 
@@ -124,6 +157,8 @@ export const RoutineForm = ({
         description: routine.description,
         start: startDate,
         end: endDate,
+        noStartDate: noStartDate,
+        noEndDate: noEndDate,
         fitInWeek: routine.fitInWeek,
     };
 
@@ -134,8 +169,10 @@ export const RoutineForm = ({
             routine.name = value.name;
             routine.description = value.description;
             routine.fitInWeek = value.fitInWeek;
-            routine.start = value.start.toJSDate();
-            routine.end = value.end.toJSDate();
+            routine.start = isNewRoutine && (value.noStartDate || value.start === null)
+                ? null
+                : value.start!.toJSDate();
+            routine.end = value.noEndDate || value.end === null ? null : value.end.toJSDate();
 
             if (routine.id !== null) {
                 editRoutineQuery.mutate(routine);
@@ -180,6 +217,7 @@ export const RoutineForm = ({
                                     defaultValue={DateTime.now()}
                                     label={t('start')}
                                     value={startDate}
+                                    disabled={isNewRoutine && noStartDate}
                                     onChange={(newValue) => {
                                         if (newValue) {
                                             field.handleChange(newValue);
@@ -208,6 +246,7 @@ export const RoutineForm = ({
                                     defaultValue={DateTime.now()}
                                     label={t('end')}
                                     value={endDate}
+                                    disabled={noEndDate}
                                     onChange={(newValue) => {
                                         if (newValue) {
                                             field.handleChange(newValue);
@@ -236,8 +275,75 @@ export const RoutineForm = ({
                         textAlign: "center"
                     }}
                 >
-                    {t('durationWeeks', { count: durationWeeks })}
-                    {durationDays > 0 && `, ${t('durationDays', { count: durationDays })}`}
+                    {(isNewRoutine && noStartDate) || noEndDate || durationWeeks === null
+                        ? t('routines.ongoing')
+                        : <>
+                            {t('durationWeeks', { count: durationWeeks })}
+                            {durationDays !== null && durationDays > 0 && `, ${t('durationDays', { count: durationDays })}`}
+                        </>}
+                </Grid>
+                {isNewRoutine && <Grid size={12}>
+                    <form.Field name="noStartDate">
+                        {field => <FormControlLabel
+                            control={
+                                <Switch
+                                    name={field.name}
+                                    checked={field.state.value}
+                                    onChange={event => {
+                                        const checked = event.target.checked;
+                                        field.handleChange(checked);
+                                        setNoStartDate(checked);
+                                        if (checked) {
+                                            form.setFieldValue('start', null);
+                                            setStartDate(null);
+                                        } else if (startDate === null) {
+                                            const restored = DateTime.now();
+                                            form.setFieldValue('start', restored);
+                                            setStartDate(restored);
+                                        }
+                                    }}
+                                    onBlur={field.handleBlur}
+                                />
+                            }
+                            label={t('routines.noStartDate')} />}
+                    </form.Field>
+                    <Tooltip title={t('routines.noStartDateHelpText')}>
+                        <IconButton size="small">
+                            <HelpOutlineIcon fontSize="inherit" />
+                        </IconButton>
+                    </Tooltip>
+                </Grid>}
+                <Grid size={12}>
+                    <form.Field name="noEndDate">
+                        {field => <FormControlLabel
+                            control={
+                                <Switch
+                                    name={field.name}
+                                    checked={field.state.value}
+                                    onChange={event => {
+                                        const checked = event.target.checked;
+                                        field.handleChange(checked);
+                                        setNoEndDate(checked);
+                                        if (checked) {
+                                            form.setFieldValue('end', null);
+                                            setEndDate(null);
+                                        } else if (endDate === null) {
+                                            const base = startDate ?? DateTime.now();
+                                            const restored = base.plus({ weeks: DEFAULT_WORKOUT_DURATION });
+                                            form.setFieldValue('end', restored);
+                                            setEndDate(restored);
+                                        }
+                                    }}
+                                    onBlur={field.handleBlur}
+                                />
+                            }
+                            label={t('routines.noEndDate')} />}
+                    </form.Field>
+                    <Tooltip title={t('routines.noEndDateHelpText')}>
+                        <IconButton size="small">
+                            <HelpOutlineIcon fontSize="inherit" />
+                        </IconButton>
+                    </Tooltip>
                 </Grid>
                 <Grid size={12}>
                     <form.Field name="fitInWeek">
