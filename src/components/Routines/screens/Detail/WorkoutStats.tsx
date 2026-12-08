@@ -43,7 +43,8 @@ export const WorkoutStats = () => {
     const params = useParams<{ routineId: string }>();
 
     const [selectedValueType, setSelectedValueType] = useState<StatType>(StatType.Volume);
-    const [selectedValueSubType, setSelectedValueSubType] = useState<StatSubType>(StatSubType.Daily);
+    // null until the user picks; open-ended routines default to weekly (log dates)
+    const [selectedValueSubType, setSelectedValueSubType] = useState<StatSubType | null>(null);
     const [selectedValueGroupBy, setSelectedValueGroupBy] = useState<StatGroupBy>(StatGroupBy.Exercises);
 
     const routineId = parseInt(params.routineId ?? '');
@@ -69,7 +70,10 @@ export const WorkoutStats = () => {
     const language = languageQuery.data!;
 
     const routine = routineQuery.data!;
-
+    const isOpenEnded = routine.end === null || routine.start === null;
+    // Open-ended routines compare by logged calendar time, not routine periods
+    const effectiveSubType = selectedValueSubType
+        ?? (isOpenEnded ? StatSubType.Weekly : StatSubType.Daily);
 
     const dropdownOptionsType: DropdownOption[] = [
         { value: StatType.Volume, label: t('routines.volume') },
@@ -77,12 +81,19 @@ export const WorkoutStats = () => {
         { value: StatType.Intensity, label: t('routines.intensity') },
     ];
 
-    const dropdownOptionsSubType: DropdownOption[] = [
-        { value: StatSubType.Mesocycle, label: t('routines.currentRoutine') },
-        { value: StatSubType.Weekly, label: t('routines.weekly') },
-        { value: StatSubType.Iteration, label: t('routines.iteration') },
-        { value: StatSubType.Daily, label: t('routines.daily') },
-    ];
+    const dropdownOptionsSubType: DropdownOption[] = isOpenEnded
+        ? [
+            { value: StatSubType.Weekly, label: t('routines.weekly') },
+            { value: StatSubType.Daily, label: t('routines.daily') },
+            { value: StatSubType.Iteration, label: t('routines.iteration') },
+            { value: StatSubType.Mesocycle, label: t('routines.currentRoutine') },
+        ]
+        : [
+            { value: StatSubType.Mesocycle, label: t('routines.currentRoutine') },
+            { value: StatSubType.Weekly, label: t('routines.weekly') },
+            { value: StatSubType.Iteration, label: t('routines.iteration') },
+            { value: StatSubType.Daily, label: t('routines.daily') },
+        ];
     const dropdownOptionsGroupBy: DropdownOption[] = [
         { value: StatGroupBy.Exercises, label: t('exercises.exercises') },
         { value: StatGroupBy.Muscles, label: t('exercises.muscles') },
@@ -104,7 +115,7 @@ export const WorkoutStats = () => {
     const statsData = getFullStatsData(
         routineStatsQuery.data!,
         selectedValueType,
-        selectedValueSubType,
+        effectiveSubType,
         selectedValueGroupBy,
         routine.exercises,
         musclesQuery.data!,
@@ -145,7 +156,7 @@ export const WorkoutStats = () => {
                                 ))}
                             </TableRow>
                         ))}
-                        {selectedValueSubType !== StatSubType.Mesocycle && <TableRow>
+                        {effectiveSubType !== StatSubType.Mesocycle && <TableRow>
                             <TableCell sx={{
                                 fontWeight: 'bold',
                                 backgroundColor: theme.palette.grey.A200
@@ -196,7 +207,7 @@ export const WorkoutStats = () => {
                     <StatsOptionDropdown
                         label={"sub type"}
                         options={dropdownOptionsSubType}
-                        value={selectedValueSubType}
+                        value={effectiveSubType}
                         onChange={handleChangeSubType}
                     />
                 </Grid>

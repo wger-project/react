@@ -9,7 +9,6 @@ import { RoutineOverviewDropdown } from "@/components/Routines/widgets/RoutineOv
 import { useRoutinesShallowQuery } from "@/components/Routines/queries";
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { dateToLocale } from "@/core/lib/date";
 import { makeLink, WgerLink } from "@/core/lib/url";
 
 export const RoutineList = (props: {
@@ -43,7 +42,7 @@ export const RoutineList = (props: {
             <ListItemButton component="a" href={detailUrl}>
                 <ListItemText
                     primary={<>{primaryText} {chipTemplate} {chipVisibility}</>}
-                    secondary={`${props.routine.durationText} (${dateToLocale(props.routine.start)} - ${dateToLocale(props.routine.end)})`}
+                    secondary={`${props.routine.durationText} (${props.routine.dateRangeText})`}
                 />
                 <ChevronRightIcon />
             </ListItemButton>

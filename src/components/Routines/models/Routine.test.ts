@@ -33,9 +33,11 @@ describe('Routine model tests', () => {
         expect(testRoutine.name).toEqual('');
         expect(testRoutine.description).toEqual('');
         expect(isSameDay(testRoutine.created, new Date())).toBeTruthy();
-        expect(isSameDay(testRoutine.start, new Date())).toBeTruthy();
+        expect(testRoutine.start).not.toBeNull();
+        expect(isSameDay(testRoutine.start!, new Date())).toBeTruthy();
+        expect(testRoutine.end).not.toBeNull();
         expect(isSameDay(
-            testRoutine.end,
+            testRoutine.end!,
             DateTime.local().plus({ weeks: DEFAULT_WORKOUT_DURATION }).toJSDate()
         )).toBeTruthy();
         expect(testRoutine.fitInWeek).toEqual(true);
@@ -55,8 +57,8 @@ describe('Routine model tests', () => {
         const durationText = routine.durationText;
 
         // Assert
-        expect(duration.days).toEqual(1);
-        expect(duration.weeks).toEqual(0);
+        expect(duration!.days).toEqual(1);
+        expect(duration!.weeks).toEqual(0);
         expect(durationText).toEqual('durationWeeks, durationDays');
     });
 
@@ -70,8 +72,8 @@ describe('Routine model tests', () => {
         const durationText = routine.durationText;
 
         // Assert
-        expect(duration.days).toEqual(0);
-        expect(duration.weeks).toEqual(1);
+        expect(duration!.days).toEqual(0);
+        expect(duration!.weeks).toEqual(1);
         expect(durationText).toEqual('durationWeeks');
     });
 
@@ -85,8 +87,8 @@ describe('Routine model tests', () => {
         const durationText = routine.durationText;
 
         // Assert
-        expect(duration.days).toEqual(2);
-        expect(duration.weeks).toEqual(1);
+        expect(duration!.days).toEqual(2);
+        expect(duration!.weeks).toEqual(1);
         expect(durationText).toEqual('durationWeeks, durationDays');
     });
 
@@ -104,6 +106,31 @@ describe('Routine model tests', () => {
         expect(translate).toHaveBeenCalledWith('durationWeeks', { count: 2 });
         expect(translate).toHaveBeenCalledWith('durationDays', { count: 1 });
         translate.mockRestore();
+    });
+
+    test('open-ended routine has no fixed duration', () => {
+        // Arrange
+        routine.end = null;
+        const translate = vi.spyOn(i18n, 't');
+
+        // Act
+        const duration = routine.duration;
+        const durationText = routine.durationText;
+
+        // Assert
+        expect(duration).toBeNull();
+        expect(durationText).toEqual('routines.ongoing');
+        expect(translate).toHaveBeenCalledWith('routines.ongoing');
+        translate.mockRestore();
+    });
+
+    test('dateless routine has no fixed duration', () => {
+        routine.start = null;
+        routine.end = null;
+
+        expect(routine.duration).toBeNull();
+        expect(routine.durationText).toEqual('routines.ongoing');
+        expect(routine.dateRangeText).toEqual('routines.ongoing');
     });
 
     test('correctly returns all the trained muscles', () => {

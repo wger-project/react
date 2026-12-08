@@ -48,6 +48,8 @@ describe('editDay', () => {
             is_rest: false,
             need_logs_to_advance: false,
             type: 'custom',
+            recurrence: 'sequential',
+            weekday: null,
             config: null,
         });
     });
@@ -103,6 +105,8 @@ describe('addDay', () => {
             is_rest: false,
             need_logs_to_advance: false,
             type: 'custom',
+            recurrence: 'sequential',
+            weekday: null,
             config: null,
         });
     });
