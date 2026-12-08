@@ -140,11 +140,16 @@ export class SlotEntry {
 
             // repetitionUnit: overrides?.repetitionUnit ?? (other.repetitionUnit ?? undefined),
             repetitionUnitId: overrides?.repetitionUnitId ?? other.repetitionUnitId,
-            repetitionRounding: overrides?.repetitionRounding ?? other.repetitionRounding,
+            // null clears the rounding, only a missing override keeps it
+            repetitionRounding: overrides?.repetitionRounding !== undefined
+                ? overrides.repetitionRounding
+                : other.repetitionRounding,
 
             // weightUnit: overrides?.weightUnit ?? (other.weightUnit ?? undefined),
             weightUnitId: overrides?.weightUnitId ?? other.weightUnitId,
-            weightRounding: overrides?.weightRounding ?? other.weightRounding,
+            weightRounding: overrides?.weightRounding !== undefined
+                ? overrides.weightRounding
+                : other.weightRounding,
         });
     }
 

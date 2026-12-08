@@ -1,5 +1,13 @@
-import { Fab } from "@mui/material";
+import { Fab, Theme } from "@mui/material";
 import React from "react";
+
+/** Where a screen's floating action button sits, also for a speed dial in its place */
+export const FAB_POSITION = {
+    position: 'fixed',
+    bottom: '5rem',
+    right: (theme: Theme) => `max(${theme.spacing(2)}, calc((100vw - ${theme.breakpoints.values.lg}px) / 2 + ${theme.spacing(2)}))`,
+    zIndex: 9,
+} as const;
 
 /**
  * The floating action button of an overview: same look and same place on every
@@ -20,11 +28,6 @@ export const WgerFab = (props: {
         aria-label="add"
         disabled={props.disabled}
         onClick={props.onClick}
-        sx={{
-            position: 'fixed',
-            bottom: '5rem',
-            right: (theme) => `max(${theme.spacing(2)}, calc((100vw - ${theme.breakpoints.values.lg}px) / 2 + ${theme.spacing(2)}))`,
-            zIndex: 9,
-        }}>
+        sx={FAB_POSITION}>
         {props.children}
     </Fab>;

@@ -1,11 +1,10 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { Step1Basics } from "@/components/Exercises/screens/Add/Step1Basics";
-import { useCategoriesQuery, useEquipmentQuery, useMusclesQuery } from "@/components/Exercises/queries";
-import { useProfileQuery } from "@/components/User";
-import React from "react";
-import { ExerciseSubmissionStateProvider } from "@/components/Exercises/screens/Add/state";
+import { getTestQueryClient } from "@/tests/queryClient";
+import { renderWithSubmissionState } from "@/tests/exercises/submissionState";
+import { render, screen, waitFor } from "@testing-library/react";
+import { exerciseSubmissionInitialState, ExerciseSubmissionState } from "@/components/Exercises/screens/Add/state";
+import { ExerciseSubmissionStateContext } from "@/components/Exercises/screens/Add/state/exerciseSubmissionState";
 import {
     setAlternativeNamesEn,
     setAuthor,
@@ -15,70 +14,50 @@ import {
     setPrimaryMuscles,
     setSecondaryMuscles
 } from "@/components/Exercises/screens/Add/state/exerciseSubmissionReducer";
+import userEvent from "@testing-library/user-event";
+import { Step1Basics } from "@/components/Exercises/screens/Add/Step1Basics";
+import { getCategories } from "@/components/Exercises/api/category";
+import { getEquipment } from "@/components/Exercises/api/equipment";
+import { getMuscles } from "@/components/Exercises/api/muscles";
+import { getProfile } from "@/components/User/api/profile";
+import React from "react";
 import type { Mock } from 'vitest';
 import { testCategories, testEquipment, testMuscles } from "@/tests/exerciseTestdata";
 import { testProfileDataVerified } from "@/tests/userTestdata";
 
-// It seems we run into a timeout when running the tests on GitHub actions
-vi.setConfig({ testTimeout: 15000 });
-
-vi.mock("@/components/Exercises/queries");
-vi.mock("@/components/User/queries/profile");
-vi.mock("@/components/Exercises/screens/Add/state/exerciseSubmissionReducer", async () => {
-    const originalModule = await vi.importActual<typeof import("@/components/Exercises/screens/Add/state/exerciseSubmissionReducer")>("@/components/Exercises/screens/Add/state/exerciseSubmissionReducer");
-    return {
-        __esModule: true,
-        ...originalModule,
-        setNameEn: vi.fn(),
-        setCategory: vi.fn(),
-        setAlternativeNamesEn: vi.fn(),
-        setAuthor: vi.fn(),
-        setEquipment: vi.fn(),
-        setPrimaryMuscles: vi.fn(),
-        setSecondaryMuscles: vi.fn()
-    };
-});
-
-const mockedUseCategoriesQuery = useCategoriesQuery as Mock;
-const mockedMuscleQuery = useMusclesQuery as Mock;
-const mockedUseEquipmentQuery = useEquipmentQuery as Mock;
-const mockedUseProfileQuery = useProfileQuery as Mock;
-
+vi.mock("@/components/Exercises/api/category");
+vi.mock("@/components/Exercises/api/equipment");
+vi.mock("@/components/Exercises/api/muscles");
+vi.mock("@/components/User/api/profile");
 
 describe("<Step1Basics />", () => {
+    let queryClient: QueryClient;
 
     beforeEach(() => {
-        mockedUseCategoriesQuery.mockImplementation(() => (
-            { isLoading: false, data: testCategories }
-        ));
-        mockedMuscleQuery.mockImplementation(() => (
-            { isLoading: false, data: testMuscles }
-        ));
-        mockedUseEquipmentQuery.mockImplementation(() => (
-            { isLoading: false, data: testEquipment }
-        ));
-        mockedUseProfileQuery.mockImplementation(() => (
-            { isLoading: false, data: testProfileDataVerified }
-        ));
+        queryClient = getTestQueryClient();
+        (getCategories as Mock).mockResolvedValue(testCategories);
+        (getMuscles as Mock).mockResolvedValue(testMuscles);
+        (getEquipment as Mock).mockResolvedValue(testEquipment);
+        (getProfile as Mock).mockResolvedValue(testProfileDataVerified);
     });
 
-    afterEach(() => {
-        vi.clearAllMocks();
-    });
+    /*
+     * The options and the author come from the queries, wait until they are in.
+     * Returns a getter for the submission state the step writes to.
+     */
+    const renderStep = async (onContinue: () => void = vi.fn()) => {
+        const state = renderWithSubmissionState(<Step1Basics onContinue={onContinue} />, queryClient);
+        expect(await screen.findByLabelText("licenses.authors")).toHaveValue('admin');
+        await waitFor(() => expect(screen.queryByRole('progressbar')).not.toBeInTheDocument());
+        return state;
+    };
 
-    test("Renders without crashing", () => {
+    test("Renders without crashing", async () => {
         // Arrange
         const mockOnContinue = vi.fn();
 
         // Act
-        const queryClient = new QueryClient();
-        render(
-            <ExerciseSubmissionStateProvider>
-                <QueryClientProvider client={queryClient}>
-                    <Step1Basics onContinue={mockOnContinue} />
-                </QueryClientProvider>
-            </ExerciseSubmissionStateProvider>
-        );
+        await renderStep(mockOnContinue);
 
         // Assert
         expect(screen.getByText("name")).toBeInTheDocument();
@@ -94,14 +73,7 @@ describe("<Step1Basics />", () => {
         const user = userEvent.setup();
 
         // Act
-        const queryClient = new QueryClient();
-        render(
-            <ExerciseSubmissionStateProvider>
-                <QueryClientProvider client={queryClient}>
-                    <Step1Basics onContinue={mockOnContinue} />
-                </QueryClientProvider>
-            </ExerciseSubmissionStateProvider>
-        );
+        const state = await renderStep(mockOnContinue);
 
         await user.type(screen.getByLabelText("name"), 'Biceps enlarger');
 
@@ -130,33 +102,22 @@ describe("<Step1Basics />", () => {
 
         // Assert
         expect(mockOnContinue).toHaveBeenCalled();
-        expect(setPrimaryMuscles).toHaveBeenNthCalledWith(1, []);
-        expect(setPrimaryMuscles).toHaveBeenNthCalledWith(2, [1]);
-        expect(setPrimaryMuscles).toHaveBeenNthCalledWith(3, [1, 2]);
-        expect(setSecondaryMuscles).toHaveBeenNthCalledWith(1, []);
-        expect(setSecondaryMuscles).toHaveBeenNthCalledWith(2, [4]);
-        expect(setNameEn).toHaveBeenCalledWith('Biceps enlarger');
-        expect(setAuthor).toHaveBeenCalledWith('admin');
-        expect(setCategory).toHaveBeenCalledWith(1);
-        expect(setAlternativeNamesEn).toHaveBeenCalledWith([
-            'Biceps enlarger 2000',
-            'Arms exploder'
-        ]);
-        expect(setEquipment).toHaveBeenCalledWith([42]);
+        expect(state()).toMatchObject({
+            muscles: [1, 2],
+            musclesSecondary: [4],
+            nameEn: 'Biceps enlarger',
+            author: 'admin',
+            category: 1,
+            alternativeNamesEn: ['Biceps enlarger 2000', 'Arms exploder'],
+            equipment: [42],
+        });
     });
 
     test("a too short alias shows its error and blocks the step", async () => {
         // Arrange
         const user = userEvent.setup();
         const mockOnContinue = vi.fn();
-        const queryClient = new QueryClient();
-        render(
-            <ExerciseSubmissionStateProvider>
-                <QueryClientProvider client={queryClient}>
-                    <Step1Basics onContinue={mockOnContinue} />
-                </QueryClientProvider>
-            </ExerciseSubmissionStateProvider>
-        );
+        await renderStep(mockOnContinue);
 
         // Act: the validator complains about the single alias, not the list
         await user.type(screen.getByLabelText("name"), 'Biceps enlarger');
@@ -170,15 +131,107 @@ describe("<Step1Basics />", () => {
         expect(mockOnContinue).not.toHaveBeenCalled();
     });
 
-    test("the author is prefilled with the username and explained", () => {
-        const queryClient = new QueryClient();
+    test("a missing category shows its error and blocks the step", async () => {
+        const user = userEvent.setup();
+        const mockOnContinue = vi.fn();
+        const state = await renderStep(mockOnContinue);
+
+        await user.type(screen.getByLabelText("name"), 'Biceps enlarger');
+        await user.click(screen.getByText('continue'));
+
+        expect(await screen.findByText('forms.fieldRequired')).toBeInTheDocument();
+        expect(mockOnContinue).not.toHaveBeenCalled();
+        expect(state().category).toBeNull();
+    });
+
+    test("a too short name shows its error and blocks the step", async () => {
+        const user = userEvent.setup();
+        const mockOnContinue = vi.fn();
+        const state = await renderStep(mockOnContinue);
+
+        await user.type(screen.getByLabelText("name"), 'Curl');
+        await user.click(screen.getByLabelText('category'));
+        await user.click(screen.getByText('Arms'));
+        await user.click(screen.getByText('continue'));
+
+        expect(await screen.findByText('forms.minLength')).toBeInTheDocument();
+        expect(mockOnContinue).not.toHaveBeenCalled();
+        expect(state().nameEn).toBe('');
+    });
+
+    test("a primary muscle can't also be picked as secondary", async () => {
+        const user = userEvent.setup();
+        const state = await renderStep();
+
+        const primary = screen.getByLabelText('exercises.muscles');
+        await user.click(primary);
+        await user.click(screen.getByRole('option', { name: /biggus/i }));
+
+        await user.click(screen.getByLabelText('exercises.secondaryMuscles'));
+        expect(screen.getByRole('option', { name: /biggus/i })).toHaveAttribute('aria-disabled', 'true');
+        expect(screen.getByRole('option', { name: /abdominis/i })).not.toHaveAttribute('aria-disabled', 'true');
+        expect(state().musclesSecondary).toEqual([]);
+    });
+
+    test("a secondary muscle can't also be picked as primary", async () => {
+        const user = userEvent.setup();
+        const state = await renderStep();
+
+        await user.click(screen.getByLabelText('exercises.secondaryMuscles'));
+        await user.click(screen.getByRole('option', { name: /abdominis/i }));
+
+        await user.click(screen.getByLabelText('exercises.muscles'));
+        expect(screen.getByRole('option', { name: /abdominis/i })).toHaveAttribute('aria-disabled', 'true');
+        expect(screen.getByRole('option', { name: /biggus/i })).not.toHaveAttribute('aria-disabled', 'true');
+        expect(state().muscles).toEqual([]);
+    });
+
+    test("the fields start with the values already in the wizard state", async () => {
+        const user = userEvent.setup();
+        const mockOnContinue = vi.fn();
+        const dispatch = vi.fn();
+        const state: ExerciseSubmissionState = {
+            ...exerciseSubmissionInitialState,
+            nameEn: 'Biceps enlarger',
+            alternativeNamesEn: ['Arms exploder'],
+            author: 'Jane Doe',
+            category: 2,
+            equipment: [42],
+            muscles: [1],
+            musclesSecondary: [4],
+        };
         render(
-            <ExerciseSubmissionStateProvider>
-                <QueryClientProvider client={queryClient}>
-                    <Step1Basics onContinue={vi.fn()} />
-                </QueryClientProvider>
-            </ExerciseSubmissionStateProvider>
+            <QueryClientProvider client={queryClient}>
+                <ExerciseSubmissionStateContext.Provider value={[state, dispatch]}>
+                    <Step1Basics onContinue={mockOnContinue} />
+                </ExerciseSubmissionStateContext.Provider>
+            </QueryClientProvider>
         );
+
+        // A stored author wins over the username
+        expect(await screen.findByLabelText("licenses.authors")).toHaveValue('Jane Doe');
+        await waitFor(() => expect(screen.queryByRole('progressbar')).not.toBeInTheDocument());
+        expect(screen.getByLabelText("name")).toHaveValue('Biceps enlarger');
+        expect(screen.getByText('Arms exploder')).toBeInTheDocument();
+        expect(screen.getByText('Legs')).toBeInTheDocument();
+        expect(screen.getByText('Rocks')).toBeInTheDocument();
+        expect(screen.getByText(/biggus/i)).toBeInTheDocument();
+        expect(screen.getByText(/abdominis/i)).toBeInTheDocument();
+
+        // Continuing without changes stores the same values again
+        await user.click(screen.getByText('continue'));
+        await waitFor(() => expect(mockOnContinue).toHaveBeenCalled());
+        expect(dispatch).toHaveBeenCalledWith(setNameEn('Biceps enlarger'));
+        expect(dispatch).toHaveBeenCalledWith(setAlternativeNamesEn(['Arms exploder']));
+        expect(dispatch).toHaveBeenCalledWith(setAuthor('Jane Doe'));
+        expect(dispatch).toHaveBeenCalledWith(setCategory(2));
+        expect(dispatch).toHaveBeenCalledWith(setEquipment([42]));
+        expect(dispatch).toHaveBeenCalledWith(setPrimaryMuscles([1]));
+        expect(dispatch).toHaveBeenCalledWith(setSecondaryMuscles([4]));
+    });
+
+    test("the author is prefilled with the username and explained", async () => {
+        await renderStep();
 
         expect(screen.getByLabelText("licenses.authors")).toHaveValue('admin');
         expect(screen.getByText("exercises.authorHelpText")).toBeInTheDocument();
@@ -188,14 +241,7 @@ describe("<Step1Basics />", () => {
         // Arrange
         const user = userEvent.setup();
         const mockOnContinue = vi.fn();
-        const queryClient = new QueryClient();
-        render(
-            <ExerciseSubmissionStateProvider>
-                <QueryClientProvider client={queryClient}>
-                    <Step1Basics onContinue={mockOnContinue} />
-                </QueryClientProvider>
-            </ExerciseSubmissionStateProvider>
-        );
+        const state = await renderStep(mockOnContinue);
 
         // Act
         await user.type(screen.getByLabelText("name"), 'Biceps enlarger');
@@ -207,6 +253,6 @@ describe("<Step1Basics />", () => {
         // Assert
         expect(await screen.findByText('forms.fieldRequired')).toBeInTheDocument();
         expect(mockOnContinue).not.toHaveBeenCalled();
-        expect(setAuthor).not.toHaveBeenCalled();
+        expect(state().nameEn).toBe('');
     });
 });

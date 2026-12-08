@@ -1,6 +1,8 @@
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { ImageFormModal } from "@/components/Exercises/forms/ImageModal";
 import { ImageFormData } from "@/components/Exercises/models/exercise";
 import { ImageStyle } from "@/components/Exercises/models/image";
+import { testImageFormData } from "@/tests/exerciseTestdata";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -16,10 +18,12 @@ const emptyImage: ImageFormData = {
     isAi: false,
 };
 
+// An image stored on the server: no file, empty author so the typed one is the whole value
 const editingImage: ImageFormData = {
-    ...emptyImage,
+    ...testImageFormData,
     url: "https://example.com/squat.jpg",
-    title: "An existing image",
+    file: undefined,
+    author: "",
 };
 
 describe("ImageFormModal", () => {
@@ -30,10 +34,6 @@ describe("ImageFormModal", () => {
         } else {
             vi.spyOn(URL, "createObjectURL").mockReturnValue("blob://mock");
         }
-    });
-
-    afterEach(() => {
-        vi.restoreAllMocks();
     });
 
     test("does not render when image is null", () => {
@@ -79,7 +79,7 @@ describe("ImageFormModal", () => {
         expect(screen.getByTestId("image-dropzone").querySelector("img")).not.toBeNull();
     });
 
-    test("submitting the form passes the picked file, license fields and AI flag", async () => {
+    test("submitting the form passes the picked file and the AI flag", async () => {
         const user = userEvent.setup();
         const onSubmit = vi.fn();
         render(
@@ -110,9 +110,8 @@ describe("ImageFormModal", () => {
         render(
             <ImageFormModal open={true} onClose={onClose} image={editingImage} onSubmit={vi.fn()} submitLabel="Save" />
         );
-        const backdrop = document.querySelector(".MuiBackdrop-root");
-        expect(backdrop).not.toBeNull();
-        await user.click(backdrop!);
+        // eslint-disable-next-line testing-library/no-node-access -- the backdrop has no role
+        await user.click(document.querySelector(".MuiBackdrop-root")!);
         expect(onClose).toHaveBeenCalled();
     });
 

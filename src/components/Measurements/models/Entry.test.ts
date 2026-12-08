@@ -1,3 +1,4 @@
+import { describe, expect, test } from "vitest";
 import { MeasurementEntry } from "./Entry";
 
 describe('MeasurementEntry', () => {

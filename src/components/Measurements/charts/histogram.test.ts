@@ -1,4 +1,5 @@
-import { buildHistogram, niceBinWidth } from "@/components/Measurements/charts/histogram";
+import { buildHistogram, niceBinWidth, valueHistogram } from "@/components/Measurements/charts/histogram";
+import { MeasurementValueCount } from "@/components/Measurements/models/Bucket";
 import { describe, expect, test } from 'vitest';
 
 describe('niceBinWidth', () => {
@@ -64,5 +65,44 @@ describe('buildHistogram', () => {
         expect(result.binWidth).toBe(4);
         expect(result.counts.length).toBeLessThanOrEqual(100);
         expect(result.counts.reduce((sum, count) => sum + count, 0)).toBe(3);
+    });
+});
+
+describe('valueHistogram', () => {
+    const counted = (value: number, unit: string | null, count: number, newest: Date) =>
+        new MeasurementValueCount('c-1', value, unit, count, newest);
+
+    test('adds up a value entered in different units once converted', () => {
+        // 176.37 lb are 80 kg, the same value as the kg readings
+        const result = valueHistogram([
+            counted(80, 'kg', 2, new Date(2026, 0, 1)),
+            counted(176.37, 'lb', 3, new Date(2026, 0, 2)),
+            counted(81, 'kg', 1, new Date(2026, 0, 3)),
+        ], 'kg', 'kg');
+
+        expect(result.values).toEqual([{ value: 80, count: 5 }, { value: 81, count: 1 }]);
+    });
+
+    test('converts into the target unit, a value without a unit read in the category unit', () => {
+        const result = valueHistogram([
+            counted(80, null, 1, new Date(2026, 0, 1)),
+            counted(100, 'lb', 1, new Date(2026, 0, 2)),
+        ], 'lb', 'kg');
+
+        expect(result.values).toEqual([{ value: 176.37, count: 1 }, { value: 100, count: 1 }]);
+    });
+
+    test('the latest value is the newest one, in the target unit', () => {
+        const result = valueHistogram([
+            counted(70, 'kg', 4, new Date(2026, 0, 1)),
+            counted(176.37, 'lb', 1, new Date(2026, 0, 3)),
+            counted(75, 'kg', 2, new Date(2026, 0, 2)),
+        ], 'kg', 'kg');
+
+        expect(result.latest).toBe(80);
+    });
+
+    test('has no values and a latest of zero without counts', () => {
+        expect(valueHistogram([], 'kg', 'kg')).toStrictEqual({ values: [], latest: 0 });
     });
 });

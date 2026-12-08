@@ -38,10 +38,12 @@ export default defineConfig(({ mode }) => {
         ],
         test: {
             environment: 'happy-dom',
-            globals: true,
             setupFiles: './src/tests/setup.ts',
             testTimeout: 15000,
             css: false,
+            // Every test starts with fresh call counts and restored spies
+            clearMocks: true,
+            restoreMocks: true,
             pool: 'threads',
             maxWorkers: '50%',
 
@@ -83,8 +85,22 @@ export default defineConfig(({ mode }) => {
             coverage: {
                 provider: 'v8',
                 reporter: ['text', 'lcov'],
-                // Pages are integration shells — covered by e2e elsewhere.
-                exclude: ['src/pages/**/*.tsx'],
+                // Also list files no test imports
+                include: ['src/**/*.{ts,tsx}'],
+                exclude: [
+                    // Pages are thin wrappers around the domain screens
+                    'src/pages/**/*.tsx',
+                    'src/tests/**',
+                    'src/**/*.test.{ts,tsx}',
+                    'src/**/*.d.ts',
+                ],
+                // Just below the current state (3.12.2026), so a drop doesn't go unnoticed
+                thresholds: {
+                    statements: 89,
+                    branches: 82,
+                    functions: 85,
+                    lines: 90,
+                },
             },
             // Pre-bundle heavy dependencies once (esbuild) instead of letting
             // Vite resolve every MUI/recharts/etc. module on demand per test

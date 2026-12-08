@@ -26,11 +26,13 @@ import { getLanguages } from "@/components/Exercises/api/language";
 import { getMuscles } from "@/components/Exercises/api/muscles";
 import { addNote, deleteNote, editNote } from "@/components/Exercises/api/note";
 import { deleteExerciseVideo, postExerciseVideo, PostExerciseVideoParams } from "@/components/Exercises/api/video";
+import { getLanguageByShortName } from "@/components/Exercises/models/language";
 import { Note } from "@/components/Exercises/models/note";
 import { QueryKey } from "@/core/lib/consts";
 import { SearchLanguageFilter } from "@/core/ui/Widgets/SearchLanguageFilter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
+import { useTranslation } from "react-i18next";
 
 export {
     useAddExerciseFullQuery,
@@ -268,6 +270,19 @@ export function useLanguageQuery() {
     return useQuery({
         queryKey: [QueryKey.LANGUAGES],
         queryFn: getLanguages,
+    });
+}
+
+/*
+ * The server's Language object for the current UI language, data is undefined
+ * if the server doesn't know it
+ */
+export function useCurrentLanguageQuery() {
+    const { i18n } = useTranslation();
+    return useQuery({
+        queryKey: [QueryKey.LANGUAGES],
+        queryFn: getLanguages,
+        select: languages => getLanguageByShortName(i18n.language, languages),
     });
 }
 

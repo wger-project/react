@@ -1,7 +1,8 @@
 import { Day } from "@/components/Routines/models/Day";
 import { WorkoutLog } from "@/components/Routines/models/WorkoutLog";
-import i18n from 'i18next';
 import { Adapter } from "@/core/lib/Adapter";
+import { dateTimeToLocaleHHMM } from "@/core/lib/date";
+import i18n from 'i18next';
 
 export const NOTES_MAX_LENGTH = 1000 as const;
 
@@ -61,12 +62,8 @@ export class WorkoutSession {
         }
     }
 
-    toJson() {
-        return new WorkoutSessionAdapter().toJson(this);
-    }
-
     get textRepresentation(): string {
-        const format = (date: Date) => date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const format = (date: Date) => dateTimeToLocaleHHMM(date);
         const time = this.datetimeEnd
             ? `${format(this.datetimeStart)} - ${format(this.datetimeEnd)} /`
             : `${format(this.datetimeStart)} /`;
@@ -75,6 +72,10 @@ export class WorkoutSession {
 
 
         return `${this.impressionString} ${time} ${notes}`;
+    }
+
+    toJson() {
+        return new WorkoutSessionAdapter().toJson(this);
     }
 }
 

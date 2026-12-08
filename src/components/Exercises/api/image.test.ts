@@ -1,3 +1,4 @@
+import { describe, expect, test, vi } from 'vitest';
 import { deleteExerciseImage, patchExerciseImage, postExerciseImage, } from "@/components/Exercises/api/image";
 import { ExerciseImage, ImageStyle } from "@/components/Exercises/models/image";
 import axios from "axios";
@@ -7,10 +8,6 @@ vi.mock("axios");
 
 
 describe("Image service API tests", () => {
-
-    beforeEach(() => {
-        vi.clearAllMocks();
-    });
 
 
     test('POST a new exercise image', async () => {

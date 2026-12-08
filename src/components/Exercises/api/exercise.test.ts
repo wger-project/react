@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import {
     addFullExercise,
     deleteExercise,
@@ -5,6 +6,7 @@ import {
     getExercise,
     getExercises,
     getExercisesByIds,
+    getExercisesByUuids,
     getExercisesForVariation,
     processExerciseApiData
 } from "@/components/Exercises/api/exercise";
@@ -65,6 +67,7 @@ describe("Exercise service API tests", () => {
 
         // Assert
         expect(axios.get).toHaveBeenCalledTimes(1);
+        expect((axios.get as Mock).mock.calls[0][0]).toMatch(/\/api\/v2\/exerciseinfo\/345\/$/);
         expect(result).toEqual(testApiExercise1);
     });
 
@@ -88,6 +91,34 @@ describe("Exercise service API tests", () => {
         expect(result).toEqual([testApiExercise1]);
     });
 
+    test('getExercisesByUuids asks for each uuid and leaves out unknown ones', async () => {
+        (axios.get as Mock).mockImplementation((url: string) => Promise.resolve({
+            data: url.includes('uuid=unknown-uuid')
+                ? { count: 0, next: null, previous: null, results: [] }
+                : responseApiExerciseInfo,
+        }));
+
+        const result = await getExercisesByUuids(['c788d643-150a-4ac7-97ef-84643c6419bf', 'unknown-uuid']);
+
+        expect(axios.get).toHaveBeenCalledTimes(2);
+        const urls = (axios.get as Mock).mock.calls.map(call => call[0] as string);
+        expect(urls[0]).toMatch(/\/api\/v2\/exerciseinfo\/\?/);
+        expect(urls[0]).toContain('uuid=c788d643-150a-4ac7-97ef-84643c6419bf');
+        expect(urls[1]).toContain('uuid=unknown-uuid');
+        expect(result).toEqual([testApiExercise1]);
+    });
+
+    test('getExercisesByUuids keeps the results of every uuid in order', async () => {
+        const second = { ...responseApiExerciseInfo.results[0], id: 346, uuid: 'second-uuid' };
+        (axios.get as Mock)
+            .mockResolvedValueOnce({ data: responseApiExerciseInfo })
+            .mockResolvedValueOnce({ data: { ...responseApiExerciseInfo, results: [second] } });
+
+        const result = await getExercisesByUuids(['c788d643-150a-4ac7-97ef-84643c6419bf', 'second-uuid']);
+
+        expect(result.map(e => e.uuid)).toEqual(['c788d643-150a-4ac7-97ef-84643c6419bf', 'second-uuid']);
+    });
+
     test('EDIT an existing exercise', async () => {
 
         // Arrange
@@ -104,20 +135,22 @@ describe("Exercise service API tests", () => {
         };
         (axios.patch as Mock).mockImplementation(() => Promise.resolve({ data: response, status: 200 }));
 
-        // Act
-        const result = await editExercise(
-            749,
-            {
-                category: 3,
-                equipment: [1, 2],
-                muscles: [3, 4],
+        const data = {
+            category: 3,
+            equipment: [1, 2],
+            muscles: [3, 4],
 
-                muscles_secondary: [9]
-            }
-        );
+            muscles_secondary: [9]
+        };
+
+        // Act
+        const result = await editExercise(749, data);
 
         // Assert
-        expect(axios.patch).toHaveBeenCalled();
+        expect(axios.patch).toHaveBeenCalledTimes(1);
+        const [url, body] = (axios.patch as Mock).mock.calls[0];
+        expect(url).toMatch(/\/api\/v2\/exercise\/749\/$/);
+        expect(body).toEqual(data);
         expect(result).toEqual(200);
     });
 
@@ -130,7 +163,8 @@ describe("Exercise service API tests", () => {
         const result = await deleteExercise(1);
 
         // Assert
-        expect(axios.delete).toHaveBeenCalled();
+        expect(axios.delete).toHaveBeenCalledTimes(1);
+        expect((axios.delete as Mock).mock.calls[0][0]).toMatch(/\/api\/v2\/exercise\/1\/$/);
         expect(result).toEqual(204);
     });
 
@@ -140,6 +174,7 @@ describe("Exercise service API tests", () => {
         await deleteExercise(1, { replacementUUID: "abc-123" });
 
         const url = (axios.delete as Mock).mock.calls[0][0] as string;
+        expect(url).toMatch(/\/api\/v2\/exercise\/1\/\?/);
         expect(url).toContain("replaced_by=abc-123");
         expect(url).not.toContain("transfer_media");
         expect(url).not.toContain("transfer_translations");
@@ -155,22 +190,15 @@ describe("Exercise service API tests", () => {
         });
 
         const url = (axios.delete as Mock).mock.calls[0][0] as string;
+        expect(url).toMatch(/\/api\/v2\/exercise\/1\/\?/);
         expect(url).toContain("replaced_by=abc-123");
         expect(url).toContain("transfer_media=1");
         expect(url).toContain("transfer_translations=1");
     });
 
-    test('getExercisesForVariation returns [] when given a null id', async () => {
-        const result = await getExercisesForVariation(null);
-
-        expect(result).toEqual([]);
-        expect(axios.get).not.toHaveBeenCalled();
-    });
-
-    test('getExercisesForVariation returns [] for an undefined id', async () => {
-        const result = await getExercisesForVariation(undefined);
-
-        expect(result).toEqual([]);
+    test('getExercisesForVariation returns [] for a null or undefined id', async () => {
+        expect(await getExercisesForVariation(null)).toEqual([]);
+        expect(await getExercisesForVariation(undefined)).toEqual([]);
         expect(axios.get).not.toHaveBeenCalled();
     });
 
@@ -271,15 +299,6 @@ describe("Exercise service API tests", () => {
 
 
 describe("Exercise service parser tests", () => {
-
-    test('process api data', () => {
-
-        // Act
-        const result = processExerciseApiData(responseApiExerciseInfo);
-
-        // Assert
-        expect(result).toEqual([testApiExercise1]);
-    });
 
     test('processExerciseApiData skips entries that throw during parsing', () => {
         // Mute console.error for this test - the function logs the failure

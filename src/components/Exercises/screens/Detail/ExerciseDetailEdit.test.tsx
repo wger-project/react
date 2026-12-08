@@ -1,166 +1,89 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { ExerciseDetailEdit } from "@/components/Exercises/screens/Detail/ExerciseDetailEdit";
-import {
-    useAddExerciseImageQuery,
-    useAddNoteQuery,
-    useAddTranslationQuery,
-    useCategoriesQuery,
-    useDeleteAliasQuery,
-    useDeleteExerciseImageQuery,
-    useDeleteNoteQuery,
-    useEditExerciseImageQuery,
-    useEditNoteQuery,
-    useEditTranslationQuery,
-    useEquipmentQuery,
-    useExerciseQuery,
-    useMusclesQuery,
-    usePostAliasQuery
-} from "@/components/Exercises/queries";
-import { usePermissionQuery, useProfileQuery, WgerPermissions } from "@/components/User";
-import { editTranslation } from "@/components/Exercises/api/exerciseTranslation";
+import { deleteAlias, postAlias } from "@/components/Exercises/api/alias";
+import { getCategories } from "@/components/Exercises/api/category";
+import { getEquipment } from "@/components/Exercises/api/equipment";
+import { getExercise, getExercises } from "@/components/Exercises/api/exercise";
+import { addTranslation, editTranslation } from "@/components/Exercises/api/exerciseTranslation";
+import { patchExerciseImage } from "@/components/Exercises/api/image";
+import { getMuscles } from "@/components/Exercises/api/muscles";
+import { Language } from "@/components/Exercises/models/language";
+import { WgerPermissions } from "@/components/User";
+import { checkPermission } from "@/components/User/api/permission";
+import { getProfile } from "@/components/User/api/profile";
 import {
     testCategories,
     testEquipment,
+    testExerciseBenchPress,
     testExerciseSquats,
     testLanguageFrench,
     testLanguageGerman,
     testMuscles
 } from "@/tests/exerciseTestdata";
-import { testQueryClient } from "@/tests/queryClient";
+import { getTestQueryClient, queriesSettled } from "@/tests/queryClient";
 import { testProfileDataVerified } from "@/tests/userTestdata";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from "@testing-library/user-event";
 import type { Mock } from 'vitest';
-import { Exercise } from "../../models/exercise";
-import { ExerciseImage } from "../../models/image";
-import { Translation } from "../../models/translation";
+import { Exercise } from "@/components/Exercises/models/exercise";
+import { ExerciseImage } from "@/components/Exercises/models/image";
+import { Translation } from "@/components/Exercises/models/translation";
+import { ExerciseVideo } from "@/components/Exercises/models/video";
 
-// It seems we run into a timeout when running the tests on GitHub actions
-vi.setConfig({ testTimeout: 15000 });
-
+vi.mock("@/components/Exercises/api/alias");
+vi.mock("@/components/Exercises/api/category");
+vi.mock("@/components/Exercises/api/equipment");
+vi.mock("@/components/Exercises/api/exercise");
 vi.mock("@/components/Exercises/api/exerciseTranslation");
-vi.mock("@/components/User/queries/permission");
-vi.mock("@/components/User/queries/profile");
-vi.mock("@/components/Exercises/queries");
+vi.mock("@/components/Exercises/api/image");
+vi.mock("@/components/Exercises/api/muscles");
+vi.mock("@/components/Exercises/api/note");
+vi.mock("@/components/User/api/permission");
+vi.mock("@/components/User/api/profile");
 
 const grantPermissions = (...granted: WgerPermissions[]) => {
-    (usePermissionQuery as Mock).mockImplementation((permission: WgerPermissions) => ({
-        isLoading: false,
-        isSuccess: true,
-        data: granted.includes(permission)
-    }));
+    (checkPermission as Mock).mockImplementation(
+        async (permission: string) => granted.some(entry => entry.valueOf() === permission)
+    );
 };
 
-const asPromiseHookResult = <T extends object>(value: T): T => {
-    return Object.assign(Promise.resolve(value), value) as unknown as T;
+let queryClient: QueryClient;
+beforeEach(() => {
+    queryClient = getTestQueryClient();
+
+    (getExercise as Mock).mockResolvedValue(testExerciseSquats);
+    (getCategories as Mock).mockResolvedValue(testCategories);
+    (getEquipment as Mock).mockResolvedValue(testEquipment);
+    (getMuscles as Mock).mockResolvedValue(testMuscles);
+    (getExercises as Mock).mockResolvedValue([testExerciseSquats, testExerciseBenchPress]);
+    (getProfile as Mock).mockResolvedValue(testProfileDataVerified);
+    // The permission-gated sections (category, muscles, images, ...) stay hidden unless a test grants them
+    grantPermissions();
+
+    (editTranslation as Mock).mockResolvedValue(testExerciseSquats.translations[0]);
+    (addTranslation as Mock).mockResolvedValue(testExerciseSquats.translations[1]);
+    (postAlias as Mock).mockResolvedValue({ id: 123, alias: 'Foo' });
+    (deleteAlias as Mock).mockResolvedValue(204);
+    (patchExerciseImage as Mock).mockResolvedValue({});
+});
+
+/* Renders the form and waits until the exercise, profile and permissions are read */
+const renderEdit = async (language: Language) => {
+    render(
+        <QueryClientProvider client={queryClient}>
+            <ExerciseDetailEdit exerciseId={345} language={language} />
+        </QueryClientProvider>
+    );
+    // The form only renders once every query answered
+    await screen.findByText('Squats');
 };
 
 describe("Exercise translation edit tests", () => {
 
-    const editTranslationMutateMock: Mock = vi.fn();
-    const addTranslationMutateMock: Mock = vi.fn();
-    const postAliasMutateMock: Mock = vi.fn();
-    const deleteAliasMutateMock: Mock = vi.fn();
-
-    beforeEach(() => {
-        vi.resetAllMocks();
-
-        editTranslationMutateMock.mockResolvedValue(testExerciseSquats.translations[0]);
-        addTranslationMutateMock.mockResolvedValue(testExerciseSquats.translations[1]);
-        postAliasMutateMock.mockResolvedValue({ id: 123, alias: 'Foo' });
-        deleteAliasMutateMock.mockResolvedValue(204);
-
-        (useExerciseQuery as Mock).mockImplementation(() => ({
-            isSuccess: true,
-            isLoading: false,
-            data: testExerciseSquats
-        }));
-        (useAddTranslationQuery as Mock).mockImplementation(() => ({
-            isPending: false,
-            mutateAsync: addTranslationMutateMock
-        }));
-        (useEditTranslationQuery as Mock).mockImplementation(() => ({
-            isPending: false,
-            mutateAsync: editTranslationMutateMock
-        }));
-        (editTranslation as Mock).mockImplementation(() => Promise.resolve(testExerciseSquats.translations[1]));
-        (useProfileQuery as Mock).mockImplementation(() => ({
-            isLoading: false,
-            isSuccess: true,
-            data: testProfileDataVerified
-        }));
-
-        (useEditExerciseImageQuery as Mock).mockImplementation(() => ({
-            isError: false,
-            isPending: false,
-            mutateAsync: vi.fn(),
-        }));
-
-        (useAddExerciseImageQuery as Mock).mockImplementation(() => ({
-            isError: false,
-            isPending: false,
-            mutate: vi.fn(),
-            mutateAsync: vi.fn(),
-        }));
-
-        (useAddNoteQuery as Mock).mockImplementation(() => ({
-            isPending: false,
-            mutate: vi.fn(),
-            mutateAsync: vi.fn(),
-        }));
-        (useEditNoteQuery as Mock).mockImplementation(() => ({
-            isPending: false,
-            mutate: vi.fn(),
-            mutateAsync: vi.fn(),
-        }));
-        (useDeleteNoteQuery as Mock).mockImplementation(() => ({
-            isPending: false,
-            mutate: vi.fn(),
-            mutateAsync: vi.fn(),
-        }));
-
-        (usePostAliasQuery as Mock).mockImplementation(() => ({
-            isPending: false,
-            mutateAsync: postAliasMutateMock,
-        }));
-        (useDeleteAliasQuery as Mock).mockImplementation(() => ({
-            isPending: false,
-            mutateAsync: deleteAliasMutateMock,
-        }));
-        // These tests are about the translation form, the permission-gated
-        // sections (category, muscles, images, ...) stay hidden
-        (usePermissionQuery as Mock).mockImplementation(() => ({
-            isLoading: false,
-            isSuccess: true,
-            data: false
-        }));
-        (useCategoriesQuery as Mock).mockImplementation(() => ({
-            isLoading: false,
-            isSuccess: true,
-            data: testCategories
-        }));
-        (useEquipmentQuery as Mock).mockImplementation(() => ({
-            isLoading: false,
-            isSuccess: true,
-            data: testEquipment
-        }));
-        (useMusclesQuery as Mock).mockImplementation(() => ({
-            isLoading: false,
-            isSuccess: true,
-            data: testMuscles
-        }));
-    });
-
-    test('correctly renders the form', () => {
+    test('correctly renders the form', async () => {
         // Act
-        render(
-            <QueryClientProvider client={testQueryClient}>
-                <ExerciseDetailEdit
-                    exerciseId={345}
-                    language={testLanguageGerman}
-                />
-            </QueryClientProvider>
-        );
+        await renderEdit(testLanguageGerman);
 
         // Assert
 
@@ -175,16 +98,9 @@ describe("Exercise translation edit tests", () => {
         expect(screen.getByText('Die Kniebeuge ist eine Übung zur Kräftigung der Oberschenkelmuskulatur')).toBeInTheDocument();
     });
 
-    test('renders notes section with existing notes', () => {
+    test('renders notes section with existing notes', async () => {
         // Act
-        render(
-            <QueryClientProvider client={testQueryClient}>
-                <ExerciseDetailEdit
-                    exerciseId={345}
-                    language={testLanguageGerman}
-                />
-            </QueryClientProvider>
-        );
+        await renderEdit(testLanguageGerman);
 
         // Assert - English notes shown as read-only
         expect(screen.getByText('keep your back straight')).toBeInTheDocument();
@@ -201,14 +117,7 @@ describe("Exercise translation edit tests", () => {
         const user = userEvent.setup();
 
         // Act
-        render(
-            <QueryClientProvider client={testQueryClient}>
-                <ExerciseDetailEdit
-                    exerciseId={345}
-                    language={testLanguageGerman}
-                />
-            </QueryClientProvider>
-        );
+        await renderEdit(testLanguageGerman);
         const name = screen.getByLabelText('name');
         await user.clear(name);
         await user.type(name, 'Mangalitza');
@@ -219,29 +128,22 @@ describe("Exercise translation edit tests", () => {
         // Assert
         //screen.debug();
         //screen.logTestingPlaygroundURL();
-        expect(addTranslationMutateMock).not.toHaveBeenCalled();
-        expect(editTranslationMutateMock).toHaveBeenCalledWith({
+        await waitFor(() => expect(editTranslation).toHaveBeenCalledWith({
             exerciseId: 345,
             id: 9,
             languageId: 1,
             author: "",
             descriptionSource: "Die Kniebeuge ist eine Übung zur Kräftigung der Oberschenkelmuskulatur",
             name: "Mangalitza"
-        });
+        }));
+        expect(addTranslation).not.toHaveBeenCalled();
     });
 
     test('removes an existing alias when only its X is clicked', async () => {
         const user = userEvent.setup();
         grantPermissions(WgerPermissions.DELETE_EXERCISE);
 
-        render(
-            <QueryClientProvider client={testQueryClient}>
-                <ExerciseDetailEdit
-                    exerciseId={345}
-                    language={testLanguageGerman}
-                />
-            </QueryClientProvider>
-        );
+        await renderEdit(testLanguageGerman);
 
         // Remove "Beinverdicker" (id=2 in the test fixture)
         const button = screen.getByRole('button', { name: 'Beinverdicker' });
@@ -252,8 +154,8 @@ describe("Exercise translation edit tests", () => {
         await user.click(save);
 
         // Only the deletion should fire
-        await waitFor(() => expect(deleteAliasMutateMock).toHaveBeenCalledWith(2));
-        expect(postAliasMutateMock).not.toHaveBeenCalled();
+        await waitFor(() => expect(deleteAlias).toHaveBeenCalledWith(2));
+        expect(postAlias).not.toHaveBeenCalled();
     });
 
     test('correctly updates the aliases', async () => {
@@ -262,14 +164,7 @@ describe("Exercise translation edit tests", () => {
         grantPermissions(WgerPermissions.DELETE_EXERCISE);
 
         // Act
-        render(
-            <QueryClientProvider client={testQueryClient}>
-                <ExerciseDetailEdit
-                    exerciseId={345}
-                    language={testLanguageGerman}
-                />
-            </QueryClientProvider>
-        );
+        await renderEdit(testLanguageGerman);
         // Remove one alias
         const button = screen.getByRole('button', { name: 'Beinverdicker' });
         const cancelIcon = within(button).getByTestId('CancelIcon');
@@ -285,8 +180,8 @@ describe("Exercise translation edit tests", () => {
         await user.click(save);
 
         // Assert
-        expect(deleteAliasMutateMock).toHaveBeenCalledWith(2);
-        expect(postAliasMutateMock).toHaveBeenCalledWith({ translationId: 111, alias: 'another name' });
+        await waitFor(() => expect(postAlias).toHaveBeenCalledWith(111, 'another name'));
+        expect(deleteAlias).toHaveBeenCalledWith(2);
     });
 
 
@@ -295,18 +190,11 @@ describe("Exercise translation edit tests", () => {
         const user = userEvent.setup();
 
         // Act
-        render(
-            <QueryClientProvider client={testQueryClient}>
-                <ExerciseDetailEdit
-                    exerciseId={345}
-                    language={testLanguageGerman}
-                />
-            </QueryClientProvider>
-        );
+        await renderEdit(testLanguageGerman);
 
         // Assert - no delete icon on the saved aliases
-        const saved = screen.getByText('Beinverdicker').closest('.MuiChip-root') as HTMLElement;
-        expect(within(saved).queryByTestId('CancelIcon')).not.toBeInTheDocument();
+        expect(screen.getByText('Beinverdicker')).toBeInTheDocument();
+        expect(screen.queryByTestId('CancelIcon')).not.toBeInTheDocument();
 
         // Backspace in the empty input doesn't remove them either
         const aliasInput = screen.getByRole('combobox');
@@ -316,8 +204,8 @@ describe("Exercise translation edit tests", () => {
         expect(screen.getByText('Beinverdicker')).toBeInTheDocument();
 
         await user.click(screen.getByText('save'));
-        await waitFor(() => expect(editTranslationMutateMock).toHaveBeenCalled());
-        expect(deleteAliasMutateMock).not.toHaveBeenCalled();
+        await waitFor(() => expect(editTranslation).toHaveBeenCalled());
+        expect(deleteAlias).not.toHaveBeenCalled();
     });
 
     test('new aliases can be removed without the delete permission', async () => {
@@ -325,14 +213,7 @@ describe("Exercise translation edit tests", () => {
         const user = userEvent.setup();
 
         // Act
-        render(
-            <QueryClientProvider client={testQueryClient}>
-                <ExerciseDetailEdit
-                    exerciseId={345}
-                    language={testLanguageGerman}
-                />
-            </QueryClientProvider>
-        );
+        await renderEdit(testLanguageGerman);
         const aliasInput = screen.getByRole('combobox');
         await user.click(aliasInput);
         await user.type(aliasInput, 'another name');
@@ -344,9 +225,9 @@ describe("Exercise translation edit tests", () => {
         // Assert
         expect(screen.queryByText('another name')).not.toBeInTheDocument();
         await user.click(screen.getByText('save'));
-        await waitFor(() => expect(editTranslationMutateMock).toHaveBeenCalled());
-        expect(postAliasMutateMock).not.toHaveBeenCalled();
-        expect(deleteAliasMutateMock).not.toHaveBeenCalled();
+        await waitFor(() => expect(editTranslation).toHaveBeenCalled());
+        expect(postAlias).not.toHaveBeenCalled();
+        expect(deleteAlias).not.toHaveBeenCalled();
     });
 
     test('creates a new translation if the language is not available', async () => {
@@ -354,7 +235,7 @@ describe("Exercise translation edit tests", () => {
         const user = userEvent.setup();
         const description = "Le sanglier d'Europe est une espèce de mammifères de la famille des Suidés, très répandue "
             + "dans les forêts du continent, où il vit en groupes et se nourrit surtout de plantes et de racines.";
-        addTranslationMutateMock.mockResolvedValue(new Translation({
+        (addTranslation as Mock).mockResolvedValue(new Translation({
             id: 300,
             uuid: '409f4b97-a56d-4852-85b2-834ba18b7ccc',
             name: 'Sanglier',
@@ -363,14 +244,7 @@ describe("Exercise translation edit tests", () => {
         }));
 
         // Act
-        render(
-            <QueryClientProvider client={testQueryClient}>
-                <ExerciseDetailEdit
-                    exerciseId={345}
-                    language={testLanguageFrench}
-                />
-            </QueryClientProvider>
-        );
+        await renderEdit(testLanguageFrench);
 
         // Enter name and description (paste, typing char by char is too slow here)
         const name = screen.getByLabelText('name');
@@ -390,100 +264,107 @@ describe("Exercise translation edit tests", () => {
         await user.click(button);
 
         // Assert - the new translation is created, nothing existing is touched
-        await waitFor(() => expect(addTranslationMutateMock).toHaveBeenCalledWith({
+        await waitFor(() => expect(addTranslation).toHaveBeenCalledWith({
             exerciseId: 345,
             languageId: testLanguageFrench.id,
             name: 'Sanglier',
             descriptionSource: description,
             author: testProfileDataVerified.username,
         }));
-        expect(editTranslationMutateMock).not.toHaveBeenCalled();
         expect(editTranslation).not.toHaveBeenCalled();
-        expect(deleteAliasMutateMock).not.toHaveBeenCalled();
+        expect(deleteAlias).not.toHaveBeenCalled();
 
         // The alias is attached to the newly created translation
-        await waitFor(() => expect(postAliasMutateMock).toHaveBeenCalledWith({
-            translationId: 300,
-            alias: "Sanglier d'Europe",
+        await waitFor(() => expect(postAlias).toHaveBeenCalledWith(300, "Sanglier d'Europe"));
+    });
+
+    test('shows a success message after saving, which can be closed', async () => {
+        // Arrange
+        const user = userEvent.setup();
+        await renderEdit(testLanguageGerman);
+        expect(screen.queryByText('exercises.successfullyUpdated')).not.toBeInTheDocument();
+
+        // Act
+        await user.click(screen.getByText('save'));
+
+        // Assert
+        expect(await screen.findByText('exercises.successfullyUpdated')).toBeInTheDocument();
+        await user.click(screen.getByRole('button', { name: 'close' }));
+        expect(screen.queryByText('exercises.successfullyUpdated')).not.toBeInTheDocument();
+    });
+
+    test('rejects a description that is too short', async () => {
+        // Arrange
+        const user = userEvent.setup();
+        await renderEdit(testLanguageGerman);
+
+        // Act
+        const description = screen.getByPlaceholderText('useMarkdownHint');
+        await user.clear(description);
+        await user.type(description, 'Zu kurz');
+        await user.click(screen.getByText('save'));
+
+        // Assert
+        expect(await screen.findByText('forms.minLength')).toBeInTheDocument();
+        expect(screen.queryByText('exercises.successfullyUpdated')).not.toBeInTheDocument();
+        expect(editTranslation).not.toHaveBeenCalled();
+    });
+});
+
+describe("Permission dependent sections", () => {
+
+    const image = new ExerciseImage(77, "img-uuid-77", "https://example.com/squat.jpg", true);
+    const video = new ExerciseVideo(88, "video-uuid-88", "https://example.com/squat.mp4", true);
+
+    /* Whether the element comes after the heading of the videos section */
+    const isInVideoSection = (element: HTMLElement) =>
+        Boolean(screen.getByRole('heading', { name: 'videos' }).compareDocumentPosition(element)
+            & Node.DOCUMENT_POSITION_FOLLOWING);
+
+    const buttonsInSections = (name: string) => {
+        const buttons = screen.queryAllByRole('button', { name: name });
+        return {
+            images: buttons.filter(button => !isInVideoSection(button)).length,
+            videos: buttons.filter(isInVideoSection).length,
+        };
+    };
+
+    // The fixture profile is trustworthy, which on its own doesn't unlock anything here
+    test.each([
+        { granted: [], addImage: 0, deleteImage: 0, addVideo: 0, deleteVideo: 0, baseData: false },
+        { granted: [WgerPermissions.ADD_IMAGE], addImage: 1, deleteImage: 0, addVideo: 0, deleteVideo: 0, baseData: false },
+        { granted: [WgerPermissions.DELETE_IMAGE], addImage: 0, deleteImage: 1, addVideo: 0, deleteVideo: 0, baseData: false },
+        { granted: [WgerPermissions.ADD_VIDEO], addImage: 0, deleteImage: 0, addVideo: 1, deleteVideo: 0, baseData: false },
+        { granted: [WgerPermissions.DELETE_VIDEO], addImage: 0, deleteImage: 0, addVideo: 0, deleteVideo: 1, baseData: false },
+        { granted: [WgerPermissions.EDIT_EXERCISE], addImage: 0, deleteImage: 0, addVideo: 0, deleteVideo: 0, baseData: true },
+    ])('permissions $granted', async ({ granted, addImage, deleteImage, addVideo, deleteVideo, baseData }) => {
+        // Arrange
+        grantPermissions(...granted);
+        (getExercise as Mock).mockResolvedValue(new Exercise({
+            ...testExerciseSquats,
+            images: [image],
+            videos: [video],
         }));
+
+        // Act
+        await renderEdit(testLanguageGerman);
+        await queriesSettled(queryClient);
+
+        // Assert
+        expect(buttonsInSections('add')).toEqual({ images: addImage, videos: addVideo });
+        expect(buttonsInSections('delete')).toEqual({ images: deleteImage, videos: deleteVideo });
+        expect(screen.queryByTestId('edit-image-77') !== null).toBe(deleteImage === 1);
+
+        // Category, equipment, variations and muscles
+        expect(screen.queryByRole('heading', { name: 'nutrition.others' }) !== null).toBe(baseData);
+        expect(screen.queryByRole('heading', { name: 'exercises.variations' }) !== null).toBe(baseData);
+        expect(screen.queryByRole('heading', { name: 'exercises.muscles' }) !== null).toBe(baseData);
     });
 });
 
 describe("Exercise image tests", () => {
-    const editImageMutateMock: Mock = vi.fn();
-    const addImageMutateMock: Mock = vi.fn();
-    const deleteImageMutateMock: Mock = vi.fn();
-
     beforeEach(() => {
-        vi.resetAllMocks();
-
-        editImageMutateMock.mockResolvedValue({});
-        addImageMutateMock.mockResolvedValue({});
-        deleteImageMutateMock.mockResolvedValue({});
-
-        (useAddTranslationQuery as Mock).mockImplementation(() => ({
-            isPending: false,
-            mutateAsync: vi.fn()
-        }));
-        (useEditTranslationQuery as Mock).mockImplementation(() => ({
-            isPending: false,
-            mutateAsync: vi.fn()
-        }));
-
-        (useEditExerciseImageQuery as Mock).mockImplementation(() => ({
-            isError: false,
-            isPending: false,
-            mutateAsync: editImageMutateMock
-        }));
-        (useAddNoteQuery as Mock).mockImplementation(() => ({
-            isPending: false,
-            mutate: vi.fn(),
-            mutateAsync: vi.fn(),
-        }));
-        (useEditNoteQuery as Mock).mockImplementation(() => ({
-            isPending: false,
-            mutate: vi.fn(),
-            mutateAsync: vi.fn(),
-        }));
-        (useDeleteNoteQuery as Mock).mockImplementation(() => ({
-            isPending: false,
-            mutate: vi.fn(),
-            mutateAsync: vi.fn(),
-        }));
-        (useAddExerciseImageQuery as Mock).mockImplementation(() => asPromiseHookResult({
-            isError: false,
-            isPending: false,
-            mutate: addImageMutateMock,
-            mutateAsync: addImageMutateMock
-        }));
-        (useDeleteExerciseImageQuery as Mock).mockImplementation(() => asPromiseHookResult({
-            isError: false,
-            isPending: false,
-            mutate: deleteImageMutateMock,
-            mutateAsync: deleteImageMutateMock
-        }));
-
-        (useMusclesQuery as Mock).mockImplementation(() => asPromiseHookResult({
-            isLoading: false,
-            isSuccess: true,
-            data: testMuscles
-        }));
-        (useProfileQuery as Mock).mockImplementation(() => asPromiseHookResult({
-            isLoading: false,
-            isSuccess: true,
-            data: testProfileDataVerified
-        }));
-        (usePermissionQuery as Mock).mockImplementation((permission: string) => {
-            const imagePermission =
-                permission === WgerPermissions.ADD_IMAGE
-                || permission === WgerPermissions.DELETE_IMAGE;
-
-            return asPromiseHookResult({
-                isLoading: false,
-                isSuccess: true,
-                data: imagePermission
-            });
-        });
+        grantPermissions(WgerPermissions.ADD_IMAGE, WgerPermissions.DELETE_IMAGE);
     });
 
     test("edits an existing image and submits patch mutation", async () => {
@@ -507,66 +388,42 @@ describe("Exercise image tests", () => {
             images: [image]
         });
 
-        (useExerciseQuery as Mock).mockImplementation(() => ({
-            isSuccess: true,
-            isLoading: false,
-            data: exerciseWithImage,
-        }));
+        (getExercise as Mock).mockResolvedValue(exerciseWithImage);
 
-        render(
-            <QueryClientProvider client={testQueryClient}>
-                <ExerciseDetailEdit exerciseId={345} language={testLanguageGerman} />
-            </QueryClientProvider>
-        );
+        await renderEdit(testLanguageGerman);
 
         // Open image edit modal
         await user.click(screen.getByTestId("edit-image-77"));
 
-        // change fields in the modal
-        const getModalInput = async (name: string) => {
-            return await waitFor(() => {
-                const el = document.querySelector(`input[name="${name}"]`) as HTMLInputElement | null;
-                expect(el).not.toBeNull();
-                return el as HTMLInputElement;
-            });
-        };
-
         // Title
-        const titleInput = await getModalInput("title");
+        const titleInput = await screen.findByLabelText("licenses.originalTitle");
         await user.clear(titleInput);
         await user.type(titleInput, "Updated title");
         // ObjectURL
-        const objectUrlInput = await getModalInput("objectUrl");
+        const objectUrlInput = screen.getByLabelText("licenses.originalObjectUrl");
         await user.clear(objectUrlInput);
         await user.type(objectUrlInput, "https://updatedObjecturl.com");
         // Author
-        const authorInput = await getModalInput("author");
+        const authorInput = screen.getByLabelText("licenses.authors");
         await user.clear(authorInput);
         await user.type(authorInput, "Updated author");
         // Author URL
-        const authorURLInput = await getModalInput("authorUrl");
+        const authorURLInput = screen.getByLabelText("licenses.authorProfile");
         await user.clear(authorURLInput);
         await user.type(authorURLInput, "https://updatedAutorurl.com");
         // DerivativeSourceURL
-        const derivativeURLInput = await getModalInput("derivativeSourceUrl");
+        const derivativeURLInput = screen.getByLabelText("licenses.derivativeSourceUrl");
         await user.clear(derivativeURLInput);
         await user.type(derivativeURLInput, "https://updated-derivative.com");
 
-        const clickStyleByValue = async (value: string) => {
-            const styleGroup = await waitFor(() => screen.getByRole("group", { name: "text alignment" }));
-            const styleButton = styleGroup.querySelector(`button[value="${value}"]`) as HTMLButtonElement | null;
-            expect(styleButton).not.toBeNull();
-            await user.click(styleButton!);
-        };
-
         // Style
-        await clickStyleByValue("2");
+        await user.click(screen.getByRole("button", { name: "exercises.imageStyle3D" }));
 
         // Submit modal
         const submitButton = screen.getByTestId("submit-edit-image-form");
         await user.click(submitButton);
 
-        expect(editImageMutateMock).toHaveBeenCalledWith({
+        await waitFor(() => expect(patchExerciseImage).toHaveBeenCalledWith({
             imageId: 77,
             image: undefined,
             imageData: expect.objectContaining({
@@ -578,6 +435,6 @@ describe("Exercise image tests", () => {
                 derivativeSourceUrl: "https://updated-derivative.com",
                 style: 2,
             }),
-        });
+        }));
     });
 });

@@ -1,82 +1,50 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, test, vi } from "vitest";
+import { QueryClient } from "@tanstack/react-query";
+import { getTestQueryClient } from "@/tests/queryClient";
+import { renderWithSubmissionState } from "@/tests/exercises/submissionState";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useLanguageCheckQuery } from "@/core/queries";
+import { checkLanguage } from "@/core/api/languageCheck";
+import { AxiosError, AxiosResponse } from "axios";
 import { Step4Translations } from "@/components/Exercises/screens/Add/Step4Translations";
-import { useLanguageQuery } from "@/components/Exercises/queries";
-import {
-    setAlternativeNamesI18n,
-    setDescriptionI18n,
-    setLanguageId,
-    setNameI18n,
-    setNotesI18n,
-} from "@/components/Exercises/screens/Add/state/exerciseSubmissionReducer";
+import { getLanguages } from "@/components/Exercises/api/language";
 import React from "react";
 import { testLanguages } from "@/tests/exerciseTestdata";
 import type { Mock } from "vitest";
 
-// It seems we run into a timeout when running the tests on github actions
-vi.setConfig({ testTimeout: 30000 });
+vi.mock("@/components/Exercises/api/language");
+vi.mock("@/core/api/languageCheck");
 
-vi.mock("@/components/Exercises/queries");
-vi.mock("@/core/queries");
-
-vi.mock("@/components/Exercises/screens/Add/state/exerciseSubmissionReducer", async () => {
-    const originalModule =
-        await vi.importActual<typeof import("@/components/Exercises/screens/Add/state/exerciseSubmissionReducer")>(
-            "@/components/Exercises/screens/Add/state/exerciseSubmissionReducer"
-        );
-    return {
-        __esModule: true,
-        ...originalModule,
-        setNameI18n: vi.fn(),
-        setDescriptionI18n: vi.fn(),
-        setAlternativeNamesI18n: vi.fn(),
-        setLanguageId: vi.fn(),
-        setNotesI18n: vi.fn(),
-    };
-});
-
-const mockedUseLanguageQuery = useLanguageQuery as Mock;
-const mockedUseLanguageCheckQuery = useLanguageCheckQuery as Mock;
+const mutateAsync = checkLanguage as Mock;
 const mockOnContinue = vi.fn();
 const mockOnBack = vi.fn();
-const queryClient = new QueryClient();
-let mutateAsync: Mock;
+let queryClient: QueryClient;
+beforeEach(() => {
+    queryClient = getTestQueryClient();
+});
 
+/* Returns a getter for the submission state the step writes to */
 function renderStep() {
-    render(
-        <QueryClientProvider client={queryClient}>
-            <Step4Translations onContinue={mockOnContinue} onBack={mockOnBack} />
-        </QueryClientProvider>
+    return renderWithSubmissionState(
+        <Step4Translations onContinue={mockOnContinue} onBack={mockOnBack} />,
+        queryClient,
     );
 }
 
 describe("Test the add exercise step 4 component", () => {
     beforeEach(() => {
-        mockedUseLanguageQuery.mockImplementation(() => ({
-            isLoading: false,
-            data: testLanguages,
-        }));
-        mutateAsync = vi.fn().mockResolvedValue({ success: true, data: {} });
-        mockedUseLanguageCheckQuery.mockImplementation(() => ({
-            isPending: false,
-            mutateAsync,
-        }));
+        (getLanguages as Mock).mockResolvedValue(testLanguages);
+        mutateAsync.mockResolvedValue({});
     });
 
-    afterEach(() => {
-        vi.clearAllMocks();
-    });
-
-    test("Renders without crashing", () => {
+    test("Renders without crashing", async () => {
         renderStep();
 
         // The translation switch is the entry point; the form fields stay hidden
         expect(screen.getByText("exercises.translateExerciseNow")).toBeInTheDocument();
         expect(screen.queryByText("name")).not.toBeInTheDocument();
         expect(screen.queryByText("exercises.alternativeNames")).not.toBeInTheDocument();
-        expect(screen.queryByText("description")).not.toBeInTheDocument();
+        expect(screen.queryByPlaceholderText("useMarkdownHint")).not.toBeInTheDocument();
     });
 
     test("clicking 'goBack' calls onBack", async () => {
@@ -97,20 +65,22 @@ describe("Test the add exercise step 4 component", () => {
         expect(screen.getByText("exercises.alternativeNames")).toBeInTheDocument();
     });
 
-    test("with the toggle off: continue submits an empty translation, dispatches null language and skips the language check", async () => {
+    test("with the toggle off: continue stores an empty translation without a language and skips the language check", async () => {
         const user = userEvent.setup();
-        renderStep();
+        const state = renderStep();
 
         await user.click(screen.getByText("continue"));
 
         await waitFor(() => {
             expect(mockOnContinue).toHaveBeenCalled();
         });
-        expect(setNameI18n).toHaveBeenCalledWith("");
-        expect(setDescriptionI18n).toHaveBeenCalledWith("");
-        expect(setAlternativeNamesI18n).toHaveBeenCalledWith([]);
-        expect(setNotesI18n).toHaveBeenCalledWith([]);
-        expect(setLanguageId).toHaveBeenCalledWith(null);
+        expect(state()).toMatchObject({
+            nameI18n: "",
+            descriptionI18n: "",
+            alternativeNamesI18n: [],
+            notesI18n: [],
+            languageId: null,
+        });
         // No description is submitted, so there's no language check
         expect(mutateAsync).not.toHaveBeenCalled();
     });
@@ -123,8 +93,8 @@ describe("Test the add exercise step 4 component", () => {
         // Enable the form
         await user.click(screen.getByRole("switch"));
 
-        // Pick a language
-        await user.click(screen.getByRole("combobox", { name: /language/i }));
+        // Pick a language, the options come from a query
+        await user.click(await screen.findByRole("combobox", { name: /language/i }));
         await user.click(screen.getByText(/deutsch/i));
 
         // Fill the name
@@ -133,11 +103,32 @@ describe("Test the add exercise step 4 component", () => {
         // Fill the markdown description (uses the placeholder from t('useMarkdownHint'))
         const description = screen.getByPlaceholderText("useMarkdownHint");
         await user.type(description, VALID_DESCRIPTION);
+
+        // One alias and one note
+        await user.type(screen.getByLabelText("exercises.alternativeNames"), "Flachbankdrücken");
+        await user.keyboard("{enter}");
+        const note = screen.getByLabelText("exercises.newNote");
+        await user.type(note, "Schulterblätter zusammen");
+        await user.click(within(note.closest(".MuiFormControl-root")!).getByRole("button"));
     }
 
-    test("with translation enabled and a valid description: triggers the language check and dispatches all values", async () => {
+    test("a translation filled in and then switched off is not submitted", async () => {
         const user = userEvent.setup();
-        renderStep();
+        const state = renderStep();
+        await fillTranslation(user);
+
+        await user.click(screen.getByRole("switch"));
+        await user.click(screen.getByText("continue"));
+
+        await waitFor(() => expect(mockOnContinue).toHaveBeenCalled());
+        // Step 6 sends a translation whenever a language is set
+        expect(state()).toMatchObject({ languageId: null, nameI18n: "", descriptionI18n: "" });
+        expect(mutateAsync).not.toHaveBeenCalled();
+    });
+
+    test("with translation enabled and a valid description: triggers the language check and stores the values", async () => {
+        const user = userEvent.setup();
+        const state = renderStep();
 
         await fillTranslation(user);
         await user.click(screen.getByText("continue"));
@@ -153,23 +144,24 @@ describe("Test the add exercise step 4 component", () => {
         await waitFor(() => {
             expect(mockOnContinue).toHaveBeenCalled();
         });
-        expect(setLanguageId).toHaveBeenCalledWith(testLanguages[0].id);
-        expect(setNameI18n).toHaveBeenCalledWith("Bankdrücken");
-        expect(setDescriptionI18n).toHaveBeenCalledWith(VALID_DESCRIPTION);
+        expect(state()).toMatchObject({
+            languageId: testLanguages[0].id,
+            nameI18n: "Bankdrücken",
+            descriptionI18n: VALID_DESCRIPTION,
+            alternativeNamesI18n: ["Flachbankdrücken"],
+            notesI18n: ["Schulterblätter zusammen"],
+        });
     });
 
     test("with translation enabled and a failing language check: shows the server message on the description and does not continue", async () => {
-        // The mutation resolves with the 400 payload instead of rejecting
-        mutateAsync = vi.fn().mockResolvedValue({
-            check: { message: "this does not look like German" },
-        });
-        mockedUseLanguageCheckQuery.mockImplementation(() => ({
-            isPending: false,
-            mutateAsync,
-        }));
+        // The server answers 400, which the mutation hands back as the payload instead of rejecting
+        mutateAsync.mockRejectedValue(new AxiosError('Bad Request', '400', undefined, undefined, {
+            status: 400,
+            data: { check: { message: "this does not look like German" } },
+        } as AxiosResponse));
 
         const user = userEvent.setup();
-        renderStep();
+        const state = renderStep();
 
         await fillTranslation(user);
         await user.click(screen.getByText("continue"));
@@ -181,8 +173,7 @@ describe("Test the add exercise step 4 component", () => {
         expect(await screen.findByText("this does not look like German")).toBeInTheDocument();
         expect(mockOnContinue).not.toHaveBeenCalled();
         // The input is still saved so it survives going back and forth
-        expect(setDescriptionI18n).toHaveBeenCalledWith(VALID_DESCRIPTION);
-        expect(setLanguageId).toHaveBeenCalledWith(testLanguages[0].id);
+        expect(state()).toMatchObject({ descriptionI18n: VALID_DESCRIPTION, languageId: testLanguages[0].id });
     });
 
     test("the language dropdown excludes English (the primary language is captured in step 3)", async () => {
@@ -190,7 +181,7 @@ describe("Test the add exercise step 4 component", () => {
         renderStep();
 
         await user.click(screen.getByRole("switch"));
-        await user.click(screen.getByRole("combobox", { name: /language/i }));
+        await user.click(await screen.findByRole("combobox", { name: /language/i }));
 
         expect(screen.queryByRole("option", { name: /english/i })).not.toBeInTheDocument();
         expect(screen.getByRole("option", { name: /deutsch/i })).toBeInTheDocument();

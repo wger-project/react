@@ -1,3 +1,4 @@
+import { describe, expect, test, vi } from "vitest";
 import axios from "axios";
 import { RepetitionUnit } from "@/components/Routines/models/RepetitionUnit";
 import { WeightUnit } from "@/components/Routines/models/WeightUnit";
@@ -12,9 +13,6 @@ import type { Mock } from "vitest";
 vi.mock("axios");
 
 describe("workoutUnits service tests", () => {
-    beforeEach(() => {
-        vi.clearAllMocks();
-    });
 
     test("getRoutineRepUnits hits /setting-repetitionunit/ and parses results", async () => {
         (axios.get as Mock).mockResolvedValue({ data: responseRepetitionUnits });

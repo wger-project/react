@@ -67,14 +67,15 @@ export const AddVideoCard = ({ exerciseId }: AddVideoCardProps) => {
             return;
         }
         const [uploadedFile] = e.target.files;
-        if (profileQuery.isSuccess) {
-            addVideoQuery.mutate({
-                exerciseId: exerciseId,
-                video: uploadedFile,
-                author: profileQuery.data!.username,
-            });
-        }
+        addVideoQuery.mutate({
+            exerciseId: exerciseId,
+            video: uploadedFile,
+            author: profileQuery.data!.username,
+        });
     };
+
+    // The upload needs the username as author, so a file can only be picked once the profile is there
+    const canUpload = profileQuery.isSuccess;
 
     return (
         <>
@@ -93,9 +94,10 @@ export const AddVideoCard = ({ exerciseId }: AddVideoCardProps) => {
                     </Box>
                 </CardMedia>
                 <CardActions>
-                    <Button component="label" loading={addVideoQuery.isPending}>
+                    <Button component="label" loading={addVideoQuery.isPending} disabled={!canUpload}>
                         {t("add")}
                         <input
+                            disabled={!canUpload}
                             style={{ display: "none" }}
                             id="camera-input"
                             type="file"

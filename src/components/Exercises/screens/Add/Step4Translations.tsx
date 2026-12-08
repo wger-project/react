@@ -85,6 +85,18 @@ export const Step4Translations = ({ onContinue, onBack }: StepProps) => {
         // The schema follows the switch, TanStack picks up the new one on every render
         validators: { onChange: yupSchema<Step4Values>(validationSchema) },
         onSubmit: async ({ value }) => {
+            // Switched off, what was typed before is dropped: step 6 sends a
+            // translation whenever a language is set
+            if (!translateExercise) {
+                dispatch(setNameI18n(''));
+                dispatch(setDescriptionI18n(''));
+                dispatch(setAlternativeNamesI18n([]));
+                dispatch(setLanguageId(null));
+                dispatch(setNotesI18n([]));
+                onContinue!();
+                return;
+            }
+
             let canContinue = true;
 
             if (value.description !== '') {

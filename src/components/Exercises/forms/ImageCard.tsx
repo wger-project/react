@@ -44,6 +44,7 @@ export const ImageEditCard = ({ exerciseId, image, canDelete, onEdit }: ImageCar
                 </Button>
             }
         </CardActions>
+        <FormQueryErrorsSnackbar mutationQuery={deleteImageQuery} />
     </Card>;
 };
 

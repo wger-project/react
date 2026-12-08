@@ -1,46 +1,42 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { QueryClientProvider } from "@tanstack/react-query";
+import { getTestQueryClient } from "@/tests/queryClient";
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from "@testing-library/user-event";
 import {
-    useAddMeasurementCategoryQuery,
-    useCategoryEntryFlagsQuery,
-    useMeasurementsCategoryQuery
-} from "@/components/Measurements/queries";
-import { useProfileQuery } from "@/components/User";
+    addMeasurementCategory,
+    getCategoryEntryFlags,
+    getMeasurementCategories
+} from "@/components/Measurements/api/measurements";
+import { getProfile } from "@/components/User/api/profile";
 import { MeasurementCategory } from "@/components/Measurements/models/Category";
 import { NewCategoryPicker } from "@/components/Measurements/widgets/MetricPicker";
 import React from 'react';
 import { TEST_MEASUREMENT_CATEGORY_1 } from "@/tests/measurementsTestData";
+import { testProfileDataVerified } from "@/tests/userTestdata";
 import type { Mock } from 'vitest';
 import { MemoryRouter, useLocation } from "react-router-dom";
 
 vi.mock("@/components/Measurements/api/bodyWeight");
 
-vi.mock("@/components/Measurements/queries");
-vi.mock("@/components/User");
+vi.mock("@/components/Measurements/api/measurements");
+vi.mock("@/components/User/api/profile");
 
 /** Renders where the picker navigated to */
 const LocationDisplay = () => <div data-testid="location">{useLocation().pathname}</div>;
 
 describe("Test the NewCategoryPicker component", () => {
-    const queryClient = new QueryClient();
-    let mutate = vi.fn();
-
     beforeEach(() => {
-        mutate = vi.fn();
-
-        (useAddMeasurementCategoryQuery as Mock).mockImplementation(() => ({ mutate: mutate }));
+        (addMeasurementCategory as Mock).mockImplementation(async (category: MeasurementCategory) => category);
         // read by the form the custom entry leads into
-        (useCategoryEntryFlagsQuery as Mock).mockImplementation(() => ({ data: [] }));
+        (getCategoryEntryFlags as Mock).mockResolvedValue([]);
         // the form the picker leads into reads it
-        (useProfileQuery as Mock).mockImplementation(() => ({ data: { height: 180 } }));
-        (useMeasurementsCategoryQuery as Mock).mockImplementation(() => ({
-            data: [TEST_MEASUREMENT_CATEGORY_1]
-        }));
+        (getProfile as Mock).mockResolvedValue(testProfileDataVerified);
+        (getMeasurementCategories as Mock).mockResolvedValue([TEST_MEASUREMENT_CATEGORY_1]);
     });
 
     const renderPicker = (closeFn?: () => void) => render(
-        <QueryClientProvider client={queryClient}>
+        <QueryClientProvider client={getTestQueryClient()}>
             <MemoryRouter initialEntries={['/en/measurement/']}>
                 <NewCategoryPicker closeFn={closeFn} />
                 <LocationDisplay />
@@ -48,7 +44,7 @@ describe("Test the NewCategoryPicker component", () => {
         </QueryClientProvider>
     );
 
-    test('Neither body weight nor the components are offered', () => {
+    test('Neither body weight nor the components are offered', async () => {
         // Body weight is the server's category and a component comes with its
         // group, so neither is something to start here
 
@@ -56,7 +52,7 @@ describe("Test the NewCategoryPicker component", () => {
         renderPicker();
 
         // Assert
-        expect(screen.getByText('measurements.metricTypes.blood_pressure')).toBeInTheDocument();
+        expect(await screen.findByText('measurements.metricTypes.blood_pressure')).toBeInTheDocument();
         expect(screen.queryByText('measurements.metricTypes.body_weight')).toBeNull();
         expect(screen.queryByText('measurements.metricTypes.blood_pressure_systolic')).toBeNull();
         expect(screen.queryByText('measurements.metricTypes.sleep_deep')).toBeNull();
@@ -69,19 +65,19 @@ describe("Test the NewCategoryPicker component", () => {
 
         // Act
         renderPicker(closeFn);
-        await user.click(screen.getByText('measurements.metricTypes.resting_heart_rate'));
+        await user.click(await screen.findByText('measurements.metricTypes.resting_heart_rate'));
 
         // Assert
-        expect(mutate).toHaveBeenCalledWith(new MeasurementCategory(
+        await waitFor(() => expect(addMeasurementCategory).toHaveBeenCalledWith(new MeasurementCategory(
             null,
             'Resting heart rate',
             'bpm',
             'resting_heart_rate',
-        ), expect.anything());
+        )));
     });
 
     test('The new category is opened once the server created it', async () => {
-        // Arrange: react-query hands the created category to onSuccess
+        // Arrange: the server answers with the created category
         const user = userEvent.setup();
         const closeFn = vi.fn();
         const created = new MeasurementCategory(
@@ -90,23 +86,24 @@ describe("Test the NewCategoryPicker component", () => {
             'km',
             'distance',
         );
-        mutate.mockImplementation((_category, options) => options.onSuccess(created));
+        (addMeasurementCategory as Mock).mockResolvedValue(created);
 
         // Act
         renderPicker(closeFn);
-        await user.click(screen.getByText('measurements.metricTypes.distance'));
+        await user.click(await screen.findByText('measurements.metricTypes.distance'));
 
         // Assert
-        expect(closeFn).toHaveBeenCalled();
-        expect(screen.getByTestId('location')).toHaveTextContent(
+        await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(
             `/measurement/category/${created.id}`
-        );
+        ));
+        expect(closeFn).toHaveBeenCalled();
     });
 
-    test('The metrics are listed by name, not in the order the types are declared', () => {
+    test('The metrics are listed by name, not in the order the types are declared', async () => {
 
         // Act
         renderPicker();
+        await screen.findByText('measurements.metricTypes.distance');
 
         // Assert
         const names = screen
@@ -116,19 +113,17 @@ describe("Test the NewCategoryPicker component", () => {
         expect(names).toStrictEqual([...names].sort((a, b) => a.localeCompare(b)));
     });
 
-    test('A metric that already has a category cannot be picked again', () => {
+    test('A metric that already has a category cannot be picked again', async () => {
         // Arrange
-        (useMeasurementsCategoryQuery as Mock).mockImplementation(() => ({
-            data: [MeasurementCategory.clone(TEST_MEASUREMENT_CATEGORY_1, {
-                metricType: 'heart_rate',
-            })]
-        }));
+        (getMeasurementCategories as Mock).mockResolvedValue([MeasurementCategory.clone(TEST_MEASUREMENT_CATEGORY_1, {
+            metricType: 'heart_rate',
+        })]);
 
         // Act
         renderPicker();
 
         // Assert
-        expect(screen.getByText('measurements.metricAlreadyTracked')).toBeInTheDocument();
+        expect(await screen.findByText('measurements.metricAlreadyTracked')).toBeInTheDocument();
         expect(screen.getByText('measurements.metricTypes.heart_rate').closest('[role="button"]'))
             .toHaveAttribute('aria-disabled', 'true');
     });
@@ -139,10 +134,10 @@ describe("Test the NewCategoryPicker component", () => {
 
         // Act
         renderPicker();
-        await user.click(screen.getByText('measurements.customMeasurement'));
+        await user.click(await screen.findByText('measurements.customMeasurement'));
 
         // Assert
         expect(await screen.findByLabelText('name')).toBeInTheDocument();
-        expect(mutate).not.toHaveBeenCalled();
+        expect(addMeasurementCategory).not.toHaveBeenCalled();
     });
 });

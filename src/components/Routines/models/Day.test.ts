@@ -1,3 +1,4 @@
+import { describe, expect, test } from "vitest";
 import { Day } from "@/components/Routines/models/Day";
 
 describe('Day model tests', () => {

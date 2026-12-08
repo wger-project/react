@@ -2,6 +2,7 @@ import { PaddingBox } from "@/components/Exercises/widgets/PaddingBox";
 import { Note } from "@/components/Exercises/models/note";
 import { Translation } from "@/components/Exercises/models/translation";
 import { useAddNoteQuery, useDeleteNoteQuery, useEditNoteQuery } from "@/components/Exercises/queries";
+import { FormQueryErrorsSnackbar } from "@/core/ui/Widgets/FormError";
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
 import SaveIcon from '@mui/icons-material/Save';
@@ -72,13 +73,16 @@ export const TranslationNotes = ({ exerciseId, translation, englishNotes }: {
                                 <InputAdornment position="end">
                                     {editingNoteId === note.id && editingNoteValue !== note.note && (
                                         <IconButton
-                                            onClick={async () => {
-                                                await editNoteMutation.mutateAsync(
-                                                    new Note(note.id, note.translation, editingNoteValue)
-                                                );
-                                                setEditingNoteId(null);
-                                                setEditingNoteValue('');
-                                            }}
+                                            onClick={() => editNoteMutation.mutate(
+                                                new Note(note.id, note.translation, editingNoteValue),
+                                                {
+                                                    // On failure the edited text stays for another try
+                                                    onSuccess: () => {
+                                                        setEditingNoteId(null);
+                                                        setEditingNoteValue('');
+                                                    }
+                                                }
+                                            )}
                                             disabled={editNoteMutation.isPending}
                                         >
                                             <SaveIcon />
@@ -109,12 +113,12 @@ export const TranslationNotes = ({ exerciseId, translation, englishNotes }: {
                             endAdornment: (
                                 <InputAdornment position="end">
                                     <IconButton
-                                        onClick={async () => {
+                                        onClick={() => {
                                             if (newNoteValue.trim()) {
-                                                await addNoteMutation.mutateAsync(
-                                                    new Note(null, translation.id!, newNoteValue)
+                                                addNoteMutation.mutate(
+                                                    new Note(null, translation.id!, newNoteValue),
+                                                    { onSuccess: () => setNewNoteValue('') }
                                                 );
-                                                setNewNoteValue('');
                                             }
                                         }}
                                         disabled={addNoteMutation.isPending || !newNoteValue.trim()}
@@ -127,6 +131,9 @@ export const TranslationNotes = ({ exerciseId, translation, englishNotes }: {
                     }}
                 />
             )}
+            <FormQueryErrorsSnackbar mutationQuery={addNoteMutation} />
+            <FormQueryErrorsSnackbar mutationQuery={editNoteMutation} />
+            <FormQueryErrorsSnackbar mutationQuery={deleteNoteMutation} />
         </Grid>
     </>;
 };

@@ -22,19 +22,17 @@ import {
 } from "@mui/material";
 import { SearchLanguageFilter } from "@/core/ui/Widgets/SearchLanguageFilter";
 import { Exercise } from "@/components/Exercises/models/exercise";
-import { getLanguageByShortName } from "@/components/Exercises/models/language";
-import { useLanguageQuery, useSearchExerciseTranslationsQuery } from "@/components/Exercises/queries";
+import { useCurrentLanguageQuery, useSearchExerciseTranslationsQuery } from "@/components/Exercises/queries";
 import { SERVER_URL } from "@/config";
 import debounce from "lodash/debounce";
 import * as React from "react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { LANGUAGE_SHORT_ENGLISH } from "@/core/lib/consts";
+import { DEBOUNCE_SEARCH, LANGUAGE_SHORT_ENGLISH } from "@/core/lib/consts";
 
 
 export const STORAGE_KEY_EXERCISE_LANGUAGE = "wger.exerciseSearch.languageFilter";
 export const STORAGE_KEY_EXERCISE_EXACT_MATCH = "wger.exerciseSearch.exactMatch";
-export const SEARCH_DEBOUNCE_MS = 400;
 
 type NameAutocompleterProps = {
     callback: (exercise: Exercise | null) => void;
@@ -43,10 +41,7 @@ type NameAutocompleterProps = {
 export function NameAutocompleter({ callback }: NameAutocompleterProps) {
     const [value, setValue] = React.useState<Exercise | null>(null);
     const [t, i18n] = useTranslation();
-    const languageQuery = useLanguageQuery();
-    const language = languageQuery.isSuccess
-        ? getLanguageByShortName(i18n.language, languageQuery.data)
-        : undefined;
+    const language = useCurrentLanguageQuery().data;
     const [inputValue, setInputValue] = React.useState("");
     const defaultLanguageFilter: SearchLanguageFilter = i18n.language === LANGUAGE_SHORT_ENGLISH
         ? "current"
@@ -92,7 +87,7 @@ export function NameAutocompleter({ callback }: NameAutocompleterProps) {
             debounce(
                 (request: string) =>
                     searchExerciseTranslations(request, i18n.language, languageFilter, exactMatch).then((res) => setOptions(res)),
-                SEARCH_DEBOUNCE_MS
+                DEBOUNCE_SEARCH
             ),
         [searchExerciseTranslations, i18n.language, languageFilter, exactMatch]
     );

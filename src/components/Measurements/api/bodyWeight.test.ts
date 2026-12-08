@@ -1,3 +1,4 @@
+import { describe, expect, test, vi } from 'vitest';
 import axios from "axios";
 import { testBodyWeightCategory, makeWeightEntry } from "@/tests/weight/testData";
 import { getBodyWeightCategory, getWeights } from "./bodyWeight";
@@ -10,10 +11,6 @@ const ENTRY_UUID = 'dddddddd-dddd-dddd-dddd-000000000001';
 const ENTRY_UUID_2 = 'dddddddd-dddd-dddd-dddd-000000000002';
 
 describe("weight service tests", () => {
-
-    beforeEach(() => {
-        vi.clearAllMocks();
-    });
 
     test('an empty category response raises a clear error', async () => {
 
@@ -133,6 +130,20 @@ describe("weight service tests", () => {
 
         expect(axios.get).toHaveBeenCalledWith(
             expect.stringContaining('date__gte=2021-01-01'),
+            expect.anything()
+        );
+    });
+
+    test('GET weight entries reads them newest first', async () => {
+
+        (axios.get as Mock).mockImplementation(() => Promise.resolve({
+            data: { count: 0, next: null, previous: null, results: [] }
+        }));
+
+        await getWeights(testBodyWeightCategory);
+
+        expect(axios.get).toHaveBeenCalledWith(
+            expect.stringContaining('ordering=-date'),
             expect.anything()
         );
     });

@@ -12,6 +12,7 @@ const MIN_NOTE_LENGTH = 15;
 
 export const nameValidator = () => yup
     .string()
+    .trim()
     .min(MIN_CHAR_NAME, i18n.t("forms.minLength", { count: MIN_CHAR_NAME }))
     .max(MAX_CHAR_NAME, i18n.t("forms.maxLength", { count: MAX_CHAR_NAME }))
     .required(i18n.t("forms.fieldRequired"));
@@ -24,6 +25,7 @@ export const alternativeNameValidator = () => yup
         yup.object({
             id: yup.number().nullable(),
             alias: yup.string()
+                .trim()
                 .min(MIN_CHAR_NAME, i18n.t("forms.minLength", { count: MIN_CHAR_NAME }))
                 .max(MAX_CHAR_NAME, i18n.t("forms.maxLength", { count: MAX_CHAR_NAME }))
                 .required()
@@ -58,6 +60,7 @@ export const noteValidator = () => yup
     .of(
         yup
             .string()
+            .trim()
             .min(MIN_NOTE_LENGTH, i18n.t("forms.minLength", { count: MIN_NOTE_LENGTH }))
     );
 

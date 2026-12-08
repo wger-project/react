@@ -11,7 +11,9 @@ import {
     RuleRequirements,
     StepType
 } from "@/components/Routines/models/BaseConfig";
+import { localeNumber } from "@/core/forms/formUtils";
 import { ApiPath } from "@/core/lib/consts";
+import { formatNumberInput, parseNumberLocale } from "@/core/lib/numbers";
 import { TFunction } from "i18next";
 import * as yup from "yup";
 
@@ -60,8 +62,8 @@ export function progressionEntries(
             id: config.id,
             idMax: configMax === undefined ? null : configMax.id,
             iteration: iteration,
-            value: String(config.value),
-            valueMax: configMax === undefined ? '' : String(configMax.value),
+            value: formatNumberInput(config.value),
+            valueMax: configMax === undefined ? '' : formatNumberInput(configMax.value),
             operation: config.operation,
             operationMax: configMax === undefined ? OPERATION_REPLACE : config.operation,
             step: config.step,
@@ -81,7 +83,7 @@ export const progressionSchema = (t: TFunction) => yup.object({
             iteration: yup.number().required(),
 
             // Conditionally apply integer validation e.g. for sets
-            value: yup.number()
+            value: localeNumber()
                 .when('forceInteger', {
                     is: true,
                     then: schema => schema.integer(t('forms.enterInteger')).typeError(t('forms.enterNumber')),
@@ -90,7 +92,7 @@ export const progressionSchema = (t: TFunction) => yup.object({
 
             // only check that the max number is higher when replacing. In other cases allow the max
             // weight to e.g. increase less than the min weight
-            valueMax: yup.number().typeError(t('forms.enterNumber')).nullable()
+            valueMax: localeNumber().typeError(t('forms.enterNumber')).nullable()
                 .when('forceInteger', {
                     is: true,
                     then: schema => schema.integer(t('forms.enterInteger')).typeError(t('forms.enterNumber')),
@@ -117,20 +119,23 @@ export const progressionSchema = (t: TFunction) => yup.object({
                 const { createError } = this;
 
                 const data = entries as unknown as BaseConfigEntryForm[];
+                // yupSchema hands empty fields over as undefined, not ''
+                const isSet = (value: unknown) => value !== undefined && value !== null && value !== '';
 
                 for (let i = 0; i < data.length; i++) {
                     const entry = data[i];
 
                     if (entry.iteration > 1 && entry.operation !== OPERATION_REPLACE) {
                         let hasValuePreviousReplace = false;
-                        let hasMaxValuePreviousReplace = false;
+                        // Without a max value of its own the row needs no max to build on
+                        let hasMaxValuePreviousReplace = !isSet(entry.valueMax);
 
                         for (let j = 0; j < i; j++) {
-                            if (data[j].operation === OPERATION_REPLACE && data[j].value !== '' && data[j].edited) {
+                            if (data[j].operation === OPERATION_REPLACE && isSet(data[j].value) && data[j].edited) {
                                 hasValuePreviousReplace = true;
                             }
 
-                            if (data[j].operation === OPERATION_REPLACE && data[j].valueMax !== '' && data[j].edited) {
+                            if (data[j].operation === OPERATION_REPLACE && isSet(data[j].valueMax) && data[j].edited) {
                                 hasMaxValuePreviousReplace = true;
                             }
                         }
@@ -182,12 +187,12 @@ export function progressionPayload(
     // Remove empty entries
     const data = entries.filter(e => e.edited);
 
-    // The min and max configs share operation, repeat and requirements, only
-    // the value (and the step of a new max config) differ
+    // The min and max configs share operation, step, repeat and requirements,
+    // only the value differs
     const params = (entry: BaseConfigEntryForm, value: number | string, step: StepType): AddBaseConfigParams => ({
         // eslint-disable-next-line camelcase
         slot_entry: slotEntryId,
-        value: value as number,
+        value: typeof value === 'string' ? parseNumberLocale(value) : value,
         iteration: entry.iteration,
         operation: entry.operation,
         step: step,
@@ -197,7 +202,7 @@ export function progressionPayload(
 
     // Split between min and max values
     const editList: EditBaseConfigParams[] = data
-        .filter(data => data.id !== null)
+        .filter(data => data.id !== null && data.value !== '')
         .map(data => ({ id: data.id!, ...params(data, data.value, data.step) }));
     const addList: AddBaseConfigParams[] = data
         .filter(data => data.id === null && data.value !== '')
@@ -216,7 +221,7 @@ export function progressionPayload(
         .map(data => ({ id: data.idMax!, ...params(data, data.valueMax, data.step) }));
     const addListMax: AddBaseConfigParams[] = data
         .filter(data => data.idMax === null && data.valueMax !== '')
-        .map(data => params(data, data.valueMax, data.stepMax));
+        .map(data => params(data, data.valueMax, data.step));
     // Items to delete, also includes all where the value is empty
     const deleteListMax = configsMax.filter(c => iterationsToDelete.includes(c.iteration)).map(c => c.id);
     data.forEach(entry => {

@@ -33,7 +33,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from "react-i18next";
 import { NUTRI_SCORES, NutriScoreValue } from "@/types";
 import { SearchLanguageFilter } from "@/core/ui/Widgets/SearchLanguageFilter";
-import { LANGUAGE_SHORT_ENGLISH } from "@/core/lib/consts";
+import { DEBOUNCE_SEARCH, LANGUAGE_SHORT_ENGLISH } from "@/core/lib/consts";
 
 type IngredientAutocompleterProps = {
     callback: (ingredient: Ingredient | null) => void;
@@ -44,7 +44,6 @@ export const STORAGE_KEY_LANGUAGE_FILTER = "wger.ingredientSearch.languageFilter
 export const STORAGE_KEY_VEGAN = "wger.ingredientSearch.filterVegan";
 export const STORAGE_KEY_VEGETARIAN = "wger.ingredientSearch.filterVegetarian";
 export const STORAGE_KEY_NUTRISCORE_MAX = "wger.ingredientSearch.filterNutriscoreMax";
-export const SEARCH_DEBOUNCE_MS = 400;
 
 const NUTRISCORE_OFF_INDEX = 0;
 
@@ -145,7 +144,7 @@ export function IngredientAutocompleter({ callback, initialIngredient }: Ingredi
                         isVegetarian: filterVegetarian || undefined,
                         nutriscoreMax: nutriscoreMax ?? undefined,
                     }).then((res) => setOptions(res)),
-                SEARCH_DEBOUNCE_MS
+                DEBOUNCE_SEARCH
             ),
         [searchIngredient, i18n.language, languageFilter, filterVegan, filterVegetarian, nutriscoreMax]
     );

@@ -101,7 +101,6 @@
         "useGoalsHelpTextLong": "Toto vám umožňuje nastavit obecné cíle pro energii, bílkoviny, sacharidy nebo tuky pro váš plán. Upozorňujeme, že pokud si nastavíte podrobný plán jídel, budou tyto hodnoty mít přednost.",
         "planDeleteInfo": "Touto akcí odstraníte také všechny záznamy ve výživovém deníku",
         "mealDeleteInfo": "Záznamy ve výživovém deníku u tohoto jídla nebudou odstraněny a budou přesunuty pod „ostatní záznamy“",
-        "logThisMeal": "Zaznamenat jídlo do deníku tak jak je",
         "logThisMealItem": "Zaznamenat ingredienci do deníku tak jak je",
         "goalFiber": "Cíl vlákniny",
         "languageFilterCurrentOnly": "Pouze v aktuálním jazyce ({{lang}})",

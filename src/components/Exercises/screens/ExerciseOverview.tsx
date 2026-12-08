@@ -57,6 +57,15 @@ export const ExerciseOverviewList = () => {
     const isMobile = useMediaQuery('(max-width:600px)');
 
     const [page, setPage] = React.useState(1);
+
+    // A new filter starts on the first page, the one it had may be past its end
+    const filters = [selectedCategories, selectedEquipment, selectedMuscles];
+    const [pagedFilters, setPagedFilters] = useState(filters);
+    if (filters.some((filter, i) => filter !== pagedFilters[i])) {
+        setPagedFilters(filters);
+        setPage(1);
+    }
+
     const [showFilters, setShowFilters] = useState<boolean>(() => {
         return localStorage.getItem("wger.exerciseSearch.showFilters") !== "false";
     });

@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from "@testing-library/user-event";
@@ -16,12 +17,16 @@ import { getTestQueryClient } from "@/tests/queryClient";
 import { testProfileDataVerified } from "@/tests/userTestdata";
 import { testRepetitionUnits, testWeightUnits } from "@/tests/unitsTestData";
 import { testDayLegs } from "@/tests/workoutRoutinesTestData";
-import { DEBOUNCE_ROUTINE_FORMS } from "@/core/lib/consts";
 
 
 vi.mock("@/components/Routines/api/slotEntry");
 vi.mock("@/components/Routines/api/workoutUnits");
 vi.mock("@/components/User/api/profile");
+vi.mock(import('@/core/lib/consts'), async importOriginal => ({
+    ...await importOriginal(),
+    // the literal type of the real one is 500
+    DEBOUNCE_ROUTINE_FORMS: 5 as 500,
+}));
 
 let user: ReturnType<typeof userEvent.setup>;
 const mockEditSlotEntry = editSlotEntry as Mock;
@@ -83,14 +88,8 @@ describe('SlotEntryRepetitionUnitField', () => {
             </QueryClientProvider>
         );
 
-        await waitFor(() => {
-            expect(getRoutineRepUnits).toHaveBeenCalled();
-        });
-
-        await waitFor(async () => {
-            const dropdown = screen.getByRole('combobox', { name: 'unit' });
-            await user.click(dropdown);
-        });
+        // The field shows a spinner until the units are in
+        await user.click(await screen.findByRole('combobox', { name: 'unit' }));
 
         const minutesOption = screen.getByRole('option', { name: 'Minutes' });
         await user.click(minutesOption);
@@ -120,15 +119,8 @@ describe('SlotEntryWeightUnitField', () => {
             </QueryClientProvider>
         );
 
-        await waitFor(() => {
-            expect(getRoutineWeightUnits).toHaveBeenCalled();
-            expect(getProfile).toHaveBeenCalled();
-        });
-
-        await waitFor(async () => {
-            const dropdown = screen.getByRole('combobox', { name: 'unit' });
-            await user.click(dropdown);
-        });
+        // The field shows a spinner until the units are in
+        await user.click(await screen.findByRole('combobox', { name: 'unit' }));
 
         const platesOption = screen.getByRole('option', { name: 'Plates' });
         await user.click(platesOption);
@@ -174,10 +166,10 @@ describe('SlotEntryRoundingField', () => {
         await waitFor(() => {
             expect(mockEditSlotEntry).toHaveBeenCalledWith(SlotEntry.clone(testSlotEntry, { weightRounding: 33 }));
             expect(mockEditProfile).not.toHaveBeenCalled();
-        }, { timeout: DEBOUNCE_ROUTINE_FORMS + 100 });
+        });
     });
 
-    test('correctly updates the weight rounding for the slot entry and the user profile', async () => {
+    test('with editProfile the weight rounding goes to the user profile, not the slot entry', async () => {
         // Arrange
         render(
             <QueryClientProvider client={getTestQueryClient()}>
@@ -202,7 +194,7 @@ describe('SlotEntryRoundingField', () => {
         await waitFor(() => {
             expect(mockEditProfile).toHaveBeenCalledWith({ "weightRounding": 34 });
             expect(mockEditSlotEntry).not.toHaveBeenCalled();
-        }, { timeout: DEBOUNCE_ROUTINE_FORMS + 100 });
+        });
     });
 
     test('correctly updates the reps rounding for the slot entry', async () => {
@@ -230,6 +222,28 @@ describe('SlotEntryRoundingField', () => {
         await waitFor(() => {
             expect(mockEditSlotEntry).toHaveBeenCalledWith(SlotEntry.clone(testSlotEntry, { repetitionRounding: 33 }));
             expect(mockEditProfile).not.toHaveBeenCalled();
-        }, { timeout: DEBOUNCE_ROUTINE_FORMS + 100 });
+        });
+    });
+
+    test.each([
+        { rounding: 'weight' as const, label: 'weight', key: 'weight_rounding' },
+        { rounding: 'reps' as const, label: 'routines.reps', key: 'repetition_rounding' },
+    ])('clearing the $rounding rounding removes it from the slot entry', async ({ rounding, label, key }) => {
+        render(
+            <QueryClientProvider client={getTestQueryClient()}>
+                <SlotEntryRoundingField
+                    editProfile={false}
+                    slotEntry={testSlotEntry}
+                    initialValue={1}
+                    rounding={rounding}
+                    routineId={1}
+                />
+            </QueryClientProvider>
+        );
+
+        await user.clear(screen.getByRole('textbox', { name: label }));
+
+        await waitFor(() => expect(mockEditSlotEntry).toHaveBeenCalled());
+        expect(mockEditSlotEntry.mock.calls[0][0].toJson()[key]).toBeNull();
     });
 });

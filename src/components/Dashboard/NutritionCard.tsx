@@ -2,6 +2,7 @@ import { LoadingPlaceholder } from "@/core/ui/LoadingWidget/LoadingWidget";
 import { FormQueryErrorsSnackbar } from "@/core/ui/Widgets/FormError";
 import { WgerModal } from "@/core/ui/Modals/WgerModal";
 import { EmptyCard } from "@/components/Dashboard/EmptyCard";
+import { ErrorCard } from "@/components/Dashboard/ErrorCard";
 import {
     Meal,
     MealItem,
@@ -45,6 +46,10 @@ export const NutritionCard = () => {
 
     if (planQuery.isLoading) {
         return <LoadingPlaceholder />;
+    }
+
+    if (planQuery.isError) {
+        return <ErrorCard title={t("nutritionalPlan")} error={planQuery.error} />;
     }
 
     // The data is null when the user has no plan and undefined when the query failed
@@ -122,8 +127,7 @@ const MealListItem = (props: { meal: Meal; planId: string }) => {
     };
 
     const handleAddDiaryEntry = (item: MealItem) => {
-        addDiaryEntryQuery.mutate(item.diaryEntry(props.planId));
-        setOpenSnackbar(true);
+        addDiaryEntryQuery.mutate(item.diaryEntry(props.planId), { onSuccess: () => setOpenSnackbar(true) });
     };
 
     const primaryHeader = props.meal.name ? props.meal.name : dateTimeToLocaleHHMM(props.meal.time);

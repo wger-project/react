@@ -1,8 +1,10 @@
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { getTestQueryClient } from "@/tests/queryClient";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { VariationSelect } from "@/components/Exercises/forms/VariationSelect";
-import { useExercisesQuery } from "@/components/Exercises/queries";
+import { getExercises } from "@/components/Exercises/api/exercise";
 import React from "react";
 import {
     testExerciseBenchPress,
@@ -13,10 +15,13 @@ import {
 } from "@/tests/exerciseTestdata";
 import type { Mock } from "vitest";
 
-vi.mock("@/components/Exercises/queries");
+vi.mock("@/components/Exercises/api/exercise");
 
-const mockedUseExercisesQuery = useExercisesQuery as Mock;
-const queryClient = new QueryClient();
+const mockedGetExercises = getExercises as Mock;
+let queryClient: QueryClient;
+beforeEach(() => {
+    queryClient = getTestQueryClient();
+});
 
 // Exercise.id / variationGroup are typed as nullable; the fixtures always set
 // them, so narrow once here for use as concrete prop values.
@@ -25,7 +30,8 @@ const CRUNCHES_ID = testExerciseCrunches.id as number;
 const SKULL_CRUSHER_GROUP = testExerciseSkullCrusher.variationGroup as string;
 
 
-function renderSelect(props: Partial<React.ComponentProps<typeof VariationSelect>> = {}) {
+/** Renders the select without waiting for the exercises */
+function renderSelectNow(props: Partial<React.ComponentProps<typeof VariationSelect>> = {}) {
     const defaults: React.ComponentProps<typeof VariationSelect> = {
         exerciseId: undefined,
         selectedVariationId: null,
@@ -42,29 +48,31 @@ function renderSelect(props: Partial<React.ComponentProps<typeof VariationSelect
     return merged;
 }
 
+/** Renders the select and waits until the exercises are listed */
+/** The switch in the list entry that shows the exercise */
+const switchOf = (name: string) => within(screen.getByText(name).closest('li')!).getByRole("switch");
+
+async function renderSelect(props: Partial<React.ComponentProps<typeof VariationSelect>> = {}) {
+    const merged = renderSelectNow(props);
+    await screen.findAllByRole("switch");
+    return merged;
+}
+
 
 describe("VariationSelect", () => {
     beforeEach(() => {
         // Default: query has succeeded with the full set of test exercises
-        mockedUseExercisesQuery.mockImplementation(() => ({
-            isLoading: false,
-            isSuccess: true,
-            data: [
-                testExerciseSquats,         // variationGroup: null
-                testExerciseBenchPress,     // variationGroup: 'a1b2c3d4-0001-...'
-                testExerciseCurls,          // same group as bench press
-                testExerciseCrunches,       // variationGroup: null
-                testExerciseSkullCrusher,   // own group: 'a1b2c3d4-0002-...'
-            ],
-        }));
+        mockedGetExercises.mockResolvedValue([
+            testExerciseSquats,         // variationGroup: null
+            testExerciseBenchPress,     // variationGroup: 'a1b2c3d4-0001-...'
+            testExerciseCurls,          // same group as bench press
+            testExerciseCrunches,       // variationGroup: null
+            testExerciseSkullCrusher,   // own group: 'a1b2c3d4-0002-...'
+        ]);
     });
 
-    afterEach(() => {
-        vi.clearAllMocks();
-    });
-
-    test("renders the search box and the list of exercises", () => {
-        renderSelect();
+    test("renders the search box and the list of exercises", async () => {
+        await renderSelect();
 
         expect(screen.getByRole("textbox", { name: /name/i })).toBeInTheDocument();
         expect(screen.getByText("exercises.filterVariations")).toBeInTheDocument();
@@ -79,14 +87,10 @@ describe("VariationSelect", () => {
         expect(screen.getByText("Skull crusher")).toBeInTheDocument();
     });
 
-    test("shows the loading placeholder while the query is loading", () => {
-        mockedUseExercisesQuery.mockImplementation(() => ({
-            isLoading: true,
-            isSuccess: false,
-            data: undefined,
-        }));
+    test("shows the loading placeholder while the query is loading", async () => {
+        mockedGetExercises.mockReturnValue(new Promise(() => undefined));
 
-        renderSelect();
+        renderSelectNow();
 
         expect(screen.queryByText("Squats")).not.toBeInTheDocument();
         // The loading placeholder uses CircularProgress, which renders role="progressbar"
@@ -95,7 +99,7 @@ describe("VariationSelect", () => {
 
     test("filters exercises by the search term (case-insensitive)", async () => {
         const user = userEvent.setup();
-        renderSelect();
+        await renderSelect();
         const input = screen.getByRole("textbox", { name: /name/i });
 
         await user.type(input, "squat");
@@ -109,7 +113,7 @@ describe("VariationSelect", () => {
 
     test("filters exercises by alias (case-insensitive)", async () => {
         const user = userEvent.setup();
-        renderSelect();
+        await renderSelect();
         const input = screen.getByRole("textbox", { name: /name/i });
 
         // 'Beinverdicker' is an alias of the German translation of testExerciseSquats
@@ -124,7 +128,7 @@ describe("VariationSelect", () => {
 
     test("filters exercises by the name of a non-English translation", async () => {
         const user = userEvent.setup();
-        renderSelect();
+        await renderSelect();
         const input = screen.getByRole("textbox", { name: /name/i });
 
         // 'Kniebeuge' is the German translation of testExerciseSquats
@@ -135,9 +139,9 @@ describe("VariationSelect", () => {
         expect(screen.queryByText("Benchpress")).not.toBeInTheDocument();
     });
 
-    test("hides the current exercise (exerciseId prop) from the standalone list", () => {
+    test("hides the current exercise (exerciseId prop) from the standalone list", async () => {
         // Squats has id 345 and no variation group, so passing its id should hide it
-        renderSelect({ exerciseId: SQUATS_ID });
+        await renderSelect({ exerciseId: SQUATS_ID });
 
         expect(screen.queryByText("Squats")).not.toBeInTheDocument();
         expect(screen.getByText("Crunches")).toBeInTheDocument();
@@ -148,7 +152,7 @@ describe("VariationSelect", () => {
         const user = userEvent.setup();
         const onChangeVariationId = vi.fn();
         const onChangeNewVariationExerciseId = vi.fn();
-        renderSelect({ onChangeVariationId, onChangeNewVariationExerciseId });
+        await renderSelect({ onChangeVariationId, onChangeNewVariationExerciseId });
 
         await user.click(screen.getByText("Skull crusher"));
 
@@ -159,7 +163,7 @@ describe("VariationSelect", () => {
     test("clicking on the currently selected group emits null (deselect)", async () => {
         const user = userEvent.setup();
         const onChangeVariationId = vi.fn();
-        renderSelect({
+        await renderSelect({
             selectedVariationId: SKULL_CRUSHER_GROUP,
             onChangeVariationId,
         });
@@ -173,7 +177,7 @@ describe("VariationSelect", () => {
         const user = userEvent.setup();
         const onChangeVariationId = vi.fn();
         const onChangeNewVariationExerciseId = vi.fn();
-        renderSelect({ onChangeVariationId, onChangeNewVariationExerciseId });
+        await renderSelect({ onChangeVariationId, onChangeNewVariationExerciseId });
 
         await user.click(screen.getByText("Crunches"));
 
@@ -189,7 +193,7 @@ describe("VariationSelect", () => {
         const user = userEvent.setup();
         const onChangeVariationId = vi.fn();
         const onChangeNewVariationExerciseId = vi.fn();
-        renderSelect({
+        await renderSelect({
             selectedNewVariationExerciseId: CRUNCHES_ID,
             onChangeVariationId,
             onChangeNewVariationExerciseId,
@@ -201,20 +205,18 @@ describe("VariationSelect", () => {
         expect(onChangeNewVariationExerciseId).not.toHaveBeenCalled();
     });
 
-    test("the currently selected variation group is rendered as checked", () => {
-        renderSelect({ selectedVariationId: SKULL_CRUSHER_GROUP });
+    test("the currently selected variation group is rendered as checked", async () => {
+        await renderSelect({ selectedVariationId: SKULL_CRUSHER_GROUP });
 
         // MUI Switch uses role="switch"
-        const switches = screen.getAllByRole("switch");
-        const checkedSwitches = switches.filter(s => (s as HTMLInputElement).checked);
-        expect(checkedSwitches).toHaveLength(1);
+        const checkedSwitches = screen.getAllByRole("switch").filter(s => (s as HTMLInputElement).checked);
+        expect(checkedSwitches).toEqual([switchOf("Skull crusher")]);
     });
 
-    test("the currently selected standalone exercise is rendered as checked", () => {
-        renderSelect({ selectedNewVariationExerciseId: CRUNCHES_ID });
+    test("the currently selected standalone exercise is rendered as checked", async () => {
+        await renderSelect({ selectedNewVariationExerciseId: CRUNCHES_ID });
 
-        const switches = screen.getAllByRole("switch");
-        const checkedSwitches = switches.filter(s => (s as HTMLInputElement).checked);
-        expect(checkedSwitches).toHaveLength(1);
+        const checkedSwitches = screen.getAllByRole("switch").filter(s => (s as HTMLInputElement).checked);
+        expect(checkedSwitches).toEqual([switchOf("Crunches")]);
     });
 });

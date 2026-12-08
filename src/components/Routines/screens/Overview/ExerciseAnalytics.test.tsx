@@ -1,3 +1,4 @@
+import { beforeEach, expect, test, vi } from 'vitest';
 import { Exercise } from '@/components/Exercises';
 import { getLanguages } from "@/components/Exercises/api/language";
 import { getRoutinesShallow } from "@/components/Routines/api/routine";
@@ -23,7 +24,6 @@ const renderPage = () => render(<MemoryRouter>
 </MemoryRouter>);
 
 beforeEach(() => {
-    vi.clearAllMocks();
     window.localStorage.removeItem('wgerAnalyticsRange');
     vi.mocked(getLanguages).mockResolvedValue(testLanguages);
     vi.mocked(getWorkoutLogs).mockResolvedValue([

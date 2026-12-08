@@ -1,27 +1,36 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { calculationType } from "@/components/Measurements/models/Calculation";
 import { MeasurementCategory } from "@/components/Measurements/models/Category";
 import { CalculationParams } from "@/components/Measurements/widgets/CalculationParams";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from '@testing-library/react';
+import { QueryClientProvider } from "@tanstack/react-query";
+import { getTestQueryClient } from "@/tests/queryClient";
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from "@testing-library/user-event";
 import React from 'react';
+import { getExercise } from "@/components/Exercises/api/exercise";
+import { getLanguages } from "@/components/Exercises/api/language";
+import { searchExerciseTranslations } from "@/components/Exercises/api/exerciseTranslation";
+import { testExerciseBenchPress, testExerciseSquats, testLanguages } from "@/tests/exerciseTestdata";
+import { searchResponse } from "@/tests/exercises/searchResponse";
+import type { Mock } from 'vitest';
 
-vi.mock("@/components/Exercises", async (importOriginal) => ({
-    ...await importOriginal<typeof import("@/components/Exercises")>(),
-    useLanguageQuery: vi.fn(() => ({ isSuccess: true, data: [] })),
-    useExercisesDetailQueries: vi.fn((ids: number[]) => ids.map(id => ({
-        data: { id: id, getTranslation: () => ({ name: `Exercise ${id}` }) },
-    }))),
-    usePrimeExercise: vi.fn(() => vi.fn()),
+vi.mock("@/components/Exercises/api/exercise");
+vi.mock("@/components/Exercises/api/exerciseTranslation");
+vi.mock("@/components/Exercises/api/language");
+vi.mock(import('@/core/lib/consts'), async importOriginal => ({
+    ...await importOriginal(),
+    // the literal type of the real one is 400
+    DEBOUNCE_SEARCH: 5 as 400,
 }));
-// The autocompleter reads the language list from the module directly
-vi.mock("@/components/Exercises/queries", async (importOriginal) => ({
-    ...await importOriginal<typeof import("@/components/Exercises/queries")>(),
-    useLanguageQuery: vi.fn(() => ({ isSuccess: true, data: [] })),
-}));
+
+beforeEach(() => {
+    (getExercise as Mock).mockResolvedValue(testExerciseSquats);
+    (getLanguages as Mock).mockResolvedValue(testLanguages);
+});
 
 const WHTR = calculationType('WHTR')!;
 const ONE_REP_MAX = calculationType('ONE_REP_MAX')!;
+const ONE_RM_TOTAL = calculationType('ONE_RM_TOTAL')!;
 
 const category = (id: string, name: string, unit: string) =>
     new MeasurementCategory(id, name, unit);
@@ -32,7 +41,7 @@ const renderParams = (props: {
     params?: Record<string, unknown>,
     onChange?: (params: Record<string, unknown>) => void,
 }) => render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={getTestQueryClient()}>
         <CalculationParams
             type={props.type ?? WHTR}
             params={props.params ?? {}}
@@ -114,5 +123,86 @@ describe('The parameters of a calculation', () => {
         await user.clear(screen.getByLabelText('measurements.calculations.params.max_reps'));
 
         expect(onChange).toHaveBeenCalledWith({ exercise_id: 1 });
+    });
+
+    describe('the exercises a total reads', () => {
+
+        beforeEach(() => {
+            (getExercise as Mock).mockImplementation(async (id: number) =>
+                [testExerciseSquats, testExerciseBenchPress].find(exercise => exercise.id === id));
+            (searchExerciseTranslations as Mock).mockResolvedValue(searchResponse);
+        });
+
+        /** Searches the autocompleter and picks its first result, searchResponse[0] */
+        const pickFirstResult = async (user: ReturnType<typeof userEvent.setup>) => {
+            const input = within(screen.getByTestId('autocomplete')).getByRole('combobox');
+            await user.type(input, 'Cru');
+            await screen.findByText(searchResponse[0].getTranslation().name);
+            await user.keyboard('{ArrowDown}{Enter}');
+        };
+
+        test('a picked exercise is added to the ones already there', async () => {
+            const user = userEvent.setup();
+            const onChange = vi.fn();
+            renderParams({
+                type: ONE_RM_TOTAL,
+                params: { exercise_ids: [testExerciseSquats.id], max_reps: 5 },
+                onChange: onChange,
+            });
+
+            await pickFirstResult(user);
+
+            expect(onChange).toHaveBeenCalledWith({
+                exercise_ids: [testExerciseSquats.id, searchResponse[0].id],
+                max_reps: 5,
+            });
+        });
+
+        test('an exercise that is already there is not added twice', async () => {
+            const user = userEvent.setup();
+            const onChange = vi.fn();
+            renderParams({
+                type: ONE_RM_TOTAL,
+                params: { exercise_ids: [searchResponse[0].id] },
+                onChange: onChange,
+            });
+
+            await pickFirstResult(user);
+            // The autocompleter shows what was picked, so the pick went through
+            await waitFor(() => expect(within(screen.getByTestId('autocomplete')).getByRole('combobox'))
+                .toHaveValue(searchResponse[0].getTranslation().name));
+
+            expect(onChange).not.toHaveBeenCalled();
+        });
+
+        test('deleting a chip removes only that exercise', async () => {
+            const user = userEvent.setup();
+            const onChange = vi.fn();
+            renderParams({
+                type: ONE_RM_TOTAL,
+                params: { exercise_ids: [testExerciseSquats.id, testExerciseBenchPress.id], max_reps: 5 },
+                onChange: onChange,
+            });
+
+            const chip = await screen.findByRole('button', { name: 'Squats' });
+            await user.click(within(chip).getByTestId('CancelIcon'));
+
+            expect(onChange).toHaveBeenCalledWith({ exercise_ids: [testExerciseBenchPress.id], max_reps: 5 });
+        });
+
+        test('deleting the chip of a single exercise empties the parameter', async () => {
+            const user = userEvent.setup();
+            const onChange = vi.fn();
+            renderParams({
+                type: ONE_REP_MAX,
+                params: { exercise_id: testExerciseSquats.id, max_reps: 5 },
+                onChange: onChange,
+            });
+
+            const chip = await screen.findByRole('button', { name: 'Squats' });
+            await user.click(within(chip).getByTestId('CancelIcon'));
+
+            expect(onChange).toHaveBeenCalledWith({ exercise_id: null, max_reps: 5 });
+        });
     });
 });

@@ -1,45 +1,45 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { getTestQueryClient, queriesSettled } from "@/tests/queryClient";
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from "@testing-library/user-event";
 import {
-    useAddMeasurementCategoryQuery,
-    useEditMeasurementCategoryQuery,
-    useCategoryEntryFlagsQuery
-} from "@/components/Measurements/queries";
-import { useProfileQuery } from "@/components/User";
+    addMeasurementCategory,
+    editMeasurementCategory,
+    getCategoryEntryFlags
+} from "@/components/Measurements/api/measurements";
+import { getProfile } from "@/components/User/api/profile";
+import { getExercise, getExercisesByUuids } from "@/components/Exercises/api/exercise";
+import { getLanguages } from "@/components/Exercises/api/language";
+import type { Exercise } from "@/components/Exercises";
 import { MeasurementCategory, TrendCharacter } from "@/components/Measurements/models/Category";
 import { CategoryForm } from "@/components/Measurements/widgets/CategoryForm";
 import React from 'react';
 import { TEST_MEASUREMENT_CATEGORY_1, TEST_MEASUREMENT_CATEGORY_2 } from "@/tests/measurementsTestData";
+import { testLanguages } from "@/tests/exerciseTestdata";
+import { testProfileDataVerified } from "@/tests/userTestdata";
 import type { Mock } from 'vitest';
 
 vi.mock("@/components/Measurements/api/bodyWeight");
+vi.mock("@/components/Measurements/api/measurements");
+vi.mock("@/components/User/api/profile");
+// The parameter block reads exercises and the language list
+vi.mock("@/components/Exercises/api/exercise");
+vi.mock("@/components/Exercises/api/language");
 
-vi.mock("@/components/Measurements/queries");
-vi.mock("@/components/User");
-// The parameter block reads exercises; without this the suite would hit the
-// network for the language list and for every exercise a chip names
-vi.mock("@/components/Exercises", async (importOriginal) => ({
-    ...await importOriginal<typeof import("@/components/Exercises")>(),
-    useLanguageQuery: vi.fn(() => ({ isSuccess: true, data: [] })),
-    useExercisesDetailQueries: vi.fn((ids: number[]) => {
-        const names: Record<number, string> = { 73: 'Bench press', 615: 'Squats', 184: 'Deadlifts' };
-        return ids.map(id => ({
-            data: { id: id, getTranslation: () => ({ name: names[id] ?? `Exercise ${id}` }) },
-        }));
-    }),
-    usePrimeExercise: vi.fn(() => vi.fn()),
-    useFetchExercisesByUuidsQuery: vi.fn(() => async () => [
-        { id: 73, getTranslation: () => ({ name: 'Bench press' }) },
-        { id: 615, getTranslation: () => ({ name: 'Squats' }) },
-        { id: 184, getTranslation: () => ({ name: 'Deadlifts' }) },
-    ]),
-}));
-// The autocompleter reads the language list from the module directly
-vi.mock("@/components/Exercises/queries", async (importOriginal) => ({
-    ...await importOriginal<typeof import("@/components/Exercises/queries")>(),
-    useLanguageQuery: vi.fn(() => ({ isSuccess: true, data: [] })),
-}));
+let queryClient: QueryClient;
+
+/** Waits until the form has read the categories, before asserting what it does not offer */
+const categoriesRead = async () => {
+    await waitFor(() => expect(getCategoryEntryFlags).toHaveBeenCalled());
+    await queriesSettled(queryClient);
+};
+
+const EXERCISE_NAMES: Record<number, string> = { 73: 'Bench press', 615: 'Squats', 184: 'Deadlifts' };
+
+/** Just what the calculation parameters read of an exercise */
+const exerciseNamed = (id: number) =>
+    ({ id: id, getTranslation: () => ({ name: EXERCISE_NAMES[id] ?? `Exercise ${id}` }) }) as unknown as Exercise;
 
 // an entry-free category, eligible as a group parent
 const TEST_GROUP_CATEGORY = new MeasurementCategory(
@@ -68,29 +68,24 @@ const groupWithComponent = (childId: string): MeasurementCategory => {
 };
 
 describe("Test the CategoryForm component", () => {
-    const queryClient = new QueryClient();
-    let mutate = vi.fn();
+    // The server write, whether the form adds or edits
+    let saveCategory = vi.fn();
 
     beforeEach(() => {
-        mutate = vi.fn();
-
-        (useEditMeasurementCategoryQuery as Mock).mockImplementation(() => ({
-            mutate: mutate
-        }));
-        (useAddMeasurementCategoryQuery as Mock).mockImplementation(() => ({
-            mutate: mutate
-        }));
+        queryClient = getTestQueryClient();
+        saveCategory = vi.fn(async (category: MeasurementCategory) => category);
+        (addMeasurementCategory as Mock).mockImplementation((category: MeasurementCategory) => saveCategory(category));
+        (editMeasurementCategory as Mock).mockImplementation((category: MeasurementCategory) => saveCategory(category));
         // the two measurement categories hold entries, the group is free
-        (useCategoryEntryFlagsQuery as Mock).mockImplementation(() => ({
-            data: [
-                { category: TEST_MEASUREMENT_CATEGORY_1, hasEntries: true },
-                { category: TEST_MEASUREMENT_CATEGORY_2, hasEntries: true },
-                { category: TEST_GROUP_CATEGORY, hasEntries: false },
-            ]
-        }));
-        (useProfileQuery as Mock).mockImplementation(() => ({
-            data: { height: 180 }
-        }));
+        (getCategoryEntryFlags as Mock).mockResolvedValue([
+            { category: TEST_MEASUREMENT_CATEGORY_1, hasEntries: true },
+            { category: TEST_MEASUREMENT_CATEGORY_2, hasEntries: true },
+            { category: TEST_GROUP_CATEGORY, hasEntries: false },
+        ]);
+        (getProfile as Mock).mockResolvedValue(testProfileDataVerified);
+        (getExercise as Mock).mockImplementation(async (id: number) => exerciseNamed(id));
+        (getExercisesByUuids as Mock).mockResolvedValue([73, 615, 184].map(exerciseNamed));
+        (getLanguages as Mock).mockResolvedValue(testLanguages);
     });
 
     test('Passing an existing entry renders its values in the form', () => {
@@ -130,10 +125,10 @@ describe("Test the CategoryForm component", () => {
 
         // Assert
         await user.click(submitButton);
-        expect(mutate).toHaveBeenCalledWith(MeasurementCategory.clone(
+        await waitFor(() => expect(saveCategory).toHaveBeenCalledWith(MeasurementCategory.clone(
             TEST_MEASUREMENT_CATEGORY_2,
             { name: "a better name", unit: 'K/m2' }
-        ), expect.anything());
+        )));
     });
 
     test('Creating a new category', async () => {
@@ -154,22 +149,31 @@ describe("Test the CategoryForm component", () => {
 
         // Assert
         await user.click(submitButton);
-        expect(mutate).toHaveBeenCalledWith(new MeasurementCategory(null, 'calves', 'cm'), expect.anything());
+        await waitFor(() => expect(saveCategory).toHaveBeenCalledWith(new MeasurementCategory(null, 'calves', 'cm')));
     });
 
-    test('The metric type is not offered', () => {
+    test('Editing a typed category keeps its metric type', async () => {
         // It is picked when the category is created and immutable from then
-        // on, the server refuses a change
+        // on, the server refuses a change, so the form offers no field for it
+        const user = userEvent.setup();
+        const typed = MeasurementCategory.clone(TEST_MEASUREMENT_CATEGORY_1, {
+            metricType: 'heart_rate',
+        });
 
         // Act
         render(
             <QueryClientProvider client={queryClient}>
-                <CategoryForm />
+                <CategoryForm category={typed} />
             </QueryClientProvider>
         );
+        await user.click(screen.getByRole('combobox', { name: 'measurements.chartType' }));
+        await user.click(screen.getByRole('option', { name: 'measurements.chartTypes.heatmap' }));
+        await user.click(screen.getByRole('button', { name: 'submit' }));
 
         // Assert
         expect(screen.queryByRole('combobox', { name: 'measurements.metricType' })).toBeNull();
+        await waitFor(() => expect(saveCategory).toHaveBeenCalledTimes(1));
+        expect(saveCategory.mock.calls[0][0]).toMatchObject({ metricType: 'heart_rate', chartType: 'heatmap' });
     });
 
     test('A typed category has neither a name nor a unit field', () => {
@@ -204,23 +208,23 @@ describe("Test the CategoryForm component", () => {
         await user.type(await screen.findByLabelText('name'), 'Something');
         await user.type(await screen.findByLabelText('unit'), 'mmHg');
 
-        await user.click(screen.getByRole('combobox', { name: 'measurements.partOfGroup' }));
+        await user.click(await screen.findByRole('combobox', { name: 'measurements.partOfGroup' }));
         await user.click(screen.getByRole('option', { name: 'Blood pressure' }));
 
         await user.click(screen.getByRole('button', { name: 'submit' }));
 
         // Assert
-        expect(mutate).toHaveBeenCalledWith(new MeasurementCategory(
+        await waitFor(() => expect(saveCategory).toHaveBeenCalledWith(new MeasurementCategory(
             null,
             'Something',
             'mmHg',
             'custom',
             false,
             TEST_GROUP_CATEGORY.id,
-        ), expect.anything());
+        )));
     });
 
-    test('A typed category cannot be put into a group', () => {
+    test('A typed category cannot be put into a group', async () => {
         // Arrange
         const typed = MeasurementCategory.clone(TEST_MEASUREMENT_CATEGORY_1, {
             metricType: 'steps',
@@ -233,18 +237,17 @@ describe("Test the CategoryForm component", () => {
             </QueryClientProvider>
         );
 
+        await categoriesRead();
         // Assert - the group selector is gone, a typed category stays top-level
         expect(screen.queryByRole('combobox', { name: 'measurements.partOfGroup' })).toBeNull();
     });
 
     test('A group is not offered as a parent, it only holds its own components', async () => {
         // Arrange
-        (useCategoryEntryFlagsQuery as Mock).mockImplementation(() => ({
-            data: [{
+        (getCategoryEntryFlags as Mock).mockResolvedValue([{
                 category: MeasurementCategory.clone(TEST_GROUP_CATEGORY, { metricType: 'blood_pressure' }),
                 hasEntries: false,
-            }]
-        }));
+            }]);
 
         // Act
         render(
@@ -253,6 +256,7 @@ describe("Test the CategoryForm component", () => {
             </QueryClientProvider>
         );
 
+        await categoriesRead();
         // Assert - no eligible parent left, so the selector is not rendered
         expect(screen.queryByRole('combobox', { name: 'measurements.partOfGroup' })).toBeNull();
     });
@@ -267,7 +271,7 @@ describe("Test the CategoryForm component", () => {
                 <CategoryForm />
             </QueryClientProvider>
         );
-        await user.click(screen.getByRole('combobox', { name: 'measurements.partOfGroup' }));
+        await user.click(await screen.findByRole('combobox', { name: 'measurements.partOfGroup' }));
 
         // Assert - the categories with entries are not eligible
         expect(screen.getByRole('option', { name: 'Blood pressure' })).toBeInTheDocument();
@@ -275,7 +279,7 @@ describe("Test the CategoryForm component", () => {
         expect(screen.queryByRole('option', { name: 'Body fat' })).toBeNull();
     });
 
-    test('The group dropdown is hidden for a category with children', () => {
+    test('The group dropdown is hidden for a category with children', async () => {
         // Arrange: an eligible parent exists, so the dropdown is only absent
         // because the edited category is a group itself
         const group = groupWithComponent('cccccccc-cccc-cccc-cccc-000000000043');
@@ -284,12 +288,10 @@ describe("Test the CategoryForm component", () => {
             'Waist',
             'cm',
         );
-        (useCategoryEntryFlagsQuery as Mock).mockImplementation(() => ({
-            data: [
+        (getCategoryEntryFlags as Mock).mockResolvedValue([
                 { category: group, hasEntries: false },
                 { category: candidate, hasEntries: false },
-            ]
-        }));
+            ]);
 
         // Act
         render(
@@ -297,6 +299,7 @@ describe("Test the CategoryForm component", () => {
                 <CategoryForm category={group} />
             </QueryClientProvider>
         );
+        await categoriesRead();
 
         // Assert
         expect(screen.queryByRole('combobox', { name: 'measurements.partOfGroup' })).toBeNull();
@@ -304,14 +307,12 @@ describe("Test the CategoryForm component", () => {
 
     test('A rejected write keeps the form open and is shown', async () => {
 
-        // Arrange: the mutation reports the failure, as react-query does
+        // Arrange: the server refuses the write
         const user = userEvent.setup();
         const closeFn = vi.fn();
-        (useAddMeasurementCategoryQuery as Mock).mockImplementation(() => ({
-            mutate: mutate,
-            isError: true,
-            error: { message: 'Request failed', response: { data: { name: ['Already exists'] } } },
-        }));
+        saveCategory.mockRejectedValue(
+            { message: 'Request failed', response: { data: { name: ['Already exists'] } } },
+        );
 
         // Act
         render(
@@ -325,18 +326,67 @@ describe("Test the CategoryForm component", () => {
 
         // Assert: the form only closes from the success callback, which a
         // failed mutation never runs
+        expect(await screen.findByText('name: Already exists')).toBeInTheDocument();
         expect(closeFn).not.toHaveBeenCalled();
-        expect(screen.getByText('name: Already exists')).toBeInTheDocument();
     });
 
-    test('A category with children gets no chart type picker', () => {
+    test('A rejected edit keeps the form open and is shown', async () => {
+
+        // Arrange
+        const user = userEvent.setup();
+        const closeFn = vi.fn();
+        saveCategory.mockRejectedValue(
+            { message: 'Request failed', response: { data: { unit: ['Too long'] } } },
+        );
+        render(
+            <QueryClientProvider client={queryClient}>
+                <CategoryForm category={TEST_MEASUREMENT_CATEGORY_1} closeFn={closeFn} />
+            </QueryClientProvider>
+        );
+
+        // Act
+        await user.click(screen.getByRole('button', { name: 'submit' }));
+
+        // Assert
+        expect(await screen.findByText('unit: Too long')).toBeInTheDocument();
+        expect(screen.getByText('Request failed')).toBeInTheDocument();
+        expect(closeFn).not.toHaveBeenCalled();
+    });
+
+    test.each([
+        { name: 'new category', category: undefined, api: addMeasurementCategory },
+        { name: 'edit', category: TEST_MEASUREMENT_CATEGORY_1, api: editMeasurementCategory },
+    ])('A saved $name closes the form', async ({ category, api }) => {
+
+        // Arrange
+        const user = userEvent.setup();
+        const closeFn = vi.fn();
+        render(
+            <QueryClientProvider client={queryClient}>
+                <CategoryForm category={category} closeFn={closeFn} />
+            </QueryClientProvider>
+        );
+        const nameInput = await screen.findByLabelText('name');
+        await user.clear(nameInput);
+        await user.type(nameInput, 'calves');
+        const unitInput = screen.getByLabelText('unit');
+        await user.clear(unitInput);
+        await user.type(unitInput, 'cm');
+
+        // Act
+        await user.click(screen.getByRole('button', { name: 'submit' }));
+
+        // Assert
+        await waitFor(() => expect(closeFn).toHaveBeenCalledTimes(1));
+        expect(api).toHaveBeenCalledTimes(1);
+    });
+
+    test('A category with children gets no chart type picker', async () => {
 
         // Arrange: its chart follows from what its components are to each
         // other, which is what groupChart decides; a pick would have no effect
         const group = groupWithComponent('cccccccc-cccc-cccc-cccc-000000000044');
-        (useCategoryEntryFlagsQuery as Mock).mockImplementation(() => ({
-            data: [{ category: group, hasEntries: false }]
-        }));
+        (getCategoryEntryFlags as Mock).mockResolvedValue([{ category: group, hasEntries: false }]);
 
         // Act
         render(
@@ -344,6 +394,8 @@ describe("Test the CategoryForm component", () => {
                 <CategoryForm category={group} />
             </QueryClientProvider>
         );
+
+        await categoriesRead();
 
         // Assert
         expect(screen.queryByRole('combobox', { name: 'measurements.chartType' })).toBeNull();
@@ -436,7 +488,8 @@ describe("Test the CategoryForm component", () => {
         await user.click(screen.getByRole('button', { name: 'submit' }));
 
         // Assert
-        expect(mutate.mock.calls[0][0].chartConfig)
+        await waitFor(() => expect(saveCategory).toHaveBeenCalled());
+        expect(saveCategory.mock.calls[0][0].chartConfig)
             .toEqual({ goal_line: 75, trend: 'reactive' });
     });
 
@@ -458,7 +511,8 @@ describe("Test the CategoryForm component", () => {
         await user.click(screen.getByRole('button', { name: 'submit' }));
 
         // Assert
-        expect(mutate.mock.calls[0][0].chartConfig)
+        await waitFor(() => expect(saveCategory).toHaveBeenCalled());
+        expect(saveCategory.mock.calls[0][0].chartConfig)
             .toEqual({ trend: 'none', average_window: 'none' });
     });
 
@@ -481,7 +535,8 @@ describe("Test the CategoryForm component", () => {
         await user.click(screen.getByRole('button', { name: 'submit' }));
 
         // Assert
-        expect(mutate.mock.calls[0][0].chartConfig).toEqual({ trend: 'glacial' });
+        await waitFor(() => expect(saveCategory).toHaveBeenCalled());
+        expect(saveCategory.mock.calls[0][0].chartConfig).toEqual({ trend: 'glacial' });
     });
 
     test('An untouched category keeps its empty configuration', async () => {
@@ -497,7 +552,8 @@ describe("Test the CategoryForm component", () => {
         await user.click(screen.getByRole('button', { name: 'submit' }));
 
         // Assert
-        expect(mutate.mock.calls[0][0].chartConfig).toEqual({});
+        await waitFor(() => expect(saveCategory).toHaveBeenCalled());
+        expect(saveCategory.mock.calls[0][0].chartConfig).toEqual({});
     });
 
     test('The name field error state follows validity, not just touched', async () => {
@@ -562,9 +618,9 @@ describe("Test the CategoryForm component", () => {
         await user.click(screen.getByRole('button', { name: 'submit' }));
 
         // Assert
-        await waitFor(() => expect(mutate).toHaveBeenCalled());
-        expect(mutate.mock.calls[0][0].dynamicType).toBe('BMI');
-        expect(mutate.mock.calls[0][0].dynamicParams).toStrictEqual({});
+        await waitFor(() => expect(saveCategory).toHaveBeenCalled());
+        expect(saveCategory.mock.calls[0][0].dynamicType).toBe('BMI');
+        expect(saveCategory.mock.calls[0][0].dynamicParams).toStrictEqual({});
     });
 
     test('A category the user fills in themselves is not offered a calculation', async () => {
@@ -606,9 +662,9 @@ describe("Test the CategoryForm component", () => {
             .not.toBeInTheDocument();
 
         await user.click(screen.getByRole('button', { name: 'submit' }));
-        await waitFor(() => expect(mutate).toHaveBeenCalled());
-        expect(mutate.mock.calls[0][0].dynamicType).toBe('FFMI');
-        expect(mutate.mock.calls[0][0].dynamicParams).toStrictEqual({ category_id: 'c-body-fat' });
+        await waitFor(() => expect(saveCategory).toHaveBeenCalled());
+        expect(saveCategory.mock.calls[0][0].dynamicType).toBe('FFMI');
+        expect(saveCategory.mock.calls[0][0].dynamicParams).toStrictEqual({ category_id: 'c-body-fat' });
     });
 
     test('A calculation without a unit is accepted, a hand-kept category still needs one', async () => {
@@ -626,7 +682,7 @@ describe("Test the CategoryForm component", () => {
         await user.click(screen.getByRole('button', { name: 'submit' }));
         await waitFor(() =>
             expect(screen.getByLabelText('unit')).toHaveAttribute('aria-invalid', 'true'));
-        expect(mutate).not.toHaveBeenCalled();
+        expect(saveCategory).not.toHaveBeenCalled();
 
         // Act: the ratio is a bare number, so it may go without one
         await user.click(screen.getByRole('button', { name: 'measurements.calculations.sourceCalculated' }));
@@ -634,8 +690,8 @@ describe("Test the CategoryForm component", () => {
         await user.click(screen.getByRole('button', { name: 'submit' }));
 
         // Assert
-        await waitFor(() => expect(mutate).toHaveBeenCalled());
-        expect(mutate.mock.calls[0][0].unit).toBe('');
+        await waitFor(() => expect(saveCategory).toHaveBeenCalled());
+        expect(saveCategory.mock.calls[0][0].unit).toBe('');
     });
 
     test('An existing calculated category keeps its calculation', async () => {
@@ -705,8 +761,8 @@ describe("Test the CategoryForm component", () => {
         expect(screen.getByText('Deadlifts')).toBeInTheDocument();
 
         await user.click(screen.getByRole('button', { name: 'submit' }));
-        await waitFor(() => expect(mutate).toHaveBeenCalled());
-        expect(mutate.mock.calls[0][0].dynamicParams).toStrictEqual({
+        await waitFor(() => expect(saveCategory).toHaveBeenCalled());
+        expect(saveCategory.mock.calls[0][0].dynamicParams).toStrictEqual({
             exercise_ids: [73, 615, 184],
             max_reps: 5,
             window_days: 30,
@@ -717,7 +773,7 @@ describe("Test the CategoryForm component", () => {
 
         // Arrange
         const user = userEvent.setup();
-        (useCategoryEntryFlagsQuery as Mock).mockImplementation(() => ({ data: [] }));
+        (getCategoryEntryFlags as Mock).mockResolvedValue([]);
 
         render(
             <QueryClientProvider client={queryClient}>
@@ -743,7 +799,7 @@ describe("Test the CategoryForm component", () => {
         await user.click(screen.getByRole('button', { name: 'submit' }));
         expect(await screen.findByText('measurements.calculations.paramsIncomplete'))
             .toBeInTheDocument();
-        expect(mutate).not.toHaveBeenCalled();
+        expect(saveCategory).not.toHaveBeenCalled();
 
         // The complaint belongs to what is picked now, not to what was before
         await pick(/names.BMI/);
@@ -758,9 +814,7 @@ describe("Test the CategoryForm component", () => {
         const user = userEvent.setup();
         const bmi = MeasurementCategory.clone(TEST_GROUP_CATEGORY, { id: 'c-bmi', name: 'BMI' });
         bmi.dynamicType = 'BMI';
-        (useCategoryEntryFlagsQuery as Mock).mockImplementation(() => ({
-            data: [{ category: bmi, hasEntries: false }]
-        }));
+        (getCategoryEntryFlags as Mock).mockResolvedValue([{ category: bmi, hasEntries: false }]);
 
         render(
             <QueryClientProvider client={queryClient}>

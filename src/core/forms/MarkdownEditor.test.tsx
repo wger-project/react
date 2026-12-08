@@ -1,7 +1,8 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import userEvent from "@testing-library/user-event";
 import React from 'react';
 import { MarkdownEditor } from './MarkdownEditor';
-import '@testing-library/jest-dom';
 
 describe('MarkdownEditor', () => {
     const mockChange = vi.fn();
@@ -14,19 +15,20 @@ describe('MarkdownEditor', () => {
         expect(screen.getByDisplayValue('Test content')).toBeInTheDocument();
     });
 
-    it('calls onChange when typing', () => {
+    it('calls onChange when typing', async () => {
+        const user = userEvent.setup();
         render(<MarkdownEditor value="" onChange={mockChange} />);
-        const input = screen.getByRole('textbox');
-        fireEvent.change(input, { target: { value: 'New text' } });
-        expect(mockChange).toHaveBeenCalledWith('New text');
+        await user.type(screen.getByRole('textbox'), 'N');
+        expect(mockChange).toHaveBeenCalledWith('N');
     });
 
-    it('toggles to preview mode and renders basic formatting', () => {
+    it('toggles to preview mode and renders basic formatting', async () => {
+        const user = userEvent.setup();
         const markdown = "This is **bold** and *italic*";
         render(<MarkdownEditor value={markdown} onChange={mockChange} />);
 
         // Switch to Preview
-        fireEvent.click(screen.getByText('preview'));
+        await user.click(screen.getByText('preview'));
 
         // Check that bold and italic tags are rendered
         // Note: markdown-to-jsx might use <strong> or <b>, check your overrides.
@@ -38,12 +40,13 @@ describe('MarkdownEditor', () => {
         expect(italicElement.tagName).toBe('EM');
     });
 
-    it('blocks Heading tags (h1-h6) and renders them as plain text/paragraphs', () => {
+    it('blocks Heading tags (h1-h6) and renders them as plain text/paragraphs', async () => {
+        const user = userEvent.setup();
         // We provide a # Heading. 
         // Expected result: Text "Forbidden Heading" is visible, but NOT inside an <h1> tag.
         render(<MarkdownEditor value="# Forbidden Heading" onChange={mockChange} />);
 
-        fireEvent.click(screen.getByText('preview'));
+        await user.click(screen.getByText('preview'));
 
         // 1. The text should still be readable
         expect(screen.getByText('Forbidden Heading')).toBeInTheDocument();
@@ -53,11 +56,12 @@ describe('MarkdownEditor', () => {
         expect(heading).toBeNull();
     });
 
-    it('blocks Link tags (a) and renders plain text', () => {
+    it('blocks Link tags (a) and renders plain text', async () => {
+        const user = userEvent.setup();
         const markdown = "[Malicious Link](http://evil.com)";
         render(<MarkdownEditor value={markdown} onChange={mockChange} />);
 
-        fireEvent.click(screen.getByText('preview'));
+        await user.click(screen.getByText('preview'));
 
         // 1. The text anchor should be visible
         expect(screen.getByText('Malicious Link')).toBeInTheDocument();
@@ -71,11 +75,12 @@ describe('MarkdownEditor', () => {
         expect(textElement).not.toHaveAttribute('href');
     });
 
-    it('blocks Images', () => {
+    it('blocks Images', async () => {
+        const user = userEvent.setup();
         // Image syntax: ![alt text](url)
         render(<MarkdownEditor value="![Hidden Image](image.png)" onChange={mockChange} />);
 
-        fireEvent.click(screen.getByText('preview'));
+        await user.click(screen.getByText('preview'));
 
         // Ensure the image tag is not rendered
         const img = screen.queryByRole('img');
@@ -86,45 +91,49 @@ describe('MarkdownEditor', () => {
      * The markdown syntax is not the only way into the preview, the library also
      * parses raw HTML in the input.
      */
-    it('blocks raw HTML links', () => {
+    it('blocks raw HTML links', async () => {
+        const user = userEvent.setup();
         render(
             <MarkdownEditor value={'<a href="http://evil.com">Malicious Link</a>'} onChange={mockChange} />
         );
 
-        fireEvent.click(screen.getByText('preview'));
+        await user.click(screen.getByText('preview'));
 
         expect(screen.queryByRole('link')).toBeNull();
         expect(screen.getByText('Malicious Link')).not.toHaveAttribute('href');
     });
 
-    it('blocks raw HTML images and their event handlers', () => {
+    it('blocks raw HTML images and their event handlers', async () => {
+        const user = userEvent.setup();
         render(
             <MarkdownEditor value={'<img src="x" onerror="alert(1)" alt="boom" />'} onChange={mockChange} />
         );
 
-        fireEvent.click(screen.getByText('preview'));
+        await user.click(screen.getByText('preview'));
 
         expect(screen.queryByRole('img')).toBeNull();
         expect(document.querySelector('img')).toBeNull();
         expect(document.body.innerHTML).not.toContain('onerror');
     });
 
-    it('does not execute raw script tags', () => {
+    it('does not execute raw script tags', async () => {
+        const user = userEvent.setup();
         render(
             <MarkdownEditor value={'<script>window.pwned = true;</script>'} onChange={mockChange} />
         );
 
-        fireEvent.click(screen.getByText('preview'));
+        await user.click(screen.getByText('preview'));
 
         expect(document.querySelector('script')).toBeNull();
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         expect((window as any).pwned).toBeUndefined();
     });
 
-    it('shows a placeholder when there is nothing to preview', () => {
+    it('shows a placeholder when there is nothing to preview', async () => {
+        const user = userEvent.setup();
         render(<MarkdownEditor value="" onChange={mockChange} />);
 
-        fireEvent.click(screen.getByText('preview'));
+        await user.click(screen.getByText('preview'));
 
         expect(screen.getByText('No content')).toBeInTheDocument();
     });

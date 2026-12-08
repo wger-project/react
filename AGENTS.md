@@ -77,9 +77,16 @@ components/<Domain>/
 - **MUI is v9.** Don't use v8 props (`<Grid item xs={6}>`, deprecated `Box` props). Use the v9 API
   (`<Grid size={{ xs: 6 }}>`). `@mui/x-data-grid` and `@mui/x-date-pickers` are v9 too; date pickers use
   `AdapterLuxon`, don't add dayjs or date-fns.
-- **Test mocks:** mock the specific React Query hook module (e.g. `vi.mock('@/components/Nutrition/queries')`), not
-  `vi.mock('axios')`. Blanket axios mocks have caused real network calls — they hide bugs and slow CI. The remaining
-  axios mocks are legacy, don't copy them.
+- **Test mocks:** mock the lowest layer, the one where the code leaves for the network, so everything above it runs
+  as in the app. For components and `queries/` hooks that is the `api/` function (e.g.
+  `vi.mock('@/components/Exercises/api/language')`), rendered with a real query client so `select`, `enabled` and
+  loading states run too. Tests of `api/` functions and `core/lib/requests` mock axios, they test the request and
+  the response parsing. Don't mock a `queries/` module, such mocks break whenever a child component starts using
+  another hook. The test setup fails every test that sends a real HTTP request.
+- **Query client in tests:** a fresh `getTestQueryClient()` from `src/tests/queryClient` per test, created in
+  `beforeEach` or in the test, never shared at module level. Queries resolve asynchronously: wait with
+  `findBy`/`waitFor`, and give every mocked `api/` function the component calls a resolved value (an auto-mocked one
+  returns `undefined`, which React Query treats as an error).
 - **Test data:** reuse the fixtures in `src/tests/*TestData.ts` / `*Testdata.ts` (cross-domain) or next to the code
   (domain-local)
   instead of building new objects inline.

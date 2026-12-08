@@ -1,16 +1,23 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { MeasurementCategory } from "@/components/Measurements/models/Category";
 import { MeasurementEntry } from "@/components/Measurements/models/Entry";
-import { useDeleteMeasurementEntryQuery, useEditMeasurementEntryQuery } from "@/components/Measurements/queries";
+import { deleteMeasurementEntry, editMeasurementEntry } from "@/components/Measurements/api/measurements";
 import { CategoryDetailDataGrid } from "@/components/Measurements/widgets/CategoryDetailDataGrid";
-import { testQueryClient } from "@/tests/queryClient";
+import { getTestQueryClient } from "@/tests/queryClient";
 import { makeWeightEntry, testBodyWeightCategory } from "@/tests/weight/testData";
-import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from "@testing-library/user-event";
+import i18n from "i18next";
 import React from 'react';
 import type { Mock } from 'vitest';
 
-vi.mock("@/components/Measurements/queries");
+let queryClient: QueryClient;
+beforeEach(() => {
+    queryClient = getTestQueryClient();
+});
+
+vi.mock("@/components/Measurements/api/measurements");
 
 const CATEGORY_UUID = 'cccccccc-cccc-cccc-cccc-000000000001';
 const USER_ENTRY_UUID = 'dddddddd-dddd-dddd-dddd-000000000001';
@@ -21,19 +28,11 @@ const OLDEST_ENTRY_UUID = 'dddddddd-dddd-dddd-dddd-000000000004';
 describe('CategoryDetailDataGrid', () => {
 
     beforeEach(() => {
-        (useEditMeasurementEntryQuery as Mock).mockImplementation(() => ({
-            mutate: vi.fn(),
-            mutateAsync: vi.fn().mockResolvedValue(undefined)
-        }));
-        (useDeleteMeasurementEntryQuery as Mock).mockImplementation(() => ({
-            mutate: vi.fn(),
-            mutateAsync: vi.fn().mockResolvedValue(undefined)
-        }));
+        (editMeasurementEntry as Mock).mockImplementation(async (entry: MeasurementEntry) => entry);
+        (deleteMeasurementEntry as Mock).mockResolvedValue(undefined);
     });
 
     const renderSyncedEntry = async (source: string) => {
-        const deleteMutate = vi.fn();
-        (useDeleteMeasurementEntryQuery as Mock).mockImplementation(() => ({ mutate: deleteMutate }));
         const category = new MeasurementCategory(CATEGORY_UUID, 'Biceps', 'cm');
         const entries = [
             new MeasurementEntry(USER_ENTRY_UUID, CATEGORY_UUID, new Date(2023, 1, 1), 10, '', 'user'),
@@ -41,14 +40,13 @@ describe('CategoryDetailDataGrid', () => {
         ];
 
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <CategoryDetailDataGrid category={category} entries={entries} />
             </QueryClientProvider>
         );
         await screen.findByText('10');
 
         return {
-            deleteMutate,
             userRow: document.querySelector(`[data-id="${USER_ENTRY_UUID}"]`) as HTMLElement,
             syncedRow: document.querySelector(`[data-id="${SYNCED_ENTRY_UUID}"]`) as HTMLElement,
         };
@@ -83,31 +81,33 @@ describe('CategoryDetailDataGrid', () => {
 
         await user.click(within(userRow).getByRole('button', { name: /edit/i }));
 
+        // The row is in edit mode, so the click went through
+        expect(await within(userRow).findByRole('button', { name: /save/i })).toBeInTheDocument();
         expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
 
     test('a synced entry is only deleted after confirming the warning', async () => {
         const user = userEvent.setup();
-        const { syncedRow, deleteMutate } = await renderSyncedEntry('apple');
+        const { syncedRow } = await renderSyncedEntry('apple');
 
         await user.click(within(syncedRow).getByRole('button', { name: /delete/i }));
 
-        expect(deleteMutate).not.toHaveBeenCalled();
+        expect(deleteMeasurementEntry).not.toHaveBeenCalled();
         expect(await screen.findByText('syncedEntryOverwriteWarning')).toBeInTheDocument();
 
         // The grid behind the open modal is hidden, this is the modal's button
         await user.click(screen.getByRole('button', { name: /delete/i }));
 
-        expect(deleteMutate).toHaveBeenCalledWith(SYNCED_ENTRY_UUID);
+        await waitFor(() => expect(deleteMeasurementEntry).toHaveBeenCalledWith(SYNCED_ENTRY_UUID));
     });
 
     test('a manual entry is deleted without asking', async () => {
         const user = userEvent.setup();
-        const { userRow, deleteMutate } = await renderSyncedEntry('apple');
+        const { userRow } = await renderSyncedEntry('apple');
 
         await user.click(within(userRow).getByRole('button', { name: /delete/i }));
 
-        expect(deleteMutate).toHaveBeenCalledWith(USER_ENTRY_UUID);
+        await waitFor(() => expect(deleteMeasurementEntry).toHaveBeenCalledWith(USER_ENTRY_UUID));
         expect(screen.queryByText('syncedEntryOverwriteWarning')).not.toBeInTheDocument();
     });
 
@@ -119,7 +119,7 @@ describe('CategoryDetailDataGrid', () => {
         ];
 
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <CategoryDetailDataGrid category={category} entries={entries} />
             </QueryClientProvider>
         );
@@ -148,7 +148,7 @@ describe('CategoryDetailDataGrid', () => {
         ];
 
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <CategoryDetailDataGrid
                     category={category}
                     entries={page}
@@ -185,7 +185,7 @@ describe('CategoryDetailDataGrid', () => {
         ];
 
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <CategoryDetailDataGrid category={category} entries={entries} />
             </QueryClientProvider>
         );
@@ -198,6 +198,69 @@ describe('CategoryDetailDataGrid', () => {
         expect(cell('totalChange')).toBe('-0:43');
     });
 
+    describe('editing a row', () => {
+
+        const renderEditable = async () => {
+            const category = new MeasurementCategory(CATEGORY_UUID, 'Biceps', 'cm');
+            render(
+                <QueryClientProvider client={queryClient}>
+                    <CategoryDetailDataGrid
+                        category={category}
+                        entries={[new MeasurementEntry(
+                            USER_ENTRY_UUID, CATEGORY_UUID, new Date(2023, 1, 1, 8, 0), 10, 'old note')]} />
+                </QueryClientProvider>
+            );
+            await screen.findByText('old note');
+        };
+
+        test('cancelling drops the changes and saves nothing', async () => {
+            const user = userEvent.setup();
+            await renderEditable();
+
+            await user.click(screen.getByRole('button', { name: /edit/i }));
+            const notes = screen.getByDisplayValue('old note');
+            await user.clear(notes);
+            await user.type(notes, 'new note');
+            await user.click(screen.getByRole('button', { name: /cancel/i }));
+
+            expect(await screen.findByRole('button', { name: /edit/i })).toBeInTheDocument();
+            expect(screen.getByText('old note')).toBeInTheDocument();
+            expect(screen.queryByText('new note')).not.toBeInTheDocument();
+            expect(editMeasurementEntry).not.toHaveBeenCalled();
+        });
+
+        test('an edited date and note are saved, the value stays as it was', async () => {
+            const user = userEvent.setup();
+            await renderEditable();
+
+            await user.click(screen.getByRole('button', { name: /edit/i }));
+            const notes = screen.getByDisplayValue('old note');
+            await user.clear(notes);
+            await user.type(notes, 'new note');
+            fireEvent.change(screen.getByDisplayValue('2023-02-01T08:00'), { target: { value: '2023-02-03T09:30' } });
+            await user.click(screen.getByRole('button', { name: /save/i }));
+
+            await waitFor(() => expect(editMeasurementEntry).toHaveBeenCalled());
+            const submitted = (editMeasurementEntry as Mock).mock.calls[0][0] as MeasurementEntry;
+            expect(submitted.id).toBe(USER_ENTRY_UUID);
+            expect(submitted.notes).toBe('new note');
+            expect(submitted.date).toEqual(new Date(2023, 1, 3, 9, 30));
+            expect(Number(submitted.value)).toBe(10);
+        });
+
+        test('an error that is not a validation response is shown as it is', async () => {
+            const user = userEvent.setup();
+            (editMeasurementEntry as Mock).mockRejectedValue(new Error('Network Error'));
+            await renderEditable();
+
+            await user.click(screen.getByRole('button', { name: /edit/i }));
+            await user.type(screen.getByDisplayValue('old note'), '!');
+            await user.click(screen.getByRole('button', { name: /save/i }));
+
+            expect(await screen.findByRole('alert')).toHaveTextContent('Network Error');
+        });
+    });
+
     /*
      * Body weight is the one category whose entries can be stored in a unit
      * other than the one they are shown in
@@ -208,7 +271,7 @@ describe('CategoryDetailDataGrid', () => {
         const ENTRY_UUID_2 = 'dddddddd-dddd-dddd-dddd-000000000012';
 
         const renderGrid = (entries: MeasurementEntry[]) => render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <CategoryDetailDataGrid
                     category={testBodyWeightCategory}
                     entries={entries}
@@ -237,11 +300,6 @@ describe('CategoryDetailDataGrid', () => {
 
         test('saving a row without editing the value keeps the stored value and unit', async () => {
             const user = userEvent.setup();
-            const mutateEditMock = vi.fn();
-            (useEditMeasurementEntryQuery as Mock).mockImplementation(() => ({
-                mutate: mutateEditMock,
-                mutateAsync: mutateEditMock
-            }));
             // stored as 90 lb, displayed as 40.82 kg
             renderGrid([makeWeightEntry(new Date('2021/12/10'), 90, { id: ENTRY_UUID_1, unit: 'lb' })]);
 
@@ -250,19 +308,14 @@ describe('CategoryDetailDataGrid', () => {
             await user.click(screen.getByRole('button', { name: /save/i }));
 
             // the displayed conversion must not be written back to the entry
-            expect(mutateEditMock).toHaveBeenCalled();
-            const submitted = mutateEditMock.mock.calls[0][0] as MeasurementEntry;
+            await waitFor(() => expect(editMeasurementEntry).toHaveBeenCalled());
+            const submitted = (editMeasurementEntry as Mock).mock.calls[0][0] as MeasurementEntry;
             expect(Number(submitted.value)).toBe(90);
             expect(submitted.extraData.unit).toBe('lb');
         });
 
         test('editing the value cell stamps the display unit', async () => {
             const user = userEvent.setup();
-            const mutateEditMock = vi.fn();
-            (useEditMeasurementEntryQuery as Mock).mockImplementation(() => ({
-                mutate: mutateEditMock,
-                mutateAsync: mutateEditMock
-            }));
             renderGrid([makeWeightEntry(new Date('2021/12/10'), 90, { id: ENTRY_UUID_1, unit: 'lb' })]);
 
             await screen.findByText(/40[.,]82/);
@@ -270,67 +323,83 @@ describe('CategoryDetailDataGrid', () => {
 
             // the typed value is in the unit the grid shows, not the one the
             // entry was stored in
-            const valueInput = screen.getByRole('spinbutton');
+            const valueInput = screen.getByRole('textbox', { name: 'value' });
             await user.clear(valueInput);
             await user.type(valueInput, '41');
             await user.click(screen.getByRole('button', { name: /save/i }));
 
-            expect(mutateEditMock).toHaveBeenCalled();
-            const submitted = mutateEditMock.mock.calls[0][0] as MeasurementEntry;
+            await waitFor(() => expect(editMeasurementEntry).toHaveBeenCalled());
+            const submitted = (editMeasurementEntry as Mock).mock.calls[0][0] as MeasurementEntry;
             expect(Number(submitted.value)).toBe(41);
             expect(submitted.extraData.unit).toBe('kg');
         });
 
+        test('shows and reads the value with a decimal comma in german', async () => {
+            const user = userEvent.setup();
+            await i18n.changeLanguage('de');
+
+            try {
+                renderGrid([makeWeightEntry(new Date('2021/12/10'), 90, { id: ENTRY_UUID_1, unit: 'lb' })]);
+
+                await screen.findByText('40,82 kg');
+                await user.click(screen.getByRole('button', { name: /edit/i }));
+
+                const valueInput = screen.getByRole('textbox', { name: 'value' });
+                expect(valueInput).toHaveValue('40,82');
+                await user.clear(valueInput);
+                await user.type(valueInput, '41,5');
+                await user.click(screen.getByRole('button', { name: /save/i }));
+
+                await waitFor(() => expect(editMeasurementEntry).toHaveBeenCalled());
+                const submitted = (editMeasurementEntry as Mock).mock.calls[0][0] as MeasurementEntry;
+                expect(submitted.value).toBe(41.5);
+            } finally {
+                await i18n.changeLanguage('en');
+            }
+        });
+
         test('implausible inline edits are rejected and the row stays editable', async () => {
             const user = userEvent.setup();
-            const mutateEditMock = vi.fn();
-            (useEditMeasurementEntryQuery as Mock).mockImplementation(() => ({
-                mutate: mutateEditMock,
-                mutateAsync: mutateEditMock
-            }));
             renderGrid([makeWeightEntry(new Date('2021/12/10'), 80, { id: ENTRY_UUID_1, unit: 'kg' })]);
 
             await screen.findByText('80 kg');
             await user.click(screen.getByRole('button', { name: /edit/i }));
 
-            const valueInput = screen.getByRole('spinbutton');
+            const valueInput = screen.getByRole('textbox', { name: 'value' });
             await user.clear(valueInput);
             await user.type(valueInput, '5000');
             await user.click(screen.getByRole('button', { name: /save/i }));
 
             // nothing is saved, the error shows up and the cell stays editable
-            expect(mutateEditMock).not.toHaveBeenCalled();
+            expect(editMeasurementEntry).not.toHaveBeenCalled();
             expect(await screen.findByText('forms.maxValue')).toBeInTheDocument();
-            expect(screen.getByRole('spinbutton')).toBeInTheDocument();
+            expect(screen.getByRole('textbox', { name: 'value' })).toBeInTheDocument();
 
             // correcting the value saves normally
             await user.clear(valueInput);
             await user.type(valueInput, '90');
             await user.click(screen.getByRole('button', { name: /save/i }));
-            expect(mutateEditMock).toHaveBeenCalled();
-            const submitted = mutateEditMock.mock.calls[0][0] as MeasurementEntry;
+            await waitFor(() => expect(editMeasurementEntry).toHaveBeenCalled());
+            const submitted = (editMeasurementEntry as Mock).mock.calls[0][0] as MeasurementEntry;
             expect(Number(submitted.value)).toBe(90);
         });
 
         test('an edit the server refuses is shown instead of being kept', async () => {
             const user = userEvent.setup();
-            const mutateEditMock = vi.fn().mockRejectedValue({
+            (editMeasurementEntry as Mock).mockRejectedValue({
                 response: { data: { value: ['Value must be between 20 and 350'] } },
             });
-            (useEditMeasurementEntryQuery as Mock).mockImplementation(
-                () => ({ mutate: vi.fn(), mutateAsync: mutateEditMock })
-            );
             renderGrid([makeWeightEntry(new Date('2021/12/10'), 80, { id: ENTRY_UUID_1, unit: 'kg' })]);
 
             await screen.findByText('80 kg');
             await user.click(screen.getByRole('button', { name: /edit/i }));
 
-            const valueInput = screen.getByRole('spinbutton');
+            const valueInput = screen.getByRole('textbox', { name: 'value' });
             await user.clear(valueInput);
             await user.type(valueInput, '90');
             await user.click(screen.getByRole('button', { name: /save/i }));
 
-            expect(mutateEditMock).toHaveBeenCalled();
+            await waitFor(() => expect(editMeasurementEntry).toHaveBeenCalled());
             expect(
                 await screen.findByText('value: Value must be between 20 and 350')
             ).toBeInTheDocument();

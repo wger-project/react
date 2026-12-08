@@ -25,6 +25,7 @@ export { ExerciseVideo, ExerciseVideoAdapter } from "./models/video";
 
 // Query hooks
 export {
+    useCurrentLanguageQuery,
     useExercisesDetailQueries,
     useFetchExercisesByUuidsQuery,
     useLanguageQuery,

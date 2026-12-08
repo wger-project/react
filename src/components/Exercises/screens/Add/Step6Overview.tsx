@@ -84,7 +84,11 @@ export const Step6Overview = ({ onBack }: StepProps) => {
                     ]
                 }] : [])
             ],
-        });
+            // FormQueryErrors shows the error from the mutation state
+        }).catch(() => null);
+        if (exerciseId === null) {
+            return;
+        }
 
         // Post the images individually, it seems to be more reliable this way
         // and most problems were happening when creating the exercise itself
@@ -92,11 +96,17 @@ export const Step6Overview = ({ onBack }: StepProps) => {
             if (!image.file) {
                 continue;
             }
-            await addImageMutation.mutateAsync({
+            // Stop at the first failure: the mutation only keeps the state of its last
+            // call, so a later upload would hide the error. The rest can be added on
+            // the detail page.
+            const uploaded = await addImageMutation.mutateAsync({
                 exerciseId: exerciseId,
                 image: image.file,
                 imageData: image,
-            });
+            }).then(() => true, () => false);
+            if (!uploaded) {
+                return;
+            }
         }
 
     };
@@ -237,6 +247,7 @@ export const Step6Overview = ({ onBack }: StepProps) => {
                 </Alert>}
 
                 <FormQueryErrors mutationQuery={addExerciseSubmissionMutation} />
+                <FormQueryErrors mutationQuery={addImageMutation} />
             </Box>
 
             <Grid container>

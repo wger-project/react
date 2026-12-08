@@ -1,3 +1,4 @@
+import { describe, expect, test, vi } from "vitest";
 import axios from "axios";
 import { UserTrophy } from "@/components/Trophies/models/userTrophy";
 import { getUserTrophies, setTrophyAsNotified } from "@/components/Trophies/api/userTrophies";
@@ -7,9 +8,6 @@ import type { Mock } from "vitest";
 vi.mock("axios");
 
 describe("userTrophies service tests", () => {
-    beforeEach(() => {
-        vi.clearAllMocks();
-    });
 
     test("getUserTrophies hits /user-trophy/ and parses paginated results", async () => {
         (axios.get as Mock).mockResolvedValue({ data: responseUserTrophies });

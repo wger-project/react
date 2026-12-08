@@ -1,3 +1,4 @@
+import { describe, expect, test, vi } from "vitest";
 import { addMealItem, deleteMealItem, editMealItem } from "@/components/Nutrition/api/mealItem";
 import { MealItem } from "@/components/Nutrition/models/mealItem";
 import { RESPONSE_MEAL_ITEM_UUID, RESPONSE_MEAL_UUID, responseMealItemDetail, } from "@/tests/nutritionTestdata";
@@ -7,9 +8,6 @@ import type { Mock } from "vitest";
 vi.mock("axios");
 
 describe("mealItem service tests", () => {
-    beforeEach(() => {
-        vi.clearAllMocks();
-    });
 
     test("addMealItem POSTs the serialized item and returns the parsed MealItem", async () => {
         const item = new MealItem({

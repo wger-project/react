@@ -1,33 +1,25 @@
-import { useAddNutritionalPlanQuery, useEditNutritionalPlanQuery } from "@/components/Nutrition/queries";
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { addNutritionalPlan, editNutritionalPlan } from "@/components/Nutrition/api/nutritionalPlan";
+import { NutritionalPlan } from "@/components/Nutrition/models/nutritionalPlan";
 import { PlanForm } from "@/components/Nutrition/widgets/forms/PlanForm";
-import { mutateMock } from "@/tests/mutationMock";
 import { TEST_NUTRITIONAL_PLAN_1 } from "@/tests/nutritionTestdata";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from '@testing-library/react';
+import { getTestQueryClient } from "@/tests/queryClient";
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from "@testing-library/user-event";
 import React from 'react';
 import type { Mock } from 'vitest';
 
 vi.mock("@/components/Measurements/api/bodyWeight");
-vi.mock("@/components/Nutrition/queries");
+vi.mock("@/components/Nutrition/api/nutritionalPlan");
 
 describe("Test the PlanForm component", () => {
-    const queryClient = new QueryClient();
-    // Separate mocks, a single one could not tell the add and edit branch apart
-    let addMutate = mutateMock();
-    let editMutate = mutateMock();
+    let queryClient: QueryClient;
 
     beforeEach(() => {
-        addMutate = mutateMock();
-        editMutate = mutateMock();
-
-        (useEditNutritionalPlanQuery as Mock).mockImplementation(() => ({
-            mutate: editMutate
-        }));
-
-        (useAddNutritionalPlanQuery as Mock).mockImplementation(() => ({
-            mutate: addMutate
-        }));
+        queryClient = getTestQueryClient();
+        (editNutritionalPlan as Mock).mockImplementation(async (plan: NutritionalPlan) => plan);
+        (addNutritionalPlan as Mock).mockImplementation(async (plan: NutritionalPlan) => plan);
     });
 
     test('Passing an existing plan renders its values in the form', () => {
@@ -62,7 +54,7 @@ describe("Test the PlanForm component", () => {
 
         // Assert
         await user.click(screen.getByRole('button', { name: 'submit' }));
-        expect(editMutate).toHaveBeenCalledWith(expect.objectContaining({
+        await waitFor(() => expect(editNutritionalPlan).toHaveBeenCalledWith(expect.objectContaining({
                 id: 'aaaaaaaa-0000-0000-0000-000000000101',
                 description: "a better name",
                 // the existing plan's dates must be preserved when only the description changes
@@ -74,9 +66,8 @@ describe("Test the PlanForm component", () => {
                 goalFat: null,
                 goalProtein: null,
                 onlyLogging: false,
-            })
-            , expect.anything());
-        expect(addMutate).not.toHaveBeenCalled();
+            })));
+        expect(addNutritionalPlan).not.toHaveBeenCalled();
     });
 
     test('Creating a new plan', async () => {
@@ -95,7 +86,7 @@ describe("Test the PlanForm component", () => {
 
         // Assert
         await user.click(screen.getByRole('button', { name: 'submit' }));
-        expect(addMutate).toHaveBeenCalledWith(expect.objectContaining({
+        await waitFor(() => expect(addNutritionalPlan).toHaveBeenCalledWith(expect.objectContaining({
                 description: 'a new, cool plan',
                 onlyLogging: true,
                 goalCarbohydrates: null,
@@ -103,9 +94,8 @@ describe("Test the PlanForm component", () => {
                 goalFat: null,
                 goalProtein: null,
                 goalFiber: null,
-            })
-            , expect.anything());
-        expect(editMutate).not.toHaveBeenCalled();
+            })));
+        expect(editNutritionalPlan).not.toHaveBeenCalled();
     });
 
     test('The goal fields only appear once the goals are switched on', async () => {
@@ -151,13 +141,13 @@ describe("Test the PlanForm component", () => {
         await user.click(screen.getByRole('button', { name: 'submit' }));
 
         // Assert
-        expect(addMutate).toHaveBeenCalledWith(expect.objectContaining({
+        await waitFor(() => expect(addNutritionalPlan).toHaveBeenCalledWith(expect.objectContaining({
             goalEnergy: 2500,
             goalProtein: 150,
             goalCarbohydrates: null,
             goalFat: null,
             goalFiber: null,
-        }), expect.anything());
+        })));
     });
 
     test.each([
@@ -186,13 +176,13 @@ describe("Test the PlanForm component", () => {
 
         // Assert
         // The entered value must not be sent once the user turned the goals off again
-        expect(addMutate).toHaveBeenCalledWith(expect.objectContaining({
+        await waitFor(() => expect(addNutritionalPlan).toHaveBeenCalledWith(expect.objectContaining({
             goalEnergy: null,
             goalProtein: null,
             goalCarbohydrates: null,
             goalFat: null,
             goalFiber: null,
-        }), expect.anything());
+        })));
     });
 
     test('Switching goals back on keeps their values and validates them', async () => {
@@ -210,14 +200,15 @@ describe("Test the PlanForm component", () => {
 
         expect(screen.getByLabelText('nutrition.goalEnergy')).toHaveValue('7000');
         await user.click(screen.getByRole('button', { name: 'submit' }));
-        expect(addMutate).not.toHaveBeenCalled();
+        expect(screen.getByText('forms.maxValue')).toBeInTheDocument();
+        expect(addNutritionalPlan).not.toHaveBeenCalled();
 
         await user.clear(screen.getByLabelText('nutrition.goalEnergy'));
         await user.type(screen.getByLabelText('nutrition.goalEnergy'), '2500');
         await user.click(screen.getByRole('button', { name: 'submit' }));
-        expect(addMutate).toHaveBeenCalledWith(expect.objectContaining({
+        await waitFor(() => expect(addNutritionalPlan).toHaveBeenCalledWith(expect.objectContaining({
             goalEnergy: 2500,
-        }), expect.anything());
+        })));
     });
 
     test('An existing plan can be saved after disabling invalid goals', async () => {
@@ -233,15 +224,15 @@ describe("Test the PlanForm component", () => {
         await user.click(goalsSwitch);
         await user.click(screen.getByRole('button', { name: 'submit' }));
 
-        expect(editMutate).toHaveBeenCalledWith(expect.objectContaining({
+        await waitFor(() => expect(editNutritionalPlan).toHaveBeenCalledWith(expect.objectContaining({
             id: TEST_NUTRITIONAL_PLAN_1.id,
             goalEnergy: null,
             goalProtein: null,
             goalCarbohydrates: null,
             goalFat: null,
             goalFiber: null,
-        }), expect.anything());
-        expect(addMutate).not.toHaveBeenCalled();
+        })));
+        expect(addNutritionalPlan).not.toHaveBeenCalled();
     });
 
     test.each([
@@ -250,8 +241,7 @@ describe("Test the PlanForm component", () => {
     ])('A start date typed in the %s order is submitted as that day', async (browserLanguage, keys) => {
 
         // Arrange
-        const languages = vi.spyOn(navigator, 'languages', 'get').mockReturnValue([browserLanguage]);
-        onTestFinished(() => languages.mockRestore());
+        vi.spyOn(navigator, 'languages', 'get').mockReturnValue([browserLanguage]);
         const user = userEvent.setup();
 
         render(
@@ -267,8 +257,59 @@ describe("Test the PlanForm component", () => {
         await user.click(screen.getByRole('button', { name: 'submit' }));
 
         // Assert
-        expect(addMutate).toHaveBeenCalledWith(expect.objectContaining({
+        await waitFor(() => expect(addNutritionalPlan).toHaveBeenCalledWith(expect.objectContaining({
             start: new Date(2026, 8, 27),
-        }), expect.anything());
+        })));
+    });
+    test('An end date before the start date is rejected', async () => {
+        vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['en-US']);
+        const user = userEvent.setup();
+        render(
+            <QueryClientProvider client={queryClient}>
+                <PlanForm />
+            </QueryClientProvider>
+        );
+
+        // The new plan starts today, the end lies in the past
+        const sections = within(screen.getByRole('group', { name: 'end' })).getAllByRole('spinbutton');
+        await user.click(sections[0]);
+        await user.keyboard('01012000');
+        await user.click(screen.getByRole('button', { name: 'submit' }));
+
+        expect(await screen.findByText('forms.endBeforeStart')).toBeInTheDocument();
+        expect(addNutritionalPlan).not.toHaveBeenCalled();
+    });
+
+    test('A plan with goals opens with the goals switched on and filled in', () => {
+        const plan = TEST_NUTRITIONAL_PLAN_1.clone({ goalEnergy: 2200, goalProtein: 150 });
+
+        render(
+            <QueryClientProvider client={queryClient}>
+                <PlanForm plan={plan} />
+            </QueryClientProvider>
+        );
+
+        expect(screen.getByRole('switch', { name: 'nutrition.useGoalsHelpText' })).toBeChecked();
+        expect(screen.getByLabelText('nutrition.goalEnergy')).toHaveValue('2200');
+        expect(screen.getByLabelText('nutrition.goalProtein')).toHaveValue('150');
+        expect(screen.getByLabelText('nutrition.goalFat')).toHaveValue('');
+    });
+
+    test('A rejected save keeps the form open and shows the error', async () => {
+        (editNutritionalPlan as Mock).mockRejectedValue(new Error('server is down'));
+        const closeFn = vi.fn();
+        const user = userEvent.setup();
+        render(
+            <QueryClientProvider client={queryClient}>
+                <PlanForm plan={TEST_NUTRITIONAL_PLAN_1} closeFn={closeFn} />
+            </QueryClientProvider>
+        );
+
+        await user.click(screen.getByRole('button', { name: 'submit' }));
+
+        expect(await screen.findByText('server is down')).toBeInTheDocument();
+        expect(editNutritionalPlan).toHaveBeenCalled();
+        expect(closeFn).not.toHaveBeenCalled();
+        expect(screen.getByRole('button', { name: 'submit' })).toBeInTheDocument();
     });
 });

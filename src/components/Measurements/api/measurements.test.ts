@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import {
     addMeasurementCategory,
     addMeasurementEntry,
@@ -5,18 +6,25 @@ import {
     deleteMeasurementEntry,
     editMeasurementCategory,
     editMeasurementEntry,
+    getAllMeasurementEntries,
     getCategoryEntryFlags,
     getGroupEntryPage,
+    getLatestMeasurementEntries,
+    getMeasurementBuckets,
     getMeasurementCategories,
     getMeasurementCategory,
     getMeasurementEntries,
     getMeasurementEntryPage,
+    getMeasurementValueCounts,
     getOldestMeasurementEntry,
+    updateMeasurementCategoryOrder,
 } from "@/components/Measurements/api/measurements";
+import { MeasurementBucket, MeasurementValueCount } from "@/components/Measurements/models/Bucket";
 import { MeasurementCategory } from "@/components/Measurements/models/Category";
 import { MeasurementEntry } from "@/components/Measurements/models/Entry";
 import axios from "axios";
 import type { Mock } from 'vitest';
+import { API_MAX_PAGE_SIZE } from "@/core/lib/consts";
 
 vi.mock("axios");
 
@@ -501,5 +509,190 @@ describe('measurement service tests', () => {
             expect.stringMatching(new RegExp(`/api/v2/measurement/${ENTRY_UUID_2}/$`)),
             expect.anything()
         );
+    });
+    describe('aggregates', () => {
+        const tz = encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone);
+
+        test('the buckets of several categories are read in one request, cut in the browser zone', async () => {
+            (axios.get as Mock).mockResolvedValue({
+                data: [
+                    {
+                        category: CATEGORY_UUID,
+                        start: "2024-03-01T00:00:00+01:00",
+                        unit: "kg",
+                        count: 3,
+                        sum: "240.50",
+                        min: "79.80",
+                        max: "80.40",
+                    },
+                    {
+                        category: CATEGORY_UUID_2,
+                        start: "2024-03-01T00:00:00+01:00",
+                        count: 1,
+                        sum: "12",
+                        min: "12",
+                        max: "12",
+                    },
+                ]
+            });
+
+            const result = await getMeasurementBuckets([CATEGORY_UUID, CATEGORY_UUID_2], 'week', { date__gte: '2024-01-01' });
+
+            expect(axios.get).toHaveBeenCalledTimes(1);
+            const [url] = (axios.get as Mock).mock.calls[0];
+            expect(url).toContain('/api/v2/measurement/aggregate/');
+            expect(url).toContain(`category__in=${CATEGORY_UUID}%2C${CATEGORY_UUID_2}`);
+            expect(url).toContain('bucket=week');
+            expect(url).toContain(`tz=${tz}`);
+            expect(url).toContain('date__gte=2024-01-01');
+            expect(result).toStrictEqual([
+                new MeasurementBucket(CATEGORY_UUID, new Date("2024-03-01T00:00:00+01:00"), "kg", 3, 240.5, 79.8, 80.4),
+                // no unit: null rather than undefined
+                new MeasurementBucket(CATEGORY_UUID_2, new Date("2024-03-01T00:00:00+01:00"), null, 1, 12, 12, 12),
+            ]);
+        });
+
+        test('the bucket level defaults to auto', async () => {
+            (axios.get as Mock).mockResolvedValue({ data: [] });
+
+            await getMeasurementBuckets([CATEGORY_UUID]);
+
+            expect((axios.get as Mock).mock.calls[0][0]).toContain('bucket=auto');
+        });
+
+        test('the value counts ask for daily totals only when told to', async () => {
+            (axios.get as Mock).mockResolvedValue({ data: [] });
+
+            await getMeasurementValueCounts(CATEGORY_UUID, true, { date__gte: '2024-01-01' });
+            await getMeasurementValueCounts(CATEGORY_UUID, false);
+
+            const [summedUrl] = (axios.get as Mock).mock.calls[0];
+            expect(summedUrl).toContain('/api/v2/measurement/value-counts/');
+            expect(summedUrl).toContain(`category=${CATEGORY_UUID}`);
+            expect(summedUrl).toContain('summed_per_day=true');
+            expect(summedUrl).toContain(`tz=${tz}`);
+            expect(summedUrl).toContain('date__gte=2024-01-01');
+            expect((axios.get as Mock).mock.calls[1][0]).toContain('summed_per_day=false');
+        });
+
+        test('the value counts are parsed', async () => {
+            (axios.get as Mock).mockResolvedValue({
+                data: [
+                    { category: CATEGORY_UUID, value: "7.50", unit: "h", count: 4, newest: "2024-03-02T07:00:00Z" },
+                    { category: CATEGORY_UUID, value: "8", count: 1, newest: "2024-02-01T07:00:00Z" },
+                ]
+            });
+
+            const result = await getMeasurementValueCounts(CATEGORY_UUID, false);
+
+            expect(result).toStrictEqual([
+                new MeasurementValueCount(CATEGORY_UUID, 7.5, "h", 4, new Date("2024-03-02T07:00:00Z")),
+                new MeasurementValueCount(CATEGORY_UUID, 8, null, 1, new Date("2024-02-01T07:00:00Z")),
+            ]);
+        });
+    });
+
+    test('the latest entries are one per category, in a single request', async () => {
+        (axios.get as Mock).mockResolvedValue({ data: measurementEntryResponse });
+
+        const result = await getLatestMeasurementEntries([CATEGORY_UUID, CATEGORY_UUID_2]);
+
+        expect(axios.get).toHaveBeenCalledTimes(1);
+        const [url] = (axios.get as Mock).mock.calls[0];
+        expect(url).toContain(`category__in=${CATEGORY_UUID}%2C${CATEGORY_UUID_2}`);
+        expect(url).toContain('limit=2');
+        expect(result.map(e => e.id)).toStrictEqual([ENTRY_UUID]);
+    });
+
+    test('the entries of every category are collected over all pages, filtered', async () => {
+        const page = (id: string, next: string | null) => ({
+            data: {
+                count: 2,
+                next: next,
+                previous: null,
+                results: [{ id: id, category: CATEGORY_UUID, value: 80, date: "2021-01-01T08:00:00+01:00", notes: "" }],
+            }
+        });
+        (axios.get as Mock)
+            .mockResolvedValueOnce(page(ENTRY_UUID, 'http://localhost/api/v2/measurement/?offset=1'))
+            .mockResolvedValueOnce(page(ENTRY_UUID_2, null));
+
+        const result = await getAllMeasurementEntries({ date__gte: '2024-01-01' });
+
+        expect(axios.get).toHaveBeenCalledTimes(2);
+        const [url] = (axios.get as Mock).mock.calls[0];
+        expect(url).toContain('date__gte=2024-01-01');
+        expect(url).toContain(`limit=${API_MAX_PAGE_SIZE}`);
+        expect(url).not.toContain('category');
+        expect(result.map(e => e.id)).toStrictEqual([ENTRY_UUID, ENTRY_UUID_2]);
+    });
+
+    test('updateMeasurementCategoryOrder PATCHes only the order', async () => {
+        (axios.patch as Mock).mockResolvedValue({ data: {} });
+
+        await updateMeasurementCategoryOrder(CATEGORY_UUID_2, 3);
+
+        expect(axios.patch).toHaveBeenCalledTimes(1);
+        const [url, body] = (axios.patch as Mock).mock.calls[0];
+        expect(url).toMatch(new RegExp(`/api/v2/measurement-category/${CATEGORY_UUID_2}/$`));
+        expect(body).toStrictEqual({ order: 3 });
+    });
+
+    describe('groups', () => {
+        const CHILD_A = 'cccccccc-cccc-cccc-cccc-00000000000a';
+        const CHILD_B = 'cccccccc-cccc-cccc-cccc-00000000000b';
+        const emptyPage = { data: { count: 0, next: null, previous: null, results: [] } };
+        const listPage = (results: object[]) => ({
+            data: { count: results.length, next: null, previous: null, results: results }
+        });
+        // Diastolic comes first from the server, but is second in the group
+        const parent = { id: CATEGORY_UUID, name: "Blood pressure", unit: "mmHg" };
+        const children = [
+            { id: CHILD_B, name: "Diastolic", unit: "mmHg", parent: CATEGORY_UUID, order: 2 },
+            { id: CHILD_A, name: "Systolic", unit: "mmHg", parent: CATEGORY_UUID, order: 1 },
+        ];
+
+        test('the category list orders the children by their position in the group', async () => {
+            (axios.get as Mock).mockResolvedValue(listPage([parent, ...children]));
+
+            const result = await getMeasurementCategories();
+
+            expect(result[0].children.map(c => c.id)).toStrictEqual([CHILD_A, CHILD_B]);
+        });
+
+        test('a single category orders its children by their position in the group', async () => {
+            (axios.get as Mock).mockImplementation((url: string) => {
+                if (url.includes(`parent=${CATEGORY_UUID}`)) {
+                    return Promise.resolve(listPage(children));
+                }
+                return Promise.resolve({ data: parent });
+            });
+
+            const result = await getMeasurementCategory(CATEGORY_UUID);
+
+            expect(result.children.map(c => c.id)).toStrictEqual([CHILD_A, CHILD_B]);
+        });
+
+        test('the entry flags cover the components of a group, and a category without entries', async () => {
+            (axios.get as Mock).mockImplementation((url: string) => {
+                if (url.includes('measurement-category')) {
+                    return Promise.resolve(listPage([parent, ...children]));
+                }
+                if (url.includes(`category=${CHILD_A}`)) {
+                    return Promise.resolve(listPage([
+                        { id: ENTRY_UUID, category: CHILD_A, value: 120, date: "2021-01-01T08:00:00+01:00", notes: "" }
+                    ]));
+                }
+                return Promise.resolve(emptyPage);
+            });
+
+            const result = await getCategoryEntryFlags();
+
+            expect(result.map(f => [f.category.id, f.hasEntries])).toStrictEqual([
+                [CATEGORY_UUID, false],
+                [CHILD_A, true],
+                [CHILD_B, false],
+            ]);
+        });
     });
 });

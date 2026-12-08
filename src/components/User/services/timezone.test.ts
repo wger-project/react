@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { editProfile, getProfile } from "@/components/User/api/profile";
 import { Profile } from "@/components/User/models/profile";
 import { REPORTED_TIMEZONE_KEY, syncProfileTimezone } from "@/components/User/services/timezone";
@@ -6,7 +7,8 @@ import type { Mock } from 'vitest';
 
 vi.mock("@/components/User/api/profile");
 
-const DETECTED = Intl.DateTimeFormat().resolvedOptions().timeZone;
+// Fixed, so the zones below never happen to be the one of the machine running the tests
+const DETECTED = 'Europe/Berlin';
 
 const profileWithZone = (timeZone: string) => new Profile({ ...testProfileDataVerified, timeZone });
 
@@ -15,6 +17,11 @@ describe("syncProfileTimezone", () => {
     beforeEach(() => {
         vi.resetAllMocks();
         localStorage.clear();
+
+        const resolvedOptions = Intl.DateTimeFormat.prototype.resolvedOptions;
+        vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockImplementation(function (this: Intl.DateTimeFormat) {
+            return { ...resolvedOptions.call(this), timeZone: DETECTED };
+        });
     });
 
     test('fills an empty profile field and remembers the report', async () => {

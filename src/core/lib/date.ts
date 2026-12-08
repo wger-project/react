@@ -1,5 +1,5 @@
-import i18n from 'i18next';
 import { DateTime, DateTimeFormatOptions } from "luxon";
+import { formatLocale } from './locale';
 
 
 /** Milliseconds in a day. Only for durations; a calendar day can be 23 or 25 hours long */
@@ -11,10 +11,10 @@ export const shiftDays = (date: Date, days: number): Date =>
     new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 // getDay() counts from Sunday, the week starts on Monday
 export const mondayOf = (date: Date): Date => shiftDays(date, -((date.getDay() + 6) % 7));
-export const daysBetween = (from: Date, to: Date): number => Math.round(
+// UTC days have no DST shift, so the difference is a whole number of days
+export const daysBetween = (from: Date, to: Date): number =>
     (Date.UTC(to.getFullYear(), to.getMonth(), to.getDate())
-        - Date.UTC(from.getFullYear(), from.getMonth(), from.getDate())) / DAY_MS
-);
+        - Date.UTC(from.getFullYear(), from.getMonth(), from.getDate())) / DAY_MS;
 
 export function isSameDay(date1: Date, date2: Date): boolean {
     return (
@@ -84,26 +84,13 @@ export function yyyymmddToDate(dateStr: string): Date {
 
 
 /*
- * The locale dates are formatted in: the page language, with the browser's
- * region when the language has none (page "en", browser "en-NZ" -> "en-NZ")
- */
-export function dateLocale(language: string | undefined = i18n.language, preferred: readonly string[] = navigator.languages) {
-    if (!language || language.includes('-')) {
-        return language;
-    }
-
-    const prefix = `${language.toLowerCase()}-`;
-    return preferred.find(l => l.toLowerCase().startsWith(prefix)) ?? language;
-}
-
-/*
  * Returns the localized time from a date object
  */
 export function dateTimeToLocaleHHMM(dateTime: Date | null, locale?: string, options?: Intl.DateTimeFormatOptions) {
     if (dateTime == null) {
         return null;
     }
-    locale = locale ?? dateLocale();
+    locale = locale ?? formatLocale();
     options = options ?? { hour: '2-digit', minute: '2-digit' };
 
     return dateTime.toLocaleTimeString(
@@ -118,7 +105,7 @@ export function dateTimeToLocale(dateTime: Date | null, locale?: string, options
         return '';
     }
 
-    locale = locale ?? dateLocale();
+    locale = locale ?? formatLocale();
     options = options ?? {
         year: '2-digit',
         month: '2-digit',
@@ -136,7 +123,7 @@ export function luxonDateTimeToLocale(dateTime: DateTime | null, locale?: string
         return '';
     }
 
-    locale = locale ?? dateLocale();
+    locale = locale ?? formatLocale();
     options = options ?? DateTime.DATE_MED;
 
     return dateTime.toLocaleString(options, { locale: locale });
@@ -148,7 +135,7 @@ export function dateToLocale(dateTime: Date | null, locale?: string, options?: I
         return '';
     }
 
-    locale = locale ?? dateLocale();
+    locale = locale ?? formatLocale();
     options = options ?? {
         year: '2-digit',
         month: '2-digit',

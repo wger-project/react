@@ -1,5 +1,5 @@
+import { describe, expect, test, vi } from 'vitest';
 import { getExercisesByIds } from "@/components/Exercises/api/exercise";
-import { Exercise } from "@/components/Exercises/models/exercise";
 import {
     addRoutine,
     deleteRoutine,
@@ -10,6 +10,7 @@ import {
     getRoutine,
     getRoutineDayDataAllIterations,
     getRoutineLogData,
+    getRoutines,
     getRoutinesShallow,
     getRoutineStatisticsData,
     getRoutineStructure,
@@ -51,10 +52,6 @@ vi.mock("@/components/Routines/api/workoutUnits");
 vi.mock("@/components/Exercises/api/exercise");
 
 describe("workout routine service tests", () => {
-
-    beforeEach(() => {
-        vi.clearAllMocks();
-    });
 
 
     test('GET the routine data - shallow', async () => {
@@ -331,74 +328,80 @@ describe("workout routine service tests", () => {
         expect(result[0].logs[1].exerciseObj).toEqual(testExerciseCurls);
     });
 
-    test('getRoutine assembles detail + structure + dayData + units into a single Routine', async () => {
+    test('getRoutine assembles detail, structure and day data, with exercises and units attached', async () => {
         // processRoutine fans out to several endpoints. Route the axios.get mock
         // by URL so each call returns the right fixture.
         (axios.get as Mock).mockImplementation((url: string) => {
             if (url.includes("date-sequence-display")) {
-                return Promise.resolve({ data: responseRoutineDayData });
+                return Promise.resolve({ data: responseRoutineDayDataIterationGap });
             }
             if (url.includes("structure")) {
-                return Promise.resolve({ data: responseRoutineStructure });
+                return Promise.resolve({ data: responseRoutineStructureIterationGap });
             }
             // Default: the routine detail itself
             return Promise.resolve({ data: responseSingleRoutineDetail });
         });
-        (getRoutineRepUnits as Mock).mockResolvedValue([testRepUnit1, testRepUnit2]);
-        (getRoutineWeightUnits as Mock).mockResolvedValue([testWeightUnit1, testWeightUnit2]);
-        // The dayData fixture references exercise ids 9 and 12 - return a stub for each.
-        (getExercisesByIds as Mock).mockResolvedValue([testExerciseBenchPress, testExerciseCurls]);
+        // Out of order, so a unit is found by its id, not by its position
+        (getRoutineRepUnits as Mock).mockResolvedValue([testRepUnit2, testRepUnit1]);
+        (getRoutineWeightUnits as Mock).mockResolvedValue([testWeightUnit2, testWeightUnit1]);
+        // Like the API, only what was asked for
+        const catalogue = [testExerciseBenchPress, testExerciseCurls];
+        (getExercisesByIds as Mock).mockImplementation((ids: number[]) =>
+            Promise.resolve(catalogue.filter(exercise => ids.includes(exercise.id!)))
+        );
 
         const result = await getRoutine(1);
 
         expect(result).toBeInstanceOf(Routine);
         expect(result.id).toBe(1);
         expect(result.name).toBe("My first routine!");
-        // Both endpoints (dayData + structure) ran and were attached to the routine
-        expect(result.dayData.length).toBe(responseRoutineDayData.length);
-        expect(result.days.length).toBe(responseRoutineStructure.days.length);
-        // The detail + dayData + structure endpoints were each hit
-        const calledUrls = (axios.get as Mock).mock.calls.map(([url]) => url as string);
-        expect(calledUrls.some(u => u.includes("date-sequence-display"))).toBe(true);
-        expect(calledUrls.some(u => u.includes("structure"))).toBe(true);
-        // Unit lookups happened too
-        expect(getRoutineRepUnits).toHaveBeenCalled();
-        expect(getRoutineWeightUnits).toHaveBeenCalled();
+        expect(result.dayData).toHaveLength(responseRoutineDayDataIterationGap.length);
+        expect(result.days).toHaveLength(responseRoutineStructureIterationGap.days.length);
+
+        // The day data: each set gets its exercise and units, each slot its exercises
+        const slotData = result.dayData[0].slots[0];
+        expect(slotData.setConfigs[0].exercise).toBe(testExerciseBenchPress);
+        expect(slotData.setConfigs[0].weightUnit).toBe(testWeightUnit1);
+        expect(slotData.setConfigs[0].repetitionsUnit).toBe(testRepUnit1);
+        expect(slotData.exercises).toEqual([testExerciseBenchPress]);
+
+        // The structure: each slot entry gets its exercise and units
+        const entry = result.days[0].slots[0].entries[0];
+        expect(entry.exercise).toBe(testExerciseBenchPress);
+        expect(entry.weightUnit).toBe(testWeightUnit1);
+        expect(entry.repetitionUnit).toBe(testRepUnit1);
     });
 
     test('getRoutine tolerates missing exercises and still loads the routine', async () => {
         (axios.get as Mock).mockImplementation((url: string) => {
             if (url.includes("date-sequence-display")) {
-                return Promise.resolve({ data: responseRoutineDayData });
+                return Promise.resolve({ data: responseRoutineDayDataIterationGap });
             }
             if (url.includes("structure")) {
-                return Promise.resolve({ data: responseRoutineStructure });
+                return Promise.resolve({ data: responseRoutineStructureIterationGap });
             }
             return Promise.resolve({ data: responseSingleRoutineDetail });
         });
         (getRoutineRepUnits as Mock).mockResolvedValue([testRepUnit1, testRepUnit2]);
         (getRoutineWeightUnits as Mock).mockResolvedValue([testWeightUnit1, testWeightUnit2]);
-        // The routine references exercises 9 and 12; only 9 still exists (12 is stale/deleted)
-        const benchPress9 = new Exercise({ ...testExerciseBenchPress, id: 9 });
-        (getExercisesByIds as Mock).mockResolvedValue([benchPress9]);
+        // The routine references exercises 2 and 3; only 3 still exists (2 was deleted)
+        (getExercisesByIds as Mock).mockImplementation((ids: number[]) =>
+            Promise.resolve([testExerciseCurls].filter(exercise => ids.includes(exercise.id!)))
+        );
 
         const result = await getRoutine(1);
 
         // The whole routine still loads instead of failing because of the missing exercise
         expect(result).toBeInstanceOf(Routine);
-        expect(result.dayData.length).toBe(responseRoutineDayData.length);
+        expect(result.dayData).toHaveLength(responseRoutineDayDataIterationGap.length);
 
-        const setConfigs = result.dayData.flatMap(d => d.slots).flatMap(s => s.setConfigs);
-        const loaded = setConfigs.filter(sc => sc.exerciseId === 9);
-        const missing = setConfigs.filter(sc => sc.exerciseId === 12);
-        expect(loaded.length).toBeGreaterThan(0);
-        expect(loaded.every(sc => sc.exercise === benchPress9)).toBe(true);
-        expect(missing.length).toBeGreaterThan(0);
-        expect(missing.every(sc => sc.exercise === undefined)).toBe(true);
-
+        const slotData = result.dayData[0].slots[0];
+        expect(slotData.setConfigs[0].exercise).toBeUndefined();
         // The missing exercise must not leak into the array the UI iterates as a non-null Exercise
-        const slotExercises = result.dayData.flatMap(d => d.slots).flatMap(s => s.exercises);
-        expect(slotExercises).not.toContain(undefined);
+        expect(slotData.exercises).toEqual([]);
+
+        expect(result.days[0].slots[0].entries[0].exercise).toBeUndefined();
+        expect(result.days[1].slots[0].entries[0].exercise).toBe(testExerciseCurls);
     });
 
     test('loads the exercises of days that never reach a first iteration', async () => {
@@ -439,5 +442,61 @@ describe("workout routine service tests", () => {
         expect(result).toBeInstanceOf(RoutineStatsData);
         expect(result.sets.mesocycle.exercises[9]).toBe(5);
         expect(result.sets.mesocycle.total).toBe(5);
+    });
+
+    describe('full routines', () => {
+
+        // Answers the list call with `list`, each detail call with the matching
+        // list entry and a routine without days
+        const routeRoutineRequests = (list: typeof responseApiWorkoutRoutine) => {
+            (axios.get as Mock).mockImplementation((url: string) => {
+                if (url.includes("date-sequence-display")) {
+                    return Promise.resolve({ data: [] });
+                }
+                if (url.includes("structure")) {
+                    return Promise.resolve({ data: { days: [] } });
+                }
+                const detail = url.match(/\/api\/v2\/routine\/(\d+)\/$/);
+                if (detail !== null) {
+                    return Promise.resolve({ data: list.results.find(r => r.id === Number(detail[1])) });
+                }
+                return Promise.resolve({ data: list });
+            });
+            (getRoutineRepUnits as Mock).mockResolvedValue([]);
+            (getRoutineWeightUnits as Mock).mockResolvedValue([]);
+            (getExercisesByIds as Mock).mockResolvedValue([]);
+        };
+
+        test('getRoutines loads every non-public routine with its details', async () => {
+            routeRoutineRequests(responseApiWorkoutRoutine);
+
+            const result = await getRoutines();
+
+            expect(axios.get).toHaveBeenCalledWith(
+                expect.stringMatching(/\/api\/v2\/routine\/\?.*is_public=false/),
+                expect.anything()
+            );
+            // Each listed routine is loaded in full, in the order of the list
+            expect(axios.get).toHaveBeenCalledWith(expect.stringMatching(/\/routine\/1\/structure\/$/), expect.anything());
+            expect(axios.get).toHaveBeenCalledWith(expect.stringMatching(/\/routine\/2\/structure\/$/), expect.anything());
+            expect(result.map(r => r.name)).toEqual(['My first routine!', 'Beach body']);
+            expect(result[0]).toBeInstanceOf(Routine);
+        });
+
+        test('getActiveRoutine loads the newest non-template routine in full', async () => {
+            const list = { ...responseApiWorkoutRoutine, count: 1, results: [responseApiWorkoutRoutine.results[1]] };
+            routeRoutineRequests(list);
+
+            const result = await getActiveRoutine();
+
+            expect(axios.get).toHaveBeenCalledWith(
+                expect.stringMatching(/limit=1.*is_template=false|is_template=false.*limit=1/),
+                expect.anything()
+            );
+            expect(axios.get).toHaveBeenCalledWith(expect.stringMatching(/\/routine\/2\/structure\/$/), expect.anything());
+            expect(result).toBeInstanceOf(Routine);
+            expect(result!.id).toBe(2);
+            expect(result!.name).toBe('Beach body');
+        });
     });
 });

@@ -1,4 +1,5 @@
-import { QueryClientProvider } from "@tanstack/react-query";
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SessionAdd } from "@/components/Routines/screens/Detail/SessionAdd";
@@ -8,12 +9,17 @@ import { getLanguages } from "@/components/Exercises/api/language";
 import { getRoutine } from "@/components/Routines/api/routine";
 import { searchSessions } from "@/components/Routines/api/session";
 import { testLanguages } from "@/tests/exerciseTestdata";
-import { testQueryClient } from "@/tests/queryClient";
+import { getTestQueryClient } from "@/tests/queryClient";
 import { WorkoutSession } from "@/components/Routines/models/WorkoutSession";
 import { DateTime } from "luxon";
 import { testWorkoutSession } from "@/tests/workoutLogsRoutinesTestData";
 import { testRoutine1 } from "@/tests/workoutRoutinesTestData";
 import type { Mock } from 'vitest';
+
+let queryClient: QueryClient;
+beforeEach(() => {
+    queryClient = getTestQueryClient();
+});
 
 vi.mock("@/components/Exercises/api/language");
 vi.mock("@/components/Routines/api/routine");
@@ -27,11 +33,15 @@ describe("Smoke tests the SessionAdd component", () => {
         (searchSessions as Mock).mockResolvedValue([testWorkoutSession]);
     });
 
-    test('renders the form page', async () => {
+    test('works on the routine and day from the URL', async () => {
+        // Arrange - only that routine and day have a session
+        (searchSessions as Mock).mockImplementation(async (params: { routine: number, day: number }) =>
+            params.routine === 101 && params.day === 5 ? [testWorkoutSession] : []
+        );
 
         // Act
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <MemoryRouter initialEntries={['/test/101/5']}>
                     <Routes>
                         <Route path="/test/:routineId/:dayId" element={<SessionAdd />} />
@@ -41,12 +51,11 @@ describe("Smoke tests the SessionAdd component", () => {
         );
 
         // Assert
-        await waitFor(() => {
-            expect(getRoutine).toHaveBeenCalled();
-            expect(getLanguages).toHaveBeenCalled();
-            expect(searchSessions).toHaveBeenCalled();
-        });
-        expect(screen.getByText('routines.addWeightLog')).toBeInTheDocument();
+        // The day's session is looked up and loaded into the form. By id: the set
+        // logs below have notes fields of their own
+        // eslint-disable-next-line testing-library/no-node-access
+        await waitFor(() => expect(document.getElementById('notes')).toHaveValue(testWorkoutSession.notes));
+        expect(getRoutine).toHaveBeenCalledWith(101);
     });
 
     test('asks which session to work on again after the date changed', async () => {
@@ -69,7 +78,7 @@ describe("Smoke tests the SessionAdd component", () => {
 
         // Act
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <MemoryRouter initialEntries={['/test/101/5']}>
                     <Routes>
                         <Route path="/test/:routineId/:dayId" element={<SessionAdd />} />
@@ -77,9 +86,9 @@ describe("Smoke tests the SessionAdd component", () => {
                 </MemoryRouter>
             </QueryClientProvider>
         );
-        await waitFor(() => expect(screen.getByText(/morning workout/)).toBeInTheDocument());
-        await user.click(screen.getByText(/morning workout/));
+        await user.click(await screen.findByText(/morning workout/));
         // The session's notes field, the set logs below have their own ones
+        // eslint-disable-next-line testing-library/prefer-find-by, testing-library/no-node-access -- there is no find query by id
         await waitFor(() => expect(document.getElementById('notes')).toBeInTheDocument());
 
         // Act - move the form to another day
@@ -90,6 +99,27 @@ describe("Smoke tests the SessionAdd component", () => {
         // Assert
         // The sessions of another date are different ones, so the screen drops
         // the pick instead of carrying it over
-        await waitFor(() => expect(screen.getByText('routines.multipleSessions')).toBeInTheDocument());
+        expect(await screen.findByText('routines.multipleSessions')).toBeInTheDocument();
+    });
+
+    test.each([
+        ['/test/abc/5', 'Please pass an integer as the routine id.'],
+        ['/test/101/abc', 'Please pass an integer as the day id.'],
+    ])('refuses a non-numeric id in %s', (url, message) => {
+        render(
+            <QueryClientProvider client={queryClient}>
+                <MemoryRouter initialEntries={[url]}>
+                    <Routes>
+                        <Route path="/test/:routineId/:dayId" element={<SessionAdd />} />
+                    </Routes>
+                </MemoryRouter>
+            </QueryClientProvider>
+        );
+
+        expect(screen.getByText(message)).toBeInTheDocument();
+        // Neither form is mounted, so nothing is looked up
+        expect(screen.queryByText('routines.addWeightLog')).not.toBeInTheDocument();
+        expect(searchSessions).not.toHaveBeenCalled();
+        expect(getRoutine).not.toHaveBeenCalled();
     });
 });

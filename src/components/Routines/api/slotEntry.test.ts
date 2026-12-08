@@ -1,3 +1,4 @@
+import { describe, expect, test, vi } from "vitest";
 import axios from "axios";
 import { SlotEntry } from "@/components/Routines/models/SlotEntry";
 import { addSlotEntry, deleteSlotEntry, editSlotEntry } from "@/components/Routines/api/slotEntry";
@@ -7,9 +8,6 @@ import type { Mock } from "vitest";
 vi.mock("axios");
 
 describe("SlotEntry service tests", () => {
-    beforeEach(() => {
-        vi.clearAllMocks();
-    });
 
     test("addSlotEntry POSTs the serialized entry and returns the parsed SlotEntry", async () => {
         (axios.post as Mock).mockResolvedValue({ data: responseSlotEntry });

@@ -25,6 +25,10 @@ export const NutritionDiaryOverview = () => {
     // eslint-disable-next-line react-hooks/rules-of-hooks
     const planQuery = useFetchNutritionalPlanDateQuery(planId, params.date!);
 
+    if (planQuery.isError) {
+        return <p>{t('anErrorOccurred')}</p>;
+    }
+
     return planQuery.isLoading
         ? <LoadingPlaceholder />
         : <WgerContainerRightSidebar

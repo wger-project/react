@@ -1,12 +1,14 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { getTestQueryClient } from "@/tests/queryClient";
 import { render, screen, within } from '@testing-library/react';
 import { MeasurementCard } from "@/components/Dashboard/MeasurementCard";
+import { MeasurementCategory } from "@/components/Measurements";
 import {
-    MeasurementCategory,
-    useLatestMeasurementEntriesQuery,
-    useMeasurementEntriesQuery,
-    useMeasurementsCategoryQuery
-} from "@/components/Measurements";
+    getLatestMeasurementEntries,
+    getMeasurementCategories,
+    getMeasurementEntries
+} from "@/components/Measurements/api/measurements";
 import { MeasurementEntry } from "@/components/Measurements/models/Entry";
 import {
     TEST_MEASUREMENT_CATEGORY_1,
@@ -17,21 +19,21 @@ import {
 import type { Mock } from 'vitest';
 
 import { mockChartQueries } from "@/tests/chartQueries";
-vi.mock("@/components/Measurements/queries");
-vi.useFakeTimers();
+vi.mock("@/components/Measurements/api/measurements");
 
-const queryClient = new QueryClient();
+let queryClient: QueryClient;
+beforeEach(() => {
+    queryClient = getTestQueryClient();
+});
 
 /** Answers the entry reads of the table under each chart, by category */
 const mockEntryQueries = (byCategory: Record<string, MeasurementEntry[]>) => {
-    (useMeasurementEntriesQuery as Mock).mockImplementation(
-        (categoryId: string) => ({ data: byCategory[categoryId] ?? [] })
+    (getMeasurementEntries as Mock).mockImplementation(
+        async (categoryId: string) => byCategory[categoryId] ?? []
     );
     // the component rows of a group read the newest entry of each of them
-    (useLatestMeasurementEntriesQuery as Mock).mockImplementation(
-        (categoryIds: string[]) => ({
-            data: categoryIds.flatMap(id => (byCategory[id] ?? []).slice(0, 1)),
-        })
+    (getLatestMeasurementEntries as Mock).mockImplementation(
+        async (categoryIds: string[]) => categoryIds.flatMap(id => (byCategory[id] ?? []).slice(0, 1))
     );
 };
 
@@ -40,14 +42,10 @@ describe("smoke test the MeasurementCard component", () => {
     describe("Measurements available", () => {
 
         beforeEach(() => {
-            (useMeasurementsCategoryQuery as Mock).mockImplementation(() => ({
-                isSuccess: true,
-                isLoading: false,
-                data: [
-                    TEST_MEASUREMENT_CATEGORY_1,
-                    TEST_MEASUREMENT_CATEGORY_2
-                ]
-            }));
+            (getMeasurementCategories as Mock).mockResolvedValue([
+                TEST_MEASUREMENT_CATEGORY_1,
+                TEST_MEASUREMENT_CATEGORY_2
+            ]);
             // The cards read their points from the aggregated queries
             mockChartQueries([TEST_MEASUREMENT_SEED_1, TEST_MEASUREMENT_SEED_2]);
             mockEntryQueries({
@@ -66,9 +64,8 @@ describe("smoke test the MeasurementCard component", () => {
             );
 
             // Assert
-            expect(useMeasurementsCategoryQuery).toHaveBeenCalled();
-            expect(screen.getAllByText('Biceps').length).toBeGreaterThan(0);
-            expect(screen.getAllByText('11 %').length).toBeGreaterThan(0);
+            expect((await screen.findAllByText('Biceps')).length).toBeGreaterThan(0);
+            expect((await screen.findAllByText('11 %')).length).toBeGreaterThan(0);
             expect(screen.getAllByText('22 %').length).toBeGreaterThan(0);
             expect(screen.getAllByText('33 %').length).toBeGreaterThan(0);
             expect(screen.getAllByText('44 %').length).toBeGreaterThan(0);
@@ -89,11 +86,7 @@ describe("smoke test the MeasurementCard component", () => {
                 new MeasurementEntry('d-1', 'c-sys', new Date(2023, 1, 1, 8), 120, ''),
             ];
 
-            (useMeasurementsCategoryQuery as Mock).mockImplementation(() => ({
-                isSuccess: true,
-                isLoading: false,
-                data: [group]
-            }));
+            (getMeasurementCategories as Mock).mockResolvedValue([group]);
             mockChartQueries([
                 { category: group },
                 { category: systolic, entries: systolicEntries },
@@ -113,15 +106,15 @@ describe("smoke test the MeasurementCard component", () => {
             );
 
             // Assert
-            expect(screen.getAllByText('Blood pressure').length).toBeGreaterThan(0);
+            expect((await screen.findAllByText('Blood pressure')).length).toBeGreaterThan(0);
             // a typed component is listed under its metric type; the name the
             // server stored for it is English
             expect(screen.getAllByText('measurements.metricTypes.blood_pressure_systolic').length)
                 .toBeGreaterThan(0);
 
             // scoped to the table, the values also appear on the chart's axis
-            const table = within(screen.getByRole('table'));
-            expect(table.getByText('125 mmHg')).toBeInTheDocument();
+            const table = within(await screen.findByRole('table'));
+            expect(await table.findByText('125 mmHg')).toBeInTheDocument();
             // no reading yet for the diastolic component
             expect(table.getByText('—')).toBeInTheDocument();
             // only the latest reading is listed
@@ -134,11 +127,7 @@ describe("smoke test the MeasurementCard component", () => {
 
         beforeEach(() => {
             // A new user without any categories gets an empty list from the API
-            (useMeasurementsCategoryQuery as Mock).mockImplementation(() => ({
-                isSuccess: true,
-                isLoading: false,
-                data: []
-            }));
+            (getMeasurementCategories as Mock).mockResolvedValue([]);
         });
 
         test('renders the overview correctly', async () => {
@@ -151,8 +140,7 @@ describe("smoke test the MeasurementCard component", () => {
             );
 
             // Assert
-            expect(useMeasurementsCategoryQuery).toHaveBeenCalled();
-            expect(screen.getByText('nothingHereYet')).toBeInTheDocument();
+            expect(await screen.findByText('nothingHereYet')).toBeInTheDocument();
             expect(screen.getByText('nothingHereYetAction')).toBeInTheDocument();
             expect(screen.getByText('add')).toBeInTheDocument();
         });
@@ -161,15 +149,10 @@ describe("smoke test the MeasurementCard component", () => {
     describe("The query failed", () => {
 
         beforeEach(() => {
-            (useMeasurementsCategoryQuery as Mock).mockImplementation(() => ({
-                isSuccess: false,
-                isLoading: false,
-                isError: true,
-                data: undefined
-            }));
+            (getMeasurementCategories as Mock).mockRejectedValue(new Error('Server error'));
         });
 
-        test('falls back to the empty card instead of crashing', async () => {
+        test('shows the error instead of the empty card', async () => {
 
             // Act
             render(
@@ -179,18 +162,18 @@ describe("smoke test the MeasurementCard component", () => {
             );
 
             // Assert
-            expect(screen.getByText('nothingHereYet')).toBeInTheDocument();
+            expect(await screen.findByText('anErrorOccurred')).toBeInTheDocument();
+            expect(screen.getByText('Server error')).toBeInTheDocument();
+            // No call to action, it would create a duplicate of what failed to load
+            expect(screen.queryByText('nothingHereYet')).not.toBeInTheDocument();
+            expect(screen.queryByRole('button', { name: 'add' })).not.toBeInTheDocument();
         });
     });
 
     describe("The query is loading", () => {
 
         beforeEach(() => {
-            (useMeasurementsCategoryQuery as Mock).mockImplementation(() => ({
-                isSuccess: false,
-                isLoading: true,
-                data: undefined
-            }));
+            (getMeasurementCategories as Mock).mockReturnValue(new Promise(() => undefined));
         });
 
         test('shows the loading placeholder', async () => {

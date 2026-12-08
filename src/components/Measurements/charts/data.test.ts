@@ -1,16 +1,24 @@
 import {
     aggregatePerDay,
     averagePerDay,
+    bucketLevelFor,
     chartPointsFor,
+    chartPointsForBuckets,
+    chartQueryFor,
+    clampPeriods,
     downsample,
     movingAverage,
     overallChange,
+    planNamesAt,
     smoothedTrendline,
     weeklyDeltas
 } from "@/components/Measurements/charts/data";
-import { ChartPoint } from "@/components/Measurements/charts/series";
+import { ChartPoint, PlanPeriod } from "@/components/Measurements/charts/series";
+import { MeasurementBucket } from "@/components/Measurements/models/Bucket";
+import { MeasurementCategory } from "@/components/Measurements/models/Category";
 import { MeasurementEntry } from "@/components/Measurements/models/Entry";
-import { describe, expect, test } from 'vitest';
+import { testBloodPressureGroup, testSleepGroup } from "@/tests/measurementsTestData";
+import { afterEach, describe, expect, test, vi } from 'vitest';
 
 const entry = (date: Date, value: number, extraData: Record<string, unknown> = {}) =>
     new MeasurementEntry('d-1', 'c-1', date, value, '', 'user', extraData);
@@ -58,6 +66,64 @@ describe('chartPointsFor', () => {
 
         expect(points[0].min).toBeUndefined();
         expect(points[0].max).toBeUndefined();
+    });
+});
+
+describe('chartPointsForBuckets', () => {
+    const bucket = (start: Date, unit: string | null, count: number, sum: number, min: number, max: number) =>
+        new MeasurementBucket('c-1', start, unit, count, sum, min, max);
+
+    test('merges the unit slices of a bucket into a mean weighted by their counts', () => {
+        // Three kg readings averaging 90 and one lb reading of 80 kg: the mean
+        // over the four readings is 87.5, not the 85 between the two slices
+        const points = chartPointsForBuckets([
+            bucket(day(1), 'kg', 3, 270, 85, 95),
+            bucket(day(1), 'lb', 1, 176.37, 176.37, 176.37),
+        ], 'kg', 'kg');
+
+        expect(points).toStrictEqual([{ date: day(1).getTime(), value: 87.5, min: 80, max: 95 }]);
+    });
+
+    test('converts every slice into the target unit before merging', () => {
+        const [result] = chartPointsForBuckets([
+            bucket(day(1), 'kg', 1, 100, 100, 100),
+            bucket(day(1), 'lb', 1, 200, 200, 200),
+        ], 'lb', 'kg');
+
+        // 100 kg are 220.46 lb
+        expect(result.value).toBeCloseTo(210.23);
+        expect(result.min).toBe(200);
+        expect(result.max).toBe(220.46);
+    });
+
+    test('a slice without a unit is read in the category unit', () => {
+        const points = chartPointsForBuckets([bucket(day(1), null, 1, 176.37, 176.37, 176.37)], 'kg', 'lb');
+
+        expect(points[0].value).toBe(80);
+    });
+
+    test('leaves the range off a bucket without spread', () => {
+        const points = chartPointsForBuckets([bucket(day(1), 'kg', 2, 160, 80, 80)], 'kg', 'kg');
+
+        expect(points).toStrictEqual([{ date: day(1).getTime(), value: 80 }]);
+    });
+
+    test('a summed bucket is the total of its slices, without a range', () => {
+        const points = chartPointsForBuckets([
+            bucket(day(1), null, 2, 4000, 1000, 3000),
+            bucket(day(1), null, 1, 6000, 6000, 6000),
+        ], 'steps', 'steps', true);
+
+        expect(points).toStrictEqual([{ date: day(1).getTime(), value: 10000 }]);
+    });
+
+    test('keeps buckets with different starts apart, chronologically', () => {
+        const points = chartPointsForBuckets([
+            bucket(day(2), 'kg', 1, 81, 81, 81),
+            bucket(day(1), 'kg', 1, 80, 80, 80),
+        ], 'kg', 'kg');
+
+        expect(points.map(p => [p.date, p.value])).toEqual([[day(1).getTime(), 80], [day(2).getTime(), 81]]);
     });
 });
 
@@ -317,5 +383,114 @@ describe('overallChange', () => {
 
     test('is the difference between the first and the last point', () => {
         expect(overallChange([point(day(1), 80), point(day(2), 78)])).toBe(-2);
+    });
+});
+
+describe('bucketLevelFor', () => {
+    test.each([
+        { metricType: 'custom', chartType: 'auto', level: 'auto' },
+        { metricType: 'steps', chartType: 'auto', level: 'day' },
+        { metricType: 'custom', chartType: 'heatmap', level: 'day' },
+        { metricType: 'custom', chartType: 'delta', level: 'week' },
+        { metricType: 'steps', chartType: 'delta', level: 'week' },
+        { metricType: 'custom', chartType: 'distribution', level: 'auto' },
+        { metricType: 'steps', chartType: 'distribution', level: 'day' },
+        // A pick that does not fit the type reads what the derived chart needs
+        { metricType: 'custom', chartType: 'bar', level: 'auto' },
+        { metricType: 'blood_pressure', chartType: 'heatmap', level: 'auto' },
+    ] as const)('$metricType drawn as $chartType reads $level buckets', ({ metricType, chartType, level }) => {
+        expect(bucketLevelFor(metricType, chartType)).toBe(level);
+    });
+});
+
+describe('chartQueryFor', () => {
+    test('a single category asks for itself at the level of its chart', () => {
+        const category = new MeasurementCategory('c-1', 'Biceps', 'cm', 'custom', false, null, 0, 'delta');
+
+        expect(chartQueryFor(category, 'all')).toEqual({ ids: ['c-1'], level: 'week', filters: {} });
+    });
+
+    test('a group asks for its components in one call', () => {
+        expect(chartQueryFor(testBloodPressureGroup(), 'all'))
+            .toEqual({ ids: ['c-sys', 'c-dia'], level: 'auto', filters: {} });
+    });
+
+    test('a summed group reads daily totals', () => {
+        expect(chartQueryFor(testSleepGroup(), 'all').level).toBe('day');
+    });
+
+    test('a range limits the read', () => {
+        const category = new MeasurementCategory('c-1', 'Biceps', 'cm');
+
+        expect(chartQueryFor(category, 'lastMonth').filters).toEqual({ date__gte: expect.any(String) });
+    });
+
+    test('a group ignores the chart its parent picked', () => {
+        // A group's chart is structural, a heatmap pick must not turn its read into days
+        const parent = new MeasurementCategory('g-1', 'Group', '', 'custom', false, null, 0, 'heatmap');
+        parent.children = [new MeasurementCategory('c-1', 'One', 'cm', 'custom', false, 'g-1')];
+
+        expect(chartQueryFor(parent, 'all').level).toBe('auto');
+    });
+
+    describe('with a fixed clock', () => {
+        afterEach(() => {
+            vi.useRealTimers();
+        });
+
+        test('reads from the fetch cutoff, with the lead for the moving average', () => {
+            vi.useFakeTimers({ toFake: ['Date'] });
+            vi.setSystemTime(new Date(2026, 5, 15, 12, 30));
+            const category = new MeasurementCategory('c-1', 'Biceps', 'cm');
+
+            // 30 days of range plus the 30 day lead, at midnight
+            expect(chartQueryFor(category, 'lastMonth').filters)
+                .toStrictEqual({ date__gte: new Date(2026, 3, 16).toISOString() });
+        });
+    });
+});
+
+describe('clampPeriods', () => {
+    const period = (start: number, end: number, name: string = 'Plan'): PlanPeriod =>
+        ({ start: day(start).getTime(), end: day(end).getTime(), name: name });
+    const points = [point(day(10), 1), point(day(20), 2)];
+
+    test('has no periods without points', () => {
+        expect(clampPeriods([period(1, 28)], [])).toEqual([]);
+    });
+
+    test.each([
+        { title: 'inside the span stays as it is', input: period(12, 15), output: [period(12, 15)] },
+        { title: 'starting before the span is cut at its start', input: period(5, 15), output: [period(10, 15)] },
+        { title: 'ending after the span is cut at its end', input: period(15, 25), output: [period(15, 20)] },
+        { title: 'covering the span is cut on both sides', input: period(1, 28), output: [period(10, 20)] },
+        { title: 'entirely before the span is dropped', input: period(1, 5), output: [] },
+        { title: 'entirely after the span is dropped', input: period(22, 28), output: [] },
+        { title: 'only touching the start is dropped', input: period(5, 10), output: [] },
+        { title: 'only touching the end is dropped', input: period(20, 25), output: [] },
+    ])('a period $title', ({ input, output }) => {
+        expect(clampPeriods([input], points)).toStrictEqual(output);
+    });
+
+    test('keeps the name of a clamped period', () => {
+        expect(clampPeriods([period(1, 28, 'Cut')], points)[0].name).toBe('Cut');
+    });
+});
+
+describe('planNamesAt', () => {
+    const periods: PlanPeriod[] = [
+        { start: day(1).getTime(), end: day(10).getTime(), name: 'Bulk' },
+        { start: day(10).getTime(), end: day(20).getTime(), name: 'Cut' },
+    ];
+
+    test.each([
+        { at: 5, names: ['Bulk'] },
+        // Both bounds belong to the period, so a shared edge names both plans
+        { at: 1, names: ['Bulk'] },
+        { at: 10, names: ['Bulk', 'Cut'] },
+        { at: 20, names: ['Cut'] },
+        { at: 25, names: [] },
+    ])('on day $at names $names', ({ at, names }) => {
+        expect(planNamesAt(periods, day(at).getTime())).toEqual(names);
     });
 });

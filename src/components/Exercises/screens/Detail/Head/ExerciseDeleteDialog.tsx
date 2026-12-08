@@ -28,6 +28,7 @@ import {
     useFetchExerciseQuery,
 } from "@/components/Exercises/queries";
 import { SERVER_URL } from "@/config";
+import { FormQueryErrors } from "@/core/ui/Widgets/FormError";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
@@ -59,12 +60,17 @@ export function ExerciseDeleteDialog(props: {
         setSameExerciseError(false);
     };
 
-    const handleDeleteTranslation = async () => {
-        await deleteTranslationMutation.mutateAsync(
-            props.currentExercise.getTranslation(props.currentLanguage)!.id!
+    // On failure the dialog stays open and shows the error below its content
+    const handleDeleteTranslation = () => {
+        deleteTranslationMutation.mutate(
+            props.currentExercise.getTranslation(props.currentLanguage)!.id!,
+            {
+                onSuccess: () => {
+                    props.onClose();
+                    props.onChangeLanguage();
+                }
+            }
         );
-        props.onClose();
-        props.onChangeLanguage();
     };
 
     const handleDeleteBase = async (handleReplacement: boolean = false) => {
@@ -79,6 +85,9 @@ export function ExerciseDeleteDialog(props: {
             } else {
                 await deleteExerciseMutation.mutateAsync();
             }
+        } catch {
+            // The mutation holds the error, the dialog shows it
+            return;
         } finally {
             setIsProcessing(false);
         }
@@ -216,6 +225,8 @@ export function ExerciseDeleteDialog(props: {
                     />
                 </Box>
             </>}
+            <FormQueryErrors mutationQuery={deleteExerciseMutation} />
+            <FormQueryErrors mutationQuery={deleteTranslationMutation} />
         </DialogContent>
         <DialogActions>
             <Button onClick={() => props.onClose()} disabled={isProcessing}>{t('cancel')}</Button>

@@ -7,12 +7,18 @@ import Stack from "@mui/system/Stack";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { DashboardCard } from "./DashboardCard";
+import { ErrorCard } from "./ErrorCard";
 
 export const TrophiesCard = () => {
+    const [t] = useTranslation();
     const trophiesQuery = useUserTrophiesQuery();
 
     if (trophiesQuery.isLoading) {
         return <LoadingPlaceholder />;
+    }
+
+    if (trophiesQuery.isError) {
+        return <ErrorCard title={t("trophies.trophies")} error={trophiesQuery.error} />;
     }
 
     // PR trophies have their own treatment and are kept out of this widget

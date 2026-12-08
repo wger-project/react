@@ -1,7 +1,8 @@
+import { describe, expect, test, vi } from 'vitest';
 import { getGroupEntryPage } from "@/components/Measurements/api/measurements";
-import { MeasurementCategory } from "@/components/Measurements/models/Category";
 import { MeasurementEntry } from "@/components/Measurements/models/Entry";
 import { useGroupReadingsQuery } from "@/components/Measurements/queries";
+import { testBloodPressureGroup } from "@/tests/measurementsTestData";
 import { getTestQueryClient } from "@/tests/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from '@testing-library/react';
@@ -9,15 +10,6 @@ import React from "react";
 import type { Mock } from 'vitest';
 
 vi.mock("@/components/Measurements/api/measurements");
-
-const group = () => {
-    const bloodPressure = new MeasurementCategory('g-1', 'Blood pressure', 'mmHg', 'blood_pressure');
-    bloodPressure.children = [
-        new MeasurementCategory('c-sys', 'Systolic', 'mmHg', 'blood_pressure_systolic', false, 'g-1', 0),
-        new MeasurementCategory('c-dia', 'Diastolic', 'mmHg', 'blood_pressure_diastolic', false, 'g-1', 1),
-    ];
-    return bloodPressure;
-};
 
 /** A day's reading, as the two entries it is stored as */
 const reading = (day: number) => [
@@ -33,12 +25,10 @@ const renderReadings = (pageSize: number) => {
     // Spread rather than returned: the query result tracks which fields are
     // read during a render and only re-renders on those, and a bare hook reads
     // none of them. The widget reads them by rendering with them.
-    return renderHook(() => ({ ...useGroupReadingsQuery(group(), pageSize) }), { wrapper });
+    return renderHook(() => ({ ...useGroupReadingsQuery(testBloodPressureGroup(), pageSize) }), { wrapper });
 };
 
 describe("useGroupReadingsQuery", () => {
-
-    beforeEach(() => vi.clearAllMocks());
 
     test('cuts the readings into pages and reports there is more', async () => {
         // Three readings' worth of entries for a page of two, i.e. the server

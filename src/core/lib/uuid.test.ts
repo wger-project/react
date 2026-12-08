@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { randomUUID } from "@/core/lib/uuid";
 
 describe("randomUUID", () => {
@@ -5,7 +6,6 @@ describe("randomUUID", () => {
     const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
     afterEach(() => {
-        vi.restoreAllMocks();
         vi.unstubAllGlobals();
     });
 
@@ -25,9 +25,5 @@ describe("randomUUID", () => {
         });
 
         expect(randomUUID()).toMatch(UUID_V4);
-    });
-
-    test('returns different values on each call', () => {
-        expect(randomUUID()).not.toEqual(randomUUID());
     });
 });

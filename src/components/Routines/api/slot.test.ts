@@ -1,3 +1,4 @@
+import { describe, expect, test, vi } from 'vitest';
 import axios from "axios";
 import { Slot } from "@/components/Routines/models/Slot";
 import { addSlot, deleteSlot, editSlot } from "@/components/Routines/api/slot";
@@ -14,10 +15,6 @@ describe("Slot service tests", () => {
         comment: 'test',
         config: null
     };
-
-    beforeEach(() => {
-        vi.clearAllMocks();
-    });
 
     test('Creates a new Slot', async () => {
         (axios.post as Mock).mockImplementation(() => Promise.resolve({ data: { id: 123, ...slotApiData } }));

@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
+import axios from 'axios';
 import i18n from 'i18next';
 import { TextDecoder, TextEncoder } from 'node:util';
 import { initReactI18next } from 'react-i18next';
@@ -78,7 +79,23 @@ class MockIntersectionObserver {
 global.ResizeObserver = MockResizeObserver;
 global.IntersectionObserver = MockIntersectionObserver;
 
+/*
+ * Block real HTTP requests: an unmocked api/ function would otherwise call the
+ * server from the config mock, and React Query would swallow the error. The
+ * request is rejected and the test fails in afterEach.
+ */
+const unmockedRequests: string[] = [];
+axios.defaults.adapter = config => {
+    unmockedRequests.push(`${config.method?.toUpperCase()} ${config.url}`);
+    return Promise.reject(new Error(`Unmocked request in test: ${config.url}`));
+};
+
 // runs a cleanup after each test case (e.g. clearing jsdom)
 afterEach(() => {
     cleanup();
+
+    if (unmockedRequests.length > 0) {
+        const requests = unmockedRequests.splice(0);
+        throw new Error(`Unmocked HTTP requests, mock the api/ function:\n${requests.join('\n')}`);
+    }
 });

@@ -9,8 +9,16 @@ import { NutritionCard } from "@/components/Dashboard/NutritionCard";
 import { RoutineCard } from "@/components/Dashboard/RoutineCard";
 import { TrophiesCard } from "@/components/Dashboard/TrophiesCard";
 import { WeightCard } from "@/components/Dashboard/WeightCard";
+import isEqual from "lodash/isEqual";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Layout, LayoutItem, Responsive, ResponsiveLayouts, useContainerWidth, } from "react-grid-layout";
+import {
+    getBreakpointFromWidth,
+    Layout,
+    LayoutItem,
+    Responsive,
+    ResponsiveLayouts,
+    useContainerWidth,
+} from "react-grid-layout";
 import "react-grid-layout/css/styles.css";
 import "react-resizable/css/styles.css";
 import { useTranslation } from "react-i18next";
@@ -27,6 +35,8 @@ type DashboardState = {
 };
 
 const BREAKPOINTS = ['lg', 'md', 'sm', 'xs'] as const;
+
+const BREAKPOINT_WIDTHS = { lg: 1200, md: 996, sm: 768, xs: 480 };
 
 // Define widget types for extensibility
 export type WidgetType = "routine" | "nutrition" | "weight" | "calendar" | "measurement" | "trophies";
@@ -301,30 +311,32 @@ export const ConfigurableDashboard: React.FC<ConfigurableDashboardProps> = ({ en
         return AVAILABLE_WIDGETS.filter((w) => selectedWidgetIds.includes(w.id));
     }, [selectedWidgetIds]);
 
+    // Re-use the saved layouts if they were saved for the same widgets, otherwise
+    // generate defaults for the visible ones
     const [layouts, setLayouts] = useState<ResponsiveLayouts>(() => {
-        const saved = loadDashboardState();
-        return (saved && saved.layouts) || generateDefaultLayouts(visibleWidgets);
-    });
-
-    // when selected widgets change, either re-use the saved layouts (if the saved selection matches)
-    // or generate defaults for the new visible set
-    useEffect(() => {
         const saved = loadDashboardState();
         if (saved && Array.isArray(saved.selectedWidgetIds) && saved.layouts) {
             // compare as sets (order-insensitive)
             const sameLength = saved.selectedWidgetIds.length === selectedWidgetIds.length;
             const sameMembers = saved.selectedWidgetIds.every((id) => selectedWidgetIds.includes(id));
             if (sameLength && sameMembers) {
-                setLayouts(saved.layouts);
-                return;
+                return saved.layouts;
             }
         }
-        setLayouts(generateDefaultLayouts(visibleWidgets));
-    }, [selectedWidgetIds, visibleWidgets]);
+        return generateDefaultLayouts(visibleWidgets);
+    });
 
-    const handleLayoutChange = useCallback((_: Layout, allLayouts: ResponsiveLayouts) => {
-        setLayouts(allLayouts);
-    }, []);
+    /*
+     * Only takes the layout of the breakpoint on screen. The grid reports the other
+     * breakpoints from its own copy, which lags one update behind the layouts passed
+     * in: taking those over too made both sides overwrite each other endlessly.
+     */
+    const handleLayoutChange = useCallback((currentLayout: Layout) => {
+        const breakpoint = getBreakpointFromWidth(BREAKPOINT_WIDTHS, width);
+        setLayouts((prev) => isEqual(prev[breakpoint], currentLayout)
+            ? prev
+            : { ...prev, [breakpoint]: currentLayout });
+    }, [width]);
 
     // Reset to defaults for all available widgets and make all widgets visible
     const handleResetLayout = useCallback(() => {
@@ -350,16 +362,19 @@ export const ConfigurableDashboard: React.FC<ConfigurableDashboardProps> = ({ en
     const openWidgetMenu = (e: React.MouseEvent<HTMLElement>) => setAnchorEl(e.currentTarget);
     const closeWidgetMenu = () => setAnchorEl(null);
 
+    // Changing the selection starts over with the default layouts for the new set
     const toggleWidget = (id: string) => {
         // If currently selected -> remove from selected and add to hidden
-        if (selectedWidgetIds.includes(id)) {
-            setSelectedWidgetIds((prev) => prev.filter((p) => p !== id));
-            setHiddenWidgetIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
-        } else {
+        const newSelection = selectedWidgetIds.includes(id)
+            ? selectedWidgetIds.filter((p) => p !== id)
             // If currently hidden or not present -> add to selected and remove from hidden
-            setSelectedWidgetIds((prev) => [...prev, id]);
-            setHiddenWidgetIds((prev) => prev.filter((h) => h !== id));
-        }
+            : [...selectedWidgetIds, id];
+
+        setSelectedWidgetIds(newSelection);
+        setHiddenWidgetIds((prev) => newSelection.includes(id)
+            ? prev.filter((h) => h !== id)
+            : (prev.includes(id) ? prev : [...prev, id]));
+        setLayouts(generateDefaultLayouts(AVAILABLE_WIDGETS.filter((w) => newSelection.includes(w.id))));
     };
 
     useEffect(() => {
@@ -371,7 +386,7 @@ export const ConfigurableDashboard: React.FC<ConfigurableDashboardProps> = ({ en
         () => ({
             className: "layout",
             layouts: layouts,
-            breakpoints: { lg: 1200, md: 996, sm: 768, xs: 480 },
+            breakpoints: BREAKPOINT_WIDTHS,
             cols: { lg: 12, md: 12, sm: 12, xs: 12 },
             onLayoutChange: handleLayoutChange,
             dragConfig: {

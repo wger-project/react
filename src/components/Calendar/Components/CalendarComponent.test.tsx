@@ -1,4 +1,7 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { MeasurementCategory, MeasurementEntry } from "@/components/Measurements";
+import { getProfile } from "@/components/User/api/profile";
+import { testProfileDataVerified } from "@/tests/userTestdata";
 import {
     getAllMeasurementEntries,
     getMeasurementCategories
@@ -8,7 +11,7 @@ import { deleteSession, getSessions } from "@/components/Routines/api/session";
 import { WorkoutSession } from "@/components/Routines/models/WorkoutSession";
 import { getBodyWeightCategory, getWeights } from "@/components/Measurements/api/bodyWeight";
 import { TEST_DIARY_ENTRY_1, TEST_DIARY_ENTRY_2 } from "@/tests/nutritionDiaryTestdata";
-import { testQueryClient } from "@/tests/queryClient";
+import { getTestQueryClient } from "@/tests/queryClient";
 import {
     makeWeightEntry,
     TEST_BODY_WEIGHT_CATEGORY_UUID,
@@ -16,8 +19,8 @@ import {
 } from "@/tests/weight/testData";
 import { testWorkoutSession } from "@/tests/workoutLogsRoutinesTestData";
 import { dateToLocale, dateToYYYYMMDD } from "@/core/lib/date";
-import { QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import i18n from "i18next";
 import React from "react";
@@ -26,13 +29,18 @@ import { BrowserRouter } from "react-router-dom";
 import type { Mock } from 'vitest';
 import CalendarComponent from "./CalendarComponent";
 
+let queryClient: QueryClient;
+beforeEach(() => {
+    queryClient = getTestQueryClient();
+    // metric
+    (getProfile as Mock).mockResolvedValue(testProfileDataVerified);
+});
+
 vi.mock("@/components/Measurements/api/measurements");
 vi.mock("@/components/Nutrition/api/nutritionalDiary");
 vi.mock("@/components/Routines/api/session");
 vi.mock("@/components/Measurements/api/bodyWeight");
-vi.mock('@/components/User/queries/profile', () => ({
-    useProfileQuery: () => ({ isLoading: false, data: { useMetric: true } }),
-}));
+vi.mock("@/components/User/api/profile");
 
 
 /*
@@ -108,11 +116,9 @@ describe('CalendarComponent', () => {
             TEST_DIARY_ENTRY_2,
         ]));
 
-        testQueryClient.clear();
     });
 
     afterEach(() => {
-        vi.clearAllMocks();
         vi.useRealTimers();
     });
 
@@ -120,7 +126,7 @@ describe('CalendarComponent', () => {
         render(
             <BrowserRouter>
                 <I18nextProvider i18n={i18n}>
-                    <QueryClientProvider client={testQueryClient}>
+                    <QueryClientProvider client={queryClient}>
                         <CalendarComponent />
                     </QueryClientProvider>
                 </I18nextProvider>
@@ -164,35 +170,20 @@ describe('CalendarComponent', () => {
         expect(dayCells.length % 7).toBe(0);
     });
 
-    test('does not navigate past the current month', () => {
+    test('does not navigate past the current month', async () => {
         renderComponent();
 
         // Act - there is nothing to log in the future
-        fireEvent.click(screen.getByText('>'));
+        await user.click(screen.getByText('>'));
 
         // Assert
         expect(screen.getByText('December 2024')).toBeInTheDocument();
 
         // ...but going back and forth again works
-        fireEvent.click(screen.getByText('<'));
+        await user.click(screen.getByText('<'));
         expect(screen.getByText('November 2024')).toBeInTheDocument();
-        fireEvent.click(screen.getByText('>'));
+        await user.click(screen.getByText('>'));
         expect(screen.getByText('December 2024')).toBeInTheDocument();
-    });
-
-    test('navigates to previous and next month', () => {
-        renderComponent();
-
-        const previousMonthDate = new Date(currentYear, currentMonth - 1, 1);
-        const previousMonthName = previousMonthDate.toLocaleString('en-US', { month: 'long' });
-        const previousMonthYear = previousMonthDate.getFullYear();
-
-        fireEvent.click(screen.getByText('<'));
-        expect(screen.getByText(`${previousMonthName} ${previousMonthYear}`)).toBeInTheDocument();
-
-        fireEvent.click(screen.getByText('>'));
-        const currentMonthName = today.toLocaleString('en-US', { month: 'long' });
-        expect(screen.getByText(`${currentMonthName} ${currentYear}`)).toBeInTheDocument();
     });
 
     test('displays measurement details for selected day', async () => {

@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, test, vi } from 'vitest';
 import {
     addBaseConfig,
     AddBaseConfigParams,
@@ -123,7 +124,6 @@ describe('Config Service', () => {
     const mockAddData: AddBaseConfigParams = { value: 10, slot_entry: 1 };
 
     beforeEach(() => {
-        vi.clearAllMocks();
 
         (editBaseConfig as Mock).mockResolvedValue({ data: mockEditData });
         (addBaseConfig as Mock).mockResolvedValue({ id: 2, value: 200 });

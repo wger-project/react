@@ -174,17 +174,24 @@ const useSlotDeletion = (day: Day, routineId: number) => {
     const deleteSlotQuery = useDeleteSlotQuery(routineId);
     const [openSnackbar, setOpenSnackbar] = useState(false);
     const [slotToDelete, setSlotToDelete] = useState<Slot | null>(null);
+    // Remounts the snackbar on every deletion, so each one gets the full undo time
+    const [deletionCount, setDeletionCount] = useState(0);
 
     const handleCloseSnackbar = (
         event: React.SyntheticEvent | Event,
         reason?: SnackbarCloseReason,
     ) => {
+        // A click elsewhere on the page neither deletes nor undoes
+        if (reason === 'clickaway') {
+            return;
+        }
+
         if (slotToDelete !== null) {
             if (reason === 'timeout') {
                 // Delete on the server
                 deleteSlotQuery.mutate(slotToDelete.id!);
                 setSlotToDelete(null);
-            } else if (reason !== 'clickaway') {
+            } else {
                 // Undo the deletion - re-add the slot using its sort value
                 day.slots = [...day.slots, slotToDelete].sort((a, b) => a.order - b.order);
                 setSlotToDelete(null);
@@ -202,12 +209,18 @@ const useSlotDeletion = (day: Day, routineId: number) => {
             const [deletedSlot] = updatedSlots.splice(slotIndex, 1);
             day.slots = updatedSlots;
 
+            // The undo only covers the latest deletion, an earlier pending one is final now
+            if (slotToDelete !== null) {
+                deleteSlotQuery.mutate(slotToDelete.id!);
+            }
+
             setSlotToDelete(deletedSlot);
+            setDeletionCount(count => count + 1);
             setOpenSnackbar(true);
         }
     };
 
-    return { openSnackbar, handleCloseSnackbar, handleDeleteSlot };
+    return { openSnackbar, deletionCount, handleCloseSnackbar, handleDeleteSlot };
 };
 
 
@@ -301,7 +314,12 @@ export const DayDetails = (props: {
     const [showAutocompleterForSlot, setShowAutocompleterForSlot] = useState<number | null>(null);
     const [simpleMode, setSimpleMode] = useState(true);
 
-    const { openSnackbar, handleCloseSnackbar, handleDeleteSlot } = useSlotDeletion(props.day, props.routineId);
+    const {
+        openSnackbar,
+        deletionCount,
+        handleCloseSnackbar,
+        handleDeleteSlot
+    } = useSlotDeletion(props.day, props.routineId);
 
     const handleAddSlotEntry = (slotId: number) => {
         const slot = props.day.slots.find(s => s.id === slotId);
@@ -439,6 +457,7 @@ export const DayDetails = (props: {
             </Droppable>
         </DragDropContext>
         <Snackbar
+            key={deletionCount}
             open={openSnackbar}
             autoHideDuration={SNACKBAR_AUTO_HIDE_DURATION}
             onClose={handleCloseSnackbar}
@@ -457,7 +476,7 @@ export const DayDetails = (props: {
                     </Button>
                 }
             >
-                Set successfully deleted
+                {t('successfullyDeleted')}
             </Alert>
         </Snackbar>
         {!props.day.isRest && <Button

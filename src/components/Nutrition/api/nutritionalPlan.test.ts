@@ -1,3 +1,4 @@
+import { describe, expect, test, vi } from 'vitest';
 import { getMealsForPlan } from "@/components/Nutrition/api/meal";
 import { getNutritionalDiaryEntries } from "@/components/Nutrition/api/nutritionalDiary";
 import {
@@ -33,10 +34,6 @@ vi.mock("@/components/Nutrition/api/nutritionalDiary", async () => {
 });
 
 describe("Nutritional plan service tests", () => {
-
-    beforeEach(() => {
-        vi.clearAllMocks();
-    });
 
     test('GET plans - sparse', async () => {
 

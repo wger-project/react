@@ -1,24 +1,36 @@
-import { QueryClientProvider } from '@tanstack/react-query';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { Mock } from "vitest";
+import { getProfile } from "@/components/User/api/profile";
+import { testProfileDataImperial, testProfileDataVerified } from "@/tests/userTestdata";
+import { getBodyWeightCategory } from "@/components/Measurements/api/bodyWeight";
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MeasurementEntry } from "@/components/Measurements";
 import { deleteSession } from "@/components/Routines/api/session";
 import { WorkoutSession } from "@/components/Routines/models/WorkoutSession";
-import { testQueryClient } from "@/tests/queryClient";
-import { makeWeightEntry } from "@/tests/weight/testData";
+import { getTestQueryClient } from "@/tests/queryClient";
+import { makeWeightEntry, testBodyWeightCategory } from "@/tests/weight/testData";
 import React from 'react';
 import { TEST_INGREDIENT_1 } from "@/tests/ingredientTestdata";
 import { TEST_DIARY_ENTRY_1, TEST_DIARY_ENTRY_2 } from "@/tests/nutritionDiaryTestdata";
-import { testWorkoutLogs, testWorkoutSession } from "@/tests/workoutLogsRoutinesTestData";
+import { testWorkoutLogCurls, testWorkoutLogs, testWorkoutSession } from "@/tests/workoutLogsRoutinesTestData";
 import { dateToLocale } from "@/core/lib/date";
 import { DayProps } from './CalendarComponent';
 import Entries from './Entries';
 
+let queryClient: QueryClient;
+beforeEach(() => {
+    queryClient = getTestQueryClient();
+    // metric
+    (getProfile as Mock).mockResolvedValue(testProfileDataVerified);
+    // stored in kg
+    (getBodyWeightCategory as Mock).mockResolvedValue(testBodyWeightCategory);
+});
+
 vi.mock("@/components/Measurements/api/bodyWeight");
 vi.mock("@/components/Routines/api/session");
-vi.mock('@/components/User/queries/profile', () => ({
-    useProfileQuery: () => ({ isLoading: false, data: { useMetric: true } }),
-}));
+vi.mock("@/components/User/api/profile");
 
 describe('Entries Component', () => {
     const mockDate = new Date('2025-4-25');
@@ -35,7 +47,7 @@ describe('Entries Component', () => {
 
     test('Correctly shows date and title', () => {
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <Entries selectedDay={defaultProps} />
             </QueryClientProvider>
         );
@@ -44,20 +56,25 @@ describe('Entries Component', () => {
         expect(screen.getByText(dateToLocale(mockDate), { exact: false })).toBeInTheDocument();
     });
 
-    test('Shows weight entry, if available', () => {
+    test.each([
+        { name: 'metric', profile: testProfileDataVerified, shown: '75.5 server.kg' },
+        { name: 'imperial', profile: testProfileDataImperial, shown: '166.5 server.lb' },
+    ])('Shows weight entry in the unit of a $name profile', async ({ profile, shown }) => {
+        (getProfile as Mock).mockResolvedValue(profile);
         const propsWithWeight = {
             ...defaultProps,
             weightEntry: mockWeightEntry
         };
 
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <Entries selectedDay={propsWithWeight} />
             </QueryClientProvider>
         );
 
         expect(screen.getByText('weight')).toBeInTheDocument();
-        expect(screen.getByText('75.5 server.kg')).toBeInTheDocument();
+        // The unit follows the profile, so wait until it is read
+        expect(await screen.findByText(shown)).toBeInTheDocument();
     });
 
     test('Shows measurement directly, if theres only one entry', () => {
@@ -69,7 +86,7 @@ describe('Entries Component', () => {
         };
 
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <Entries selectedDay={propsWithOneMeasurement} />
             </QueryClientProvider>
         );
@@ -88,7 +105,7 @@ describe('Entries Component', () => {
         };
 
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <Entries selectedDay={propsWithMultipleMeasurements} />
             </QueryClientProvider>
         );
@@ -101,7 +118,7 @@ describe('Entries Component', () => {
         const user = userEvent.setup();
         await user.click(screen.getByText('measurements.measurements'));
 
-        expect(screen.queryByText('Chest size')).toBeInTheDocument();
+        expect(screen.getByText('Chest size')).toBeInTheDocument();
         expect(screen.getByText('Arm size')).toBeInTheDocument();
     });
 
@@ -112,7 +129,7 @@ describe('Entries Component', () => {
         };
 
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <Entries selectedDay={propsWithSession} />
             </QueryClientProvider>
         );
@@ -139,7 +156,7 @@ describe('Entries Component', () => {
         };
 
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <Entries selectedDay={propsWithSession} />
             </QueryClientProvider>
         );
@@ -164,7 +181,7 @@ describe('Entries Component', () => {
         };
 
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <Entries selectedDay={propsWithSession} />
             </QueryClientProvider>
         );
@@ -185,13 +202,13 @@ describe('Entries Component', () => {
                     ...testWorkoutSession,
                     id: 'bbbbbbbb-bbbb-bbbb-bbbb-000000000002',
                     notes: 'evening workout',
-                    logs: []
+                    logs: [testWorkoutLogCurls]
                 }),
             ]
         };
 
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <Entries selectedDay={propsWithSessions} />
             </QueryClientProvider>
         );
@@ -205,6 +222,7 @@ describe('Entries Component', () => {
         await user.click(screen.getByText(/morning workout/));
 
         expect(screen.getByText(/^8 × 80/)).toBeInTheDocument();
+        expect(screen.queryByText(/^12 × 20/)).not.toBeInTheDocument();
     });
 
     test('Shows the nutrition diary entries in a collapsible', async () => {
@@ -214,7 +232,7 @@ describe('Entries Component', () => {
         };
 
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <Entries selectedDay={propsWithNutrition} />
             </QueryClientProvider>
         );

@@ -1,19 +1,25 @@
-import { QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from "@testing-library/user-event";
-import { useProfileQuery } from "@/components/User";
+import { getProfile } from "@/components/User/api/profile";
 import { DayForm } from "@/components/Routines/widgets/forms/DayForm";
-import { editDay } from "@/components/Routines/api/day";
-import { testQueryClient } from "@/tests/queryClient";
+import { Day } from "@/components/Routines/models/Day";
+import { deleteDay, editDay } from "@/components/Routines/api/day";
+import { getTestQueryClient } from "@/tests/queryClient";
 import { testProfileDataVerified } from "@/tests/userTestdata";
 import { testRoutine1 } from "@/tests/workoutRoutinesTestData";
 import type { Mock } from 'vitest';
 
+let queryClient: QueryClient;
+beforeEach(() => {
+    queryClient = getTestQueryClient();
+});
+
 
 vi.mock("@/components/Routines/api/day");
-vi.mock("@/components/User/queries/profile");
+vi.mock("@/components/User/api/profile");
 const mockEditDay = editDay as Mock;
-const mockUseProfileQuery = useProfileQuery as Mock;
 
 
 describe('Tests for the DayForm', () => {
@@ -22,20 +28,17 @@ describe('Tests for the DayForm', () => {
 
     beforeEach(() => {
         user = userEvent.setup();
-        mockEditDay.mockClear();
-
-        mockUseProfileQuery.mockImplementation(() => (
-            { isLoading: false, data: testProfileDataVerified }
-        ));
+        mockEditDay.mockImplementation(async day => day);
+        (getProfile as Mock).mockResolvedValue(testProfileDataVerified);
     });
 
-    function renderWidget() {
+    function renderWidget(day: Day = testRoutine1.days[0], setSelectedDayIndex = vi.fn()) {
         render(
-            <QueryClientProvider client={testQueryClient}>
+            <QueryClientProvider client={queryClient}>
                 <DayForm
-                    day={testRoutine1.days[0]}
+                    day={day}
                     routineId={1}
-                    setSelectedDayIndex={vi.fn()}
+                    setSelectedDayIndex={setSelectedDayIndex}
                 />
             </QueryClientProvider>
         );
@@ -71,7 +74,7 @@ describe('Tests for the DayForm', () => {
         await user.click(screen.getByRole('button', { name: /save/i }));
 
         // Assert
-        expect(mockEditDay).toHaveBeenCalledTimes(1);
+        await waitFor(() => expect(mockEditDay).toHaveBeenCalledTimes(1));
         expect(mockEditDay).toHaveBeenCalledWith(
             expect.objectContaining({
                 id: 5,
@@ -106,5 +109,127 @@ describe('Tests for the DayForm', () => {
                 needLogsToAdvance: true,
             })
         );
+    });
+
+    describe('rest day switch', () => {
+        const testRestDay = testRoutine1.days[1];
+
+        test('asks for confirmation before turning a day into a rest day', async () => {
+            renderWidget();
+
+            await user.click(screen.getByRole('switch', { name: /routines\.restday/i }));
+            const dialog = screen.getByRole('dialog');
+            expect(within(dialog).getByText('routines.confirmRestDay')).toBeInTheDocument();
+            expect(mockEditDay).not.toHaveBeenCalled();
+
+            await user.click(within(dialog).getByRole('button', { name: 'continue' }));
+
+            await waitFor(() => expect(mockEditDay).toHaveBeenCalledTimes(1));
+            expect(mockEditDay).toHaveBeenCalledWith(expect.objectContaining({ id: 5, isRest: true }));
+            await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+            expect(screen.getByRole('switch', { name: /routines\.restday/i })).toBeChecked();
+
+            // A rest day has nothing to edit
+            expect(screen.getByRole('textbox', { name: /name/i })).toBeDisabled();
+            expect(screen.getByRole('textbox', { name: /description/i })).toBeDisabled();
+            expect(screen.getByRole('button', { name: /save/i })).toBeDisabled();
+        });
+
+        test('cancelling the confirmation keeps the day as it is', async () => {
+            renderWidget();
+
+            await user.click(screen.getByRole('switch', { name: /routines\.restday/i }));
+            await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'cancel' }));
+
+            await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+            expect(screen.getByRole('switch', { name: /routines\.restday/i })).not.toBeChecked();
+            expect(screen.getByRole('textbox', { name: /name/i })).toBeEnabled();
+            expect(mockEditDay).not.toHaveBeenCalled();
+        });
+
+        test('turning a rest day back into a workout day needs no confirmation', async () => {
+            renderWidget(testRestDay);
+            expect(screen.getByRole('textbox', { name: /name/i })).toBeDisabled();
+
+            await user.click(screen.getByRole('switch', { name: /routines\.restday/i }));
+
+            await waitFor(() => expect(mockEditDay).toHaveBeenCalledTimes(1));
+            expect(mockEditDay).toHaveBeenCalledWith(expect.objectContaining({ id: testRestDay.id, isRest: false }));
+            expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+            expect(screen.getByRole('switch', { name: /routines\.restday/i })).not.toBeChecked();
+            expect(screen.getByRole('textbox', { name: /name/i })).toBeEnabled();
+        });
+    });
+
+    describe('deleting the day', () => {
+        beforeEach(() => {
+            (deleteDay as Mock).mockResolvedValue(undefined);
+        });
+
+        test('deletes the day after the confirmation and clears the selection', async () => {
+            const setSelectedDayIndex = vi.fn();
+            renderWidget(testRoutine1.days[0], setSelectedDayIndex);
+
+            await user.click(screen.getByRole('button', { name: 'delete' }));
+            expect(screen.getByText('routines.deleteDayConfirmation')).toBeInTheDocument();
+            expect(deleteDay).not.toHaveBeenCalled();
+
+            // The modal hides the rest of the page, so this is its button
+            await user.click(screen.getByRole('button', { name: 'delete' }));
+
+            await waitFor(() => expect(deleteDay).toHaveBeenCalledWith(5));
+            expect(setSelectedDayIndex).toHaveBeenCalledWith(null);
+        });
+
+        test('closing the confirmation deletes nothing', async () => {
+            const setSelectedDayIndex = vi.fn();
+            renderWidget(testRoutine1.days[0], setSelectedDayIndex);
+
+            await user.click(screen.getByRole('button', { name: 'delete' }));
+            await user.click(screen.getByRole('button', { name: 'close' }));
+
+            await waitFor(() => expect(screen.queryByText('routines.deleteDayConfirmation')).not.toBeInTheDocument());
+            expect(deleteDay).not.toHaveBeenCalled();
+            expect(setSelectedDayIndex).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('validation', () => {
+
+        test.each([
+            { name: 'ab', error: 'forms.minLength' },
+            { name: 'This name is way too long', error: 'forms.maxLength' },
+        ])('rejects the name "$name"', async ({ name, error }) => {
+            renderWidget();
+            const nameInput = screen.getByRole('textbox', { name: /name/i });
+            await user.clear(nameInput);
+            await user.type(nameInput, name);
+            await user.click(screen.getByRole('button', { name: /save/i }));
+
+            expect(await screen.findByText(error)).toBeInTheDocument();
+            expect(mockEditDay).not.toHaveBeenCalled();
+        });
+
+        test('requires a name', async () => {
+            renderWidget();
+            await user.clear(screen.getByRole('textbox', { name: /name/i }));
+            await user.click(screen.getByRole('button', { name: /save/i }));
+
+            expect(await screen.findByText('Name is required')).toBeInTheDocument();
+            expect(mockEditDay).not.toHaveBeenCalled();
+        });
+
+        test('rejects a description over 1000 characters', async () => {
+            renderWidget();
+            const nameInput = screen.getByRole('textbox', { name: /name/i });
+            await user.clear(nameInput);
+            await user.type(nameInput, 'Leg day');
+            await user.click(screen.getByRole('textbox', { name: /description/i }));
+            await user.paste('x'.repeat(1001));
+            await user.click(screen.getByRole('button', { name: /save/i }));
+
+            expect(await screen.findByText('forms.maxLength')).toBeInTheDocument();
+            expect(mockEditDay).not.toHaveBeenCalled();
+        });
     });
 });

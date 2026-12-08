@@ -1,3 +1,4 @@
+import { describe, expect, test } from "vitest";
 import { Alias, AliasAdapter } from "@/components/Exercises/models/alias";
 
 describe("Exercise alias adapter", () => {

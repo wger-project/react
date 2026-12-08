@@ -1,9 +1,8 @@
 import {
     Exercise,
-    getLanguageByShortName,
     NameAutocompleter,
+    useCurrentLanguageQuery,
     useExercisesDetailQueries,
-    useLanguageQuery,
     usePrimeExercise
 } from "@/components/Exercises";
 import { CalculationParam, CalculationType, unitMatches } from "@/components/Measurements/models/Calculation";
@@ -45,11 +44,8 @@ export const CalculationParams = ({
                                       categoryId,
                                   }: CalculationParamsProps) => {
 
-    const [t, i18n] = useTranslation();
-    const languageQuery = useLanguageQuery();
-    const language = languageQuery.isSuccess
-        ? getLanguageByShortName(i18n.language, languageQuery.data)
-        : undefined;
+    const [t] = useTranslation();
+    const language = useCurrentLanguageQuery().data;
 
     // Every exercise the parameters point at, so an existing configuration
     // shows names rather than the ids it is stored as

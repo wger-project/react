@@ -1,3 +1,4 @@
+import { describe, expect, test, vi } from 'vitest';
 import axios from "axios";
 import { ExerciseVideo } from "@/components/Exercises/models/video";
 import { deleteExerciseVideo, postExerciseVideo } from "@/components/Exercises/api/video";

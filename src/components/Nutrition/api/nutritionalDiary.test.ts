@@ -1,3 +1,4 @@
+import { describe, expect, test, vi } from 'vitest';
 import { getIngredients } from "@/components/Nutrition/api/ingredient";
 import {
     addNutritionalDiaryEntry,
@@ -6,8 +7,11 @@ import {
     getNutritionalDiaryEntries,
 } from "@/components/Nutrition/api/nutritionalDiary";
 import { DiaryEntry } from "@/components/Nutrition/models/diaryEntry";
+import { Ingredient } from "@/components/Nutrition/models/Ingredient";
 import { TEST_INGREDIENT_1 } from "@/tests/ingredientTestdata";
 import {
+    TEST_WEIGHT_UNIT_CUP,
+    TEST_WEIGHT_UNIT_SLICE,
     RESPONSE_DIARY_UUID,
     RESPONSE_MEAL_UUID,
     RESPONSE_PLAN_UUID,
@@ -21,10 +25,6 @@ vi.mock("axios");
 vi.mock("@/components/Nutrition/api/ingredient");
 
 describe("Nutritional diary service tests", () => {
-
-    beforeEach(() => {
-        vi.clearAllMocks();
-    });
 
     test('Correctly filters diary entries', async () => {
         (axios.get as Mock).mockImplementation(() => {
@@ -76,6 +76,29 @@ describe("Nutritional diary service tests", () => {
         expect(result[1].ingredient).toBe(TEST_INGREDIENT_1);
         // weightUnit stays null because the entry has weight_unit: null
         expect(result[0].weightUnit).toBeNull();
+    });
+
+    test.each([
+        { name: 'the matching unit of the ingredient', weightUnit: TEST_WEIGHT_UNIT_CUP.id, ingredients: true, expected: TEST_WEIGHT_UNIT_CUP },
+        { name: 'null for a unit the ingredient does not have', weightUnit: 9999, ingredients: true, expected: null },
+        { name: 'null when the ingredient was not found', weightUnit: TEST_WEIGHT_UNIT_CUP.id, ingredients: false, expected: null },
+    ])('resolves the weight unit of an entry to $name', async ({ weightUnit, ingredients, expected }) => {
+        const ingredient = new Ingredient({
+            ...TEST_INGREDIENT_1,
+            weightUnits: [TEST_WEIGHT_UNIT_SLICE, TEST_WEIGHT_UNIT_CUP]
+        });
+        (axios.get as Mock).mockResolvedValue({
+            data: {
+                ...responseDiaryEntries,
+                results: [{ ...responseDiaryEntries.results[0], weight_unit: weightUnit }],
+            }
+        });
+        (getIngredients as Mock).mockResolvedValue(ingredients ? [ingredient] : []);
+
+        const result = await getNutritionalDiaryEntries();
+
+        expect(result[0].weightUnitId).toBe(weightUnit);
+        expect(result[0].weightUnit).toBe(expected);
     });
 
     test('addNutritionalDiaryEntry POSTs the serialized entry', async () => {

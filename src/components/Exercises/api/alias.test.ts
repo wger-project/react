@@ -1,3 +1,4 @@
+import { describe, expect, test, vi } from 'vitest';
 import { deleteAlias, postAlias } from "@/components/Exercises/api/alias";
 import { Alias } from "@/components/Exercises/models/alias";
 import axios from "axios";
@@ -7,10 +8,6 @@ vi.mock("axios");
 
 
 describe("Exercise alias service API tests", () => {
-
-    beforeEach(() => {
-        vi.clearAllMocks();
-    });
 
 
     test('POST a new alias', async () => {

@@ -1,3 +1,4 @@
+import { expect, test, vi } from 'vitest';
 import { getWorkoutLogs, editLog } from "@/components/Routines/api/workoutLogs";
 import { useExerciseAnalyticsQuery } from "@/components/Routines/queries/analytics";
 import { useEditRoutineLogQuery } from "@/components/Routines/queries/logs";
@@ -9,8 +10,6 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import React from "react";
 
 vi.mock('@/components/Routines/api/workoutLogs');
-
-beforeEach(() => vi.clearAllMocks());
 
 test('switching ranges fetches distinct histories instead of reusing an unrelated cache entry', async () => {
     const client = getTestQueryClient();

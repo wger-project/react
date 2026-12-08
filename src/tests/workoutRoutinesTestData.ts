@@ -128,6 +128,17 @@ export const testDayLegs = new Day({
     ]
 });
 
+// A slot with one entry per exercise id: none is an empty slot, several a superset
+export const makeTestSlot = (id: number, exerciseIds: number[]) => new Slot({
+    id, dayId: 1, order: id, comment: '', config: null,
+    entries: exerciseIds.map((exerciseId, i) => new SlotEntry({
+        id: id * 100 + i, slotId: id, exerciseId,
+        repetitionUnitId: 1, repetitionRounding: 1,
+        weightUnitId: 1, weightRounding: 1,
+        order: i + 1, comment: '', type: 'normal', config: null,
+    }))
+});
+
 const testDayPull = new Day({
     id: 6,
     routineId: 1,

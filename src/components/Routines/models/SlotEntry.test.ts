@@ -1,3 +1,4 @@
+import { describe, expect, test } from "vitest";
 import { SlotEntry } from "@/components/Routines/models/SlotEntry";
 import { testSlotEntryApiResponse } from "@/tests/slotEntryApiResponse";
 

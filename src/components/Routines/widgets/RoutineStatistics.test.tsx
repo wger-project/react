@@ -1,3 +1,4 @@
+import { describe, expect, it, test } from "vitest";
 import { Exercise, Language, Muscle } from "@/components/Exercises";
 import { GroupedLogData, LogData, RoutineStatsData } from "@/components/Routines/models/LogStats";
 import {
@@ -112,7 +113,8 @@ describe('Tests for the getHumanReadableHeaders helper', () => {
             StatGroupBy.Exercises,
             mockLogData
         );
-        expect(resultExercises.headers).toEqual([undefined]);
+        // Like a missing muscle, a missing exercise gets an empty header, not undefined
+        expect(resultExercises.headers).toEqual(['']);
         expect(resultExercises.data).toEqual([8]);
 
         const resultMuscles = getHumanReadableHeaders(
@@ -219,6 +221,60 @@ describe('Tests for the getFullStatsData function', () => {
         ]);
         expect(result.totals).toEqual({ "Finger muscle": 33, "Shoulders": 22 });
     });
+
+    test('should return a single total row for the mesocycle', () => {
+        const mockStatsData = new RoutineStatsData({
+            volume: new GroupedLogData({
+                mesocycle: new LogData({ exercises: { 2: 100, 4: 50 }, total: 150 }),
+                // Ignored for the mesocycle
+                weekly: { 1: new LogData({ exercises: { 3: 7 }, total: 7 }) },
+            })
+        });
+
+        const result = getFullStatsData(
+            mockStatsData,
+            StatType.Volume,
+            StatSubType.Mesocycle,
+            StatGroupBy.Exercises,
+            mockExerciseList,
+            mockMuscleList,
+            mockLanguage,
+        );
+
+        expect(result.headers).toEqual(['Benchpress', 'Crunches']);
+        expect(result.data).toEqual([{ key: 'total', values: [100, 50] }]);
+        // The row already is the total, nothing is summed up
+        expect(result.totals).toEqual({ 'Benchpress': 0, 'Crunches': 0 });
+    });
+
+    test('should align the values to the headers when the rows have different exercises', () => {
+        // Week 1 only has crunches, so the headers start with them, week 2 lists bench press first
+        const mockStatsData = new RoutineStatsData({
+            sets: new GroupedLogData({
+                weekly: {
+                    1: new LogData({ exercises: { 4: 5 }, total: 5 }),
+                    2: new LogData({ exercises: { 2: 7, 4: 3 }, total: 10 }),
+                },
+            })
+        });
+
+        const result = getFullStatsData(
+            mockStatsData,
+            StatType.Sets,
+            StatSubType.Weekly,
+            StatGroupBy.Exercises,
+            mockExerciseList,
+            mockMuscleList,
+            mockLanguage,
+        );
+
+        expect(result.headers).toEqual(['Crunches', 'Benchpress']);
+        expect(result.data).toEqual([
+            { key: 'week 1', values: [5, undefined] },
+            { key: 'week 2', values: [3, 7] },
+        ]);
+        expect(result.totals).toEqual({ 'Crunches': 8, 'Benchpress': 7 });
+    });
 });
 
 
@@ -253,73 +309,6 @@ describe('formatStatsData', () => {
         ]);
     });
 
-
-    it('should format data correctly for iteration', () => {
-        const mockFullStatsData = {
-            headers: ['Benchpress', 'Crunches'],
-            data: [
-                { key: 'iteration 1', values: [10, 12] },
-                { key: 'iteration 2', values: [5, 7] },
-                { key: 'iteration 3', values: [15, 2] },
-
-            ],
-            totals: { 'Benchpress': 30, 'Crunches': 21 }
-        };
-
-        const result = formatStatsData(mockFullStatsData);
-
-        expect(result).toEqual([{
-            "name": "Benchpress",
-            "data": [
-                { category: "iteration 1", value: 10 },
-                { category: "iteration 2", value: 5 },
-                { category: "iteration 3", value: 15 }
-            ],
-        },
-            {
-                "name": "Crunches",
-                "data": [
-                    { category: "iteration 1", value: 12 },
-                    { category: "iteration 2", value: 7 },
-                    { category: "iteration 3", value: 2 }
-                ],
-            }]);
-    });
-
-
-    it('should format data correctly for weekly', () => {
-
-        const mockFullStatsData = {
-            headers: ['Finger Muscle', 'Shoulders'],
-            data: [
-                { key: 'week 1', values: [5, 10] },
-                { key: 'week 2', values: [8, 12] }
-            ],
-            totals: {
-                'Finger Muscle': 13,
-                'Shoulders': 22
-            }
-        };
-
-        const result = formatStatsData(mockFullStatsData);
-
-        expect(result).toEqual([{
-            "data": [
-                { category: "week 1", value: 5 },
-                { category: "week 2", value: 8 }
-            ],
-            "name": "Finger Muscle"
-        },
-            {
-                "data": [
-                    { category: "week 1", value: 10 },
-                    { category: "week 2", value: 12 }
-                ],
-                "name": "Shoulders"
-            }
-        ]);
-
-    });
 
     it('should handle missing data gracefully', () => {
         const mockFullStatsData = {

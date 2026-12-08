@@ -1,28 +1,13 @@
+import { describe, expect, test, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from "@testing-library/user-event";
-import { Slot } from "@/components/Routines/models/Slot";
-import { SlotEntry } from "@/components/Routines/models/SlotEntry";
 import { SlotHeader } from "@/components/Routines/widgets/slots/SlotHeader";
 import React from 'react';
 import { MemoryRouter } from "react-router-dom";
-import { testDayLegs } from "@/tests/workoutRoutinesTestData";
+import { makeTestSlot, testDayLegs } from "@/tests/workoutRoutinesTestData";
 
-const testSlotEntry = (id: number, slotId: number) => new SlotEntry({
-    id, slotId, exerciseId: id,
-    repetitionUnitId: 1, repetitionRounding: 1,
-    weightUnitId: 1, weightRounding: 1,
-    order: id, comment: '', type: 'normal', config: null
-});
-
-const slotWithTwoEntries = new Slot({
-    id: 2, dayId: 1, order: 1, comment: '', config: null,
-    entries: [testSlotEntry(1, 2), testSlotEntry(2, 2)]
-});
-
-const emptySlot = new Slot({
-    id: 3, dayId: 1, order: 1, comment: '', config: null,
-    entries: []
-});
+const slotWithTwoEntries = makeTestSlot(2, [1, 2]);
+const emptySlot = makeTestSlot(3, []);
 
 describe("SlotHeader component", () => {
     const defaultProps = {
@@ -41,10 +26,6 @@ describe("SlotHeader component", () => {
             <SlotHeader {...defaultProps} {...props} />
         </MemoryRouter>
     );
-
-    beforeEach(() => {
-        vi.clearAllMocks();
-    });
 
     test('renders exercise label for single-entry slot', () => {
         renderComponent();
@@ -76,7 +57,7 @@ describe("SlotHeader component", () => {
         renderComponent({ onDelete });
 
         const deleteIcon = screen.getByTestId('DeleteIcon');
-        await userEvent.click(deleteIcon.closest('button')!);
+        await userEvent.click(deleteIcon);
 
         expect(onDelete).toHaveBeenCalledWith(testDayLegs.slots[0].id);
     });

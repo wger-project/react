@@ -1,7 +1,9 @@
 import {
     displayCutoffFor,
+    displayFilterFor,
     entryFilterFor,
-    fetchCutoffFor
+    fetchCutoffFor,
+    pointsSince
 } from "@/components/Measurements/charts/range";
 import { describe, expect, test } from 'vitest';
 
@@ -68,5 +70,37 @@ describe('entryFilterFor', () => {
             expect(cutoff.getHours()).toBe(0);
             expect(cutoff.getMinutes()).toBe(0);
         }
+    });
+});
+
+describe('displayFilterFor', () => {
+    test('filters by the day the range starts on, without the average lead', () => {
+        expect(displayFilterFor('lastMonth', noon))
+            .toStrictEqual({ "date__gte": new Date(2026, 4, 16).toISOString() });
+        expect(displayFilterFor('lastWeek', noon))
+            .toStrictEqual({ "date__gte": new Date(2026, 5, 9).toISOString() });
+    });
+
+    test('the full history needs no filter', () => {
+        expect(displayFilterFor('all', noon)).toStrictEqual({});
+    });
+});
+
+describe('pointsSince', () => {
+    const cutoff = new Date(2026, 5, 9);
+    const at = (date: Date) => ({ date: date.getTime(), value: 1 });
+
+    test('keeps the points from the cutoff on, the cutoff itself included', () => {
+        const before = at(new Date(cutoff.getTime() - 1));
+        const onCutoff = at(cutoff);
+        const after = at(new Date(2026, 5, 10));
+
+        expect(pointsSince([before, onCutoff, after], cutoff)).toStrictEqual([onCutoff, after]);
+    });
+
+    test('without a cutoff hands back every point', () => {
+        const points = [at(new Date(2020, 0, 1)), at(new Date(2026, 5, 10))];
+
+        expect(pointsSince(points, null)).toBe(points);
     });
 });

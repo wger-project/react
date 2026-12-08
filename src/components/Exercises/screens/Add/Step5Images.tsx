@@ -96,6 +96,7 @@ export const Step5Images = ({ onContinue, onBack }: StepProps) => {
                             subtitle={imageEntry.author}
                             actionIcon={
                                 <IconButton
+                                    aria-label={t('delete')}
                                     onClick={() => handleDeleteImage(imageEntry.url)}
                                     sx={{ color: 'white' }}
                                 >

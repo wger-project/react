@@ -1,37 +1,57 @@
-import { QueryClientProvider } from "@tanstack/react-query";
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from '@testing-library/react';
+import userEvent from "@testing-library/user-event";
 import { RoutineCard } from "@/components/Dashboard/RoutineCard";
-import { useActiveRoutineQuery } from "@/components/Routines";
-import { testQueryClient } from "@/tests/queryClient";
+import { getActiveRoutine } from "@/components/Routines/api/routine";
+import { getTestQueryClient } from "@/tests/queryClient";
+import { getLanguages } from "@/components/Exercises/api/language";
+import { testLanguages } from "@/tests/exerciseTestdata";
 import { testRoutine1 } from "@/tests/workoutRoutinesTestData";
 import type { Mock } from 'vitest';
 
-vi.mock("@/components/Routines/queries");
-vi.useFakeTimers();
+let queryClient: QueryClient;
+beforeEach(() => {
+    queryClient = getTestQueryClient();
+});
+
+vi.mock("@/components/Exercises/api/language");
+vi.mock("@/components/Routines/api/routine");
 
 describe("test the RoutineCard component", () => {
 
     describe("Routines are available", () => {
         beforeEach(() => {
-            (useActiveRoutineQuery as Mock).mockImplementation(() => ({
-                isSuccess: true,
-                isLoading: false,
-                data: testRoutine1
-            }));
+            (getActiveRoutine as Mock).mockResolvedValue(testRoutine1);
+            (getLanguages as Mock).mockResolvedValue(testLanguages);
         });
 
         test('renders the current routine correctly', async () => {
             // Act
             render(
-                <QueryClientProvider client={testQueryClient}>
+                <QueryClientProvider client={queryClient}>
                     <RoutineCard />
                 </QueryClientProvider>
             );
 
             // Assert
-            expect(useActiveRoutineQuery).toHaveBeenCalled();
-            expect(screen.getByText('Test routine 1')).toBeInTheDocument();
+            expect(await screen.findByText('Test routine 1')).toBeInTheDocument();
             expect(screen.getByText('Every day is leg day 🦵🏻')).toBeInTheDocument();
+        });
+
+        test('a day opens to its exercises and sets', async () => {
+            const user = userEvent.setup();
+            render(
+                <QueryClientProvider client={queryClient}>
+                    <RoutineCard />
+                </QueryClientProvider>
+            );
+
+            expect(screen.queryByText('Squats')).not.toBeInTheDocument();
+            await user.click(await screen.findByText('Every day is leg day 🦵🏻'));
+
+            expect(await screen.findByText('Squats')).toBeInTheDocument();
+            expect(screen.getByText('4 Sets, 5 x 20 @ 2Rir')).toBeInTheDocument();
         });
     });
 
@@ -39,25 +59,20 @@ describe("test the RoutineCard component", () => {
     describe("No routines available", () => {
 
         beforeEach(() => {
-            (useActiveRoutineQuery as Mock).mockImplementation(() => ({
-                isSuccess: true,
-                isLoading: false,
-                data: null
-            }));
+            (getActiveRoutine as Mock).mockResolvedValue(null);
         });
 
         test('renders the call to action correctly', async () => {
 
             // Act
             render(
-                <QueryClientProvider client={testQueryClient}>
+                <QueryClientProvider client={queryClient}>
                     <RoutineCard />
                 </QueryClientProvider>
             );
 
             // Assert
-            expect(useActiveRoutineQuery).toHaveBeenCalled();
-            expect(screen.getByText('nothingHereYet')).toBeInTheDocument();
+            expect(await screen.findByText('nothingHereYet')).toBeInTheDocument();
             expect(screen.getByText('nothingHereYetAction')).toBeInTheDocument();
             expect(screen.getByText('add')).toBeInTheDocument();
         });
@@ -66,43 +81,38 @@ describe("test the RoutineCard component", () => {
     describe("The query failed", () => {
 
         beforeEach(() => {
-            (useActiveRoutineQuery as Mock).mockImplementation(() => ({
-                isSuccess: false,
-                isLoading: false,
-                isError: true,
-                data: undefined
-            }));
+            (getActiveRoutine as Mock).mockRejectedValue(new Error('the server said no'));
         });
 
-        test('falls back to the call to action instead of crashing', async () => {
+        test('shows the error instead of the empty card', async () => {
 
             // Act
             render(
-                <QueryClientProvider client={testQueryClient}>
+                <QueryClientProvider client={queryClient}>
                     <RoutineCard />
                 </QueryClientProvider>
             );
 
             // Assert
-            expect(screen.getByText('nothingHereYet')).toBeInTheDocument();
+            expect(await screen.findByText('anErrorOccurred')).toBeInTheDocument();
+            expect(screen.getByText('the server said no')).toBeInTheDocument();
+            // No call to action, it would create a duplicate of what failed to load
+            expect(screen.queryByText('nothingHereYet')).not.toBeInTheDocument();
+            expect(screen.queryByRole('button', { name: 'add' })).not.toBeInTheDocument();
         });
     });
 
     describe("The query is loading", () => {
 
         beforeEach(() => {
-            (useActiveRoutineQuery as Mock).mockImplementation(() => ({
-                isSuccess: false,
-                isLoading: true,
-                data: undefined
-            }));
+            (getActiveRoutine as Mock).mockReturnValue(new Promise(() => undefined));
         });
 
         test('shows the loading placeholder', async () => {
 
             // Act
             render(
-                <QueryClientProvider client={testQueryClient}>
+                <QueryClientProvider client={queryClient}>
                     <RoutineCard />
                 </QueryClientProvider>
             );

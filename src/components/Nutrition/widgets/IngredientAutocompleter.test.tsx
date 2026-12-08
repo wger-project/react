@@ -1,4 +1,5 @@
-import { QueryClientProvider } from "@tanstack/react-query";
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from "@testing-library/user-event";
 import {
@@ -11,15 +12,25 @@ import {
 import type { Mock } from 'vitest';
 import { searchIngredient } from "@/components/Nutrition/api/ingredient";
 import { TEST_INGREDIENT_1, TEST_INGREDIENT_2, TEST_INGREDIENT_4 } from "@/tests/ingredientTestdata";
-import { testQueryClient } from "@/tests/queryClient";
+import { getTestQueryClient } from "@/tests/queryClient";
+
+let queryClient: QueryClient;
+beforeEach(() => {
+    queryClient = getTestQueryClient();
+});
 
 vi.mock("@/components/Nutrition/api/ingredient");
+vi.mock(import('@/core/lib/consts'), async importOriginal => ({
+    ...await importOriginal(),
+    // the literal type of the real one is 400
+    DEBOUNCE_SEARCH: 5 as 400,
+}));
 
 const mockCallback = vi.fn();
 
 function renderAutocompleter() {
     render(
-        <QueryClientProvider client={testQueryClient}>
+        <QueryClientProvider client={queryClient}>
             <IngredientAutocompleter callback={mockCallback} />
         </QueryClientProvider>
     );
@@ -30,7 +41,6 @@ describe("Test the IngredientAutocompleter component", () => {
     // Arrange
     beforeEach(() => {
         localStorage.clear();
-        testQueryClient.clear();
         (searchIngredient as Mock).mockImplementation(() => Promise.resolve([TEST_INGREDIENT_1, TEST_INGREDIENT_2]));
     });
 
@@ -108,8 +118,6 @@ describe("Test the IngredientAutocompleter component", () => {
         await user.click(screen.getByLabelText('language'));
         await user.click(screen.getByRole('option', { name: 'nutrition.languageFilterAll' }));
         expect(setItemSpy).toHaveBeenCalledWith(STORAGE_KEY_LANGUAGE_FILTER, 'all');
-
-        setItemSpy.mockRestore();
     });
 
     test('shows vegan chip only when ingredient is vegan, not both vegan and vegetarian', async () => {
@@ -163,9 +171,9 @@ describe("Test the IngredientAutocompleter component", () => {
         const input = within(autocomplete).getByRole('combobox');
         await user.click(autocomplete);
         await user.type(input, 'Cacao');
-        await waitFor(() => expect(searchIngredient).toHaveBeenCalled());
+        await screen.findByText(TEST_INGREDIENT_4.name);
 
-        // Assert - no dietary info, no chips
+        // Assert - the option is rendered, but without dietary info it has no chips
         expect(screen.queryByText('nutrition.filterVegan')).not.toBeInTheDocument();
         expect(screen.queryByText('nutrition.filterVegetarian')).not.toBeInTheDocument();
     });
@@ -217,8 +225,6 @@ describe("Test the IngredientAutocompleter component", () => {
 
         // Assert — index 1 -> 'a'
         expect(setItemSpy).toHaveBeenCalledWith(STORAGE_KEY_NUTRISCORE_MAX, 'a');
-
-        setItemSpy.mockRestore();
     });
 
     test('moving the slider back to Off removes the stored grade', async () => {
@@ -236,8 +242,6 @@ describe("Test the IngredientAutocompleter component", () => {
 
         // Assert
         expect(removeItemSpy).toHaveBeenCalledWith(STORAGE_KEY_NUTRISCORE_MAX);
-
-        removeItemSpy.mockRestore();
     });
 
     test('nutriscore filter state is loaded from local storage', async () => {
@@ -250,7 +254,8 @@ describe("Test the IngredientAutocompleter component", () => {
         await user.click(screen.getByLabelText('Toggle filters'));
 
         // Assert
-        expect(screen.getByRole('slider', { name: 'nutrition.filterNutriscore' })).toHaveAttribute('aria-valuetext', 'nutrition.filterNutriscoreOrBetter');
+        // Off, A, B, ...: B is the third stop
+        expect(screen.getByRole('slider', { name: 'nutrition.filterNutriscore' })).toHaveAttribute('aria-valuenow', '2');
     });
 
     test('searchIngredient is called with nutriscoreMax when a grade is selected', async () => {

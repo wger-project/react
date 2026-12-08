@@ -1,11 +1,12 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from '@testing-library/react';
+import { getTestQueryClient } from "@/tests/queryClient";
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from "@testing-library/user-event";
 import {
-    useLatestMeasurementEntriesQuery,
-    useMeasurementsCategoryQuery,
-    useReorderMeasurementCategoriesQuery
-} from "@/components/Measurements/queries";
+    getLatestMeasurementEntries,
+    getMeasurementCategories
+} from "@/components/Measurements/api/measurements";
 import { MeasurementCategoryOverview } from "@/components/Measurements/screens/MeasurementCategoryOverview";
 import React from 'react';
 import { BrowserRouter } from "react-router-dom";
@@ -19,33 +20,23 @@ import {
 } from "@/tests/measurementsTestData";
 import type { Mock } from 'vitest';
 
-vi.mock("@/components/Measurements/queries");
+vi.mock("@/components/Measurements/api/measurements");
 
-const queryClient = new QueryClient();
+let queryClient: QueryClient;
+beforeEach(() => {
+    queryClient = getTestQueryClient();
+});
 
 describe("Test the MeasurementCategoryOverview component", () => {
 
     beforeEach(() => {
-        (useMeasurementsCategoryQuery as Mock).mockImplementation(() => ({
-            isSuccess: true,
-            isLoading: false,
-            data: [TEST_MEASUREMENT_CATEGORY_1, TEST_MEASUREMENT_CATEGORY_2]
-        }));
-        (useReorderMeasurementCategoriesQuery as Mock).mockImplementation(() => ({
-            mutate: vi.fn()
-        }));
+        (getMeasurementCategories as Mock).mockResolvedValue([TEST_MEASUREMENT_CATEGORY_1, TEST_MEASUREMENT_CATEGORY_2]);
         // The card headers show the newest entry of their category
-        (useLatestMeasurementEntriesQuery as Mock).mockImplementation((ids: string[]) => ({
-            data: [new MeasurementEntry(
-                '22222222-2222-4222-8222-222222222222', ids[0], new Date(), 42.5, '',
-            )]
-        }));
+        (getLatestMeasurementEntries as Mock).mockImplementation(async (ids: string[]) => [new MeasurementEntry(
+            '22222222-2222-4222-8222-222222222222', ids[0], new Date(), 42.5, '',
+        )]);
         // The cards read their points from the aggregated queries
         mockChartQueries([TEST_MEASUREMENT_SEED_1, TEST_MEASUREMENT_SEED_2]);
-    });
-
-    afterEach(() => {
-        vi.restoreAllMocks();
     });
 
     test('renders all measurement categories correctly', async () => {
@@ -59,8 +50,8 @@ describe("Test the MeasurementCategoryOverview component", () => {
             </BrowserRouter>
         );
         // Assert
-        await waitFor(() => expect(useMeasurementsCategoryQuery).toHaveBeenCalledTimes(1));
         expect(await screen.findByText('Biceps')).toBeInTheDocument();
+        expect(getMeasurementCategories).toHaveBeenCalledTimes(1);
         expect(screen.getByText('measurements.measurements')).toBeInTheDocument();
         expect(screen.getByText('Body fat')).toBeInTheDocument();
 
@@ -72,7 +63,7 @@ describe("Test the MeasurementCategoryOverview component", () => {
 
         // The header carries the newest value in the category's unit; the
         // decimal separator follows the runtime locale
-        expect(screen.getByText(/42[.,]5 cm/)).toBeInTheDocument();
+        expect(await screen.findByText(/42[.,]5 cm/)).toBeInTheDocument();
         expect(screen.getByText(/42[.,]5 %/)).toBeInTheDocument();
     });
 
@@ -80,14 +71,6 @@ describe("Test the MeasurementCategoryOverview component", () => {
 
         // Arrange: a new category invalidates the query, and reading the
         // histories again takes long enough that the button has to say so
-        (useMeasurementsCategoryQuery as Mock).mockImplementation(() => ({
-            isSuccess: true,
-            isLoading: false,
-            isFetching: true,
-            data: [TEST_MEASUREMENT_CATEGORY_1, TEST_MEASUREMENT_CATEGORY_2]
-        }));
-
-        // Act
         render(
             <BrowserRouter>
                 <QueryClientProvider client={queryClient}>
@@ -95,14 +78,22 @@ describe("Test the MeasurementCategoryOverview component", () => {
                 </QueryClientProvider>
             </BrowserRouter>
         );
+        await screen.findByText('Biceps');
+        (getMeasurementCategories as Mock).mockReturnValue(new Promise(() => undefined));
+
+        // Act
+        // Not awaited, the read again never finishes
+        act(() => {
+            void queryClient.invalidateQueries();
+        });
 
         // Assert - the quick-add buttons on the cards carry the same label,
         // so the fab is told apart by its class
         const fab = screen.getAllByLabelText('add').find(b => b.classList.contains('MuiFab-root'))!;
         expect(fab).toBeDefined();
-        expect(fab).toBeDisabled();
-        expect(fab.querySelector('[data-testid="AddIcon"]')).toBeNull();
-        expect(fab.querySelector('.MuiCircularProgress-root')).toBeInTheDocument();
+        await waitFor(() => expect(fab).toBeDisabled());
+        expect(within(fab).queryByTestId('AddIcon')).toBeNull();
+        expect(within(fab).getByRole('progressbar')).toBeInTheDocument();
     });
 
     test('opens the reorder modal', async () => {
@@ -116,12 +107,16 @@ describe("Test the MeasurementCategoryOverview component", () => {
             </BrowserRouter>
         );
 
+        await screen.findByText('Biceps');
+
         // Act
-        await userEvent.click(screen.getByTestId('SortIcon').closest('button')!);
+        await userEvent.click(screen.getByTestId('SortIcon'));
 
         // Assert - the modal shows the categories as a sortable list
-        // (the string can also appear in the tooltip of the button itself)
-        expect(screen.getAllByText('measurements.reorderCategories').length).toBeGreaterThan(0);
+        // MUI's Modal root carries role=presentation, not dialog
+        const dialog = await screen.findByRole('presentation');
+        expect(within(dialog).getByText('measurements.reorderCategories')).toBeInTheDocument();
+        expect(within(dialog).getByText('Biceps')).toBeInTheDocument();
         // Each category now appears twice, on its card and in the sortable list
         expect(screen.getAllByText('Biceps')).toHaveLength(2);
         expect(screen.getAllByText('Body fat')).toHaveLength(2);

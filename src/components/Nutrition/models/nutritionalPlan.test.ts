@@ -1,15 +1,15 @@
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
+import { NutritionalValues } from "@/components/Nutrition/helpers/nutritionalValues";
 import { PSEUDO_MEAL_ID } from "@/components/Nutrition/models/consts";
 import { NutritionalPlan } from "@/components/Nutrition/models/nutritionalPlan";
 import { TEST_DIARY_ENTRY_13, TEST_DIARY_ENTRY_3, TEST_DIARY_ENTRY_4 } from "@/tests/nutritionDiaryTestdata";
 import { TEST_MEAL_1, TEST_NUTRITIONAL_PLAN_1 } from "@/tests/nutritionTestdata";
 import { yyyymmddToDate } from "@/core/lib/date";
 
-
-vi.useFakeTimers();
-
 describe("Test the nutritional plan model", () => {
 
     beforeAll(() => {
+        vi.useFakeTimers();
         // local midnight, so that "today" is July 1st in every timezone
         vi.setSystemTime(yyyymmddToDate('2023-07-01').getTime());
     });
@@ -169,6 +169,69 @@ describe("Test the nutritional plan model", () => {
         expect(meal.id).toBe(PSEUDO_MEAL_ID);
         expect(meal.name).toBe('the name');
         expect(meal.diaryEntries.length).toBe(2);
+    });
+
+    test.each([
+        { goal: 'goalEnergy', value: 2000 },
+        { goal: 'goalProtein', value: 150 },
+        { goal: 'goalCarbohydrates', value: 300 },
+        { goal: 'goalFat', value: 70 },
+    ] as const)('a set $goal replaces the meals as the planned values', ({ goal, value }) => {
+        const plan = TEST_NUTRITIONAL_PLAN_1.clone({ [goal]: value });
+        plan.meals = TEST_NUTRITIONAL_PLAN_1.meals;
+
+        const values = plan.plannedNutritionalValues;
+
+        // The goals that are not set count as 0, the meals are ignored
+        expect(values).toEqual(new NutritionalValues({
+            energy: goal === 'goalEnergy' ? value : 0,
+            protein: goal === 'goalProtein' ? value : 0,
+            carbohydrates: goal === 'goalCarbohydrates' ? value : 0,
+            fat: goal === 'goalFat' ? value : 0,
+        }));
+    });
+
+    test('advanced goals alone do not replace the meals as the planned values', () => {
+        const plan = TEST_NUTRITIONAL_PLAN_1.clone({ goalFiber: 30, goalSodium: 2, goalFatsSaturated: 20 });
+        plan.meals = TEST_NUTRITIONAL_PLAN_1.meals;
+
+        expect(plan.plannedNutritionalValues.energy).toBeCloseTo(3534, 2);
+    });
+
+    test('the percentage logged today relates the logged values to the goals', () => {
+        // ENTRY_3 is logged today: protein=1.78, carbs=28, fat=0
+        const plan = new NutritionalPlan({ goalProtein: 20, goalCarbohydrates: 112, goalFat: 50 });
+        plan.diaryEntries = [TEST_DIARY_ENTRY_3, TEST_DIARY_ENTRY_4, TEST_DIARY_ENTRY_13];
+
+        const values = plan.percentageValuesLoggedToday;
+
+        expect(values.protein).toBeCloseTo(8.9, 5);
+        expect(values.carbohydrates).toBeCloseTo(25, 5);
+        expect(values.fat).toBe(0);
+    });
+
+    test.each([
+        // Only an energy goal: the other goals count as 0
+        { name: 'a goal for energy only', makePlan: () => new NutritionalPlan({ goalEnergy: 2000 }) },
+        { name: 'no goals and no meals', makePlan: () => new NutritionalPlan({}) },
+    ])('nothing planned gives a percentage of 0, not NaN or Infinity: $name', ({ makePlan }) => {
+        const plan = makePlan();
+        // ENTRY_3 is logged today with protein and carbohydrates, ENTRY_13 not
+        plan.diaryEntries = [TEST_DIARY_ENTRY_3, TEST_DIARY_ENTRY_13];
+
+        const values = plan.percentageValuesLoggedToday;
+
+        expect(values.protein).toBe(0);
+        expect(values.carbohydrates).toBe(0);
+        expect(values.fat).toBe(0);
+    });
+
+    test('the percentage logged today relates the logged values to the planned meals', () => {
+        const values = TEST_NUTRITIONAL_PLAN_1.percentageValuesLoggedToday;
+
+        expect(values.protein).toBeCloseTo(13.82 / 189.56 * 100, 1);
+        expect(values.carbohydrates).toBeCloseTo(80.87 / 354.16 * 100, 1);
+        expect(values.fat).toBeCloseTo(6.51 / 165.239 * 100, 1);
     });
 
     test('the planned helper getters work correctly', async () => {
