@@ -52,7 +52,7 @@ describe('Entries Component', () => {
             </QueryClientProvider>
         );
 
-        expect(screen.getByText(/entries/i)).toBeInTheDocument();
+        expect(screen.getByText(/yourLogFor/)).toBeInTheDocument();
         expect(screen.getByText(dateToLocale(mockDate), { exact: false })).toBeInTheDocument();
     });
 

@@ -536,6 +536,7 @@
     },
     "calendar": "Calendar",
     "entries": "Entries",
+    "yourLogFor": "Your log for",
     "no_entries_for_day": "No entries for this day",
     "anErrorOccurred": "An Error Occurred!"
 }
