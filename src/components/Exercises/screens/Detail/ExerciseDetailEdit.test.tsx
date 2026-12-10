@@ -139,6 +139,29 @@ describe("Exercise translation edit tests", () => {
         expect(addTranslation).not.toHaveBeenCalled();
     });
 
+    test('saves the edited Markdown source for an existing translation', async () => {
+        const user = userEvent.setup();
+        await renderEdit(testLanguageGerman);
+
+        const description = screen.getByPlaceholderText('useMarkdownHint');
+        const updatedDescription = '**Gerader Rücken:** Beuge die Knie langsam und strecke die Beine wieder aus. '
+            + 'Lass die Fersen am Boden und halte die Bewegung gleichmäßig, ohne das Gleichgewicht zu verlieren.';
+        await user.clear(description);
+        await user.type(description, updatedDescription);
+        expect(description).toHaveValue(updatedDescription);
+        await user.click(screen.getByRole('button', { name: 'save' }));
+
+        await waitFor(() => expect(editTranslation).toHaveBeenCalledWith({
+            exerciseId: 345,
+            id: 9,
+            languageId: 1,
+            author: "",
+            descriptionSource: updatedDescription,
+            name: "Kniebeuge"
+        }));
+        expect(addTranslation).not.toHaveBeenCalled();
+    });
+
     test('removes an existing alias when only its X is clicked', async () => {
         const user = userEvent.setup();
         grantPermissions(WgerPermissions.DELETE_EXERCISE);
