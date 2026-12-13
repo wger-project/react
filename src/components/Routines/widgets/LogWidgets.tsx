@@ -1,6 +1,7 @@
 import { Exercise } from "@/components/Exercises";
 import { useDisplayWeightUnit } from "@/components/Measurements";
 import { RIR_VALUES_SELECT_LIST } from "@/components/Routines/models/BaseConfig";
+import { RepetitionUnit } from "@/components/Routines/models/RepetitionUnit";
 import { WorkoutLog } from "@/components/Routines/models/WorkoutLog";
 import { useDeleteRoutineLogQuery, useEditRoutineLogQuery } from "@/components/Routines/queries";
 import { generateChartColors } from "@/core/lib/colors";
@@ -33,15 +34,38 @@ import i18n from "i18next";
 import { DateTime } from "luxon";
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { CartesianGrid, Legend, Scatter, ScatterChart, Tooltip, TooltipContentProps, XAxis, YAxis } from "recharts";
+import {
+    CartesianGrid,
+    Legend,
+    Scatter,
+    ScatterChart,
+    Tooltip,
+    TooltipContentProps,
+    XAxis,
+    YAxis
+} from "recharts";
 import { NameType, ValueType } from "recharts/types/component/DefaultTooltipContent";
 
 
 const formatNumberCell = (value?: number | null) => value == null ? '' : numberDecimalLocale(value, i18n.language);
 
+/*
+ * The time or distance unit all logs share, e.g. minutes on a bike. These logs are
+ * shown and charted by that value instead of by weight. Null for repetitions or mixed units
+ */
+export const getSharedMeasuredUnit = (logs: WorkoutLog[]): RepetitionUnit | null => {
+    const unit = logs[0]?.repetitionUnitObj ?? null;
+    if (unit === null || (unit.unitType !== 'TIME' && unit.unitType !== 'DISTANCE')) {
+        return null;
+    }
+
+    return logs.every(log => log.repetitionUnitObj?.id === unit.id) ? unit : null;
+};
+
 export const ExerciseLog = (props: { exercise: Exercise, routineId: number, logEntries: WorkoutLog[] | undefined }) => {
     const { t } = useTranslation();
     const logEntries = props.logEntries ?? [];
+    const measuredUnit = getSharedMeasuredUnit(logEntries);
     const deleteLogQuery = useDeleteRoutineLogQuery(props.routineId);
     const editLogQuery = useEditRoutineLogQuery(props.routineId);
 
@@ -141,7 +165,7 @@ export const ExerciseLog = (props: { exercise: Exercise, routineId: number, logE
             editable: true,
             renderEditCell: renderLocaleNumberEditCell,
             valueFormatter: formatNumberCell,
-            headerName: t('routines.reps'),
+            headerName: measuredUnit === null ? t('routines.reps') : measuredUnit.translatedName,
         },
         {
             field: 'weight',
@@ -319,7 +343,84 @@ const ExerciseLogTooltip = ({ active, payload }: TooltipContentProps<ValueType, 
     return null;
 };
 
+/*
+ * Format logs measured in time or distance for the chart, the value is the
+ * logged amount, e.g. the minutes of a ride
+ */
+export const formatMeasuredData = (data: WorkoutLog[]) =>
+    data.map((log) => ({
+        id: log.id,
+        value: log.repetitions,
+        time: log.date.getTime(),
+        entry: log,
+    }));
+
+const MeasuredLogTooltip = ({ active, payload, unitLabel }: Partial<TooltipContentProps<ValueType, NameType>> & {
+    unitLabel: string
+}) => {
+    const entry: WorkoutLog | undefined = payload?.[0]?.payload?.entry;
+    if (!active || entry === undefined) {
+        return null;
+    }
+
+    return <Card>
+        <CardContent>
+            <Typography variant="body1">
+                {luxonDateTimeToLocale(DateTime.fromJSDate(entry.date))}
+            </Typography>
+            <Typography variant="body2">
+                {formatNumberCell(entry.repetitions)} {unitLabel}
+            </Typography>
+        </CardContent>
+    </Card>;
+};
+
+const MeasuredUnitChart = (props: { data: WorkoutLog[], unit: RepetitionUnit }) => {
+    const unitLabel = props.unit.translatedName;
+    const color = generateChartColors(1).next().value!;
+
+    return (
+        <Box>
+            <ScatterChart responsive width={"100%"} height={250}>
+                <XAxis
+                    dataKey="time"
+                    domain={["auto", "auto"]}
+                    name="Time"
+                    tickFormatter={unixTime => luxonDateTimeToLocale(DateTime.fromMillis(unixTime))}
+                    type="number"
+                />
+                <YAxis
+                    domain={[0, "auto"]}
+                    dataKey="value"
+                    name="Value"
+                    tickFormatter={value => numberDecimalLocale(value, i18n.language)}
+                />
+                <Scatter
+                    data={formatMeasuredData(props.data)}
+                    fill={color}
+                    line={{ stroke: color }}
+                    lineType="joint"
+                    lineJointType="monotoneX"
+                    name={unitLabel}
+                />
+                <Tooltip content={<MeasuredLogTooltip unitLabel={unitLabel} />} />
+                <CartesianGrid strokeDasharray="3 3" />
+                <Legend />
+            </ScatterChart>
+        </Box>
+    );
+};
+
 export const TimeSeriesChart = (props: { data: WorkoutLog[] }) => {
+    const measuredUnit = getSharedMeasuredUnit(props.data);
+    if (measuredUnit !== null) {
+        return <MeasuredUnitChart data={props.data} unit={measuredUnit} />;
+    }
+
+    return <WeightChart data={props.data} />;
+};
+
+const WeightChart = (props: { data: WorkoutLog[] }) => {
     const { t } = useTranslation();
     const weightUnit = useDisplayWeightUnit();
     const weightUnitLabel = t(weightUnit === 'lb' ? 'server.lb' : 'server.kg');

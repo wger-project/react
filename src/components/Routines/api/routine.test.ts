@@ -43,6 +43,7 @@ import {
     testWeightUnit2
 } from "@/tests/workoutRoutinesTestData";
 import axios from "axios";
+import { testRepetitionUnits, testRepUnitRepetitions, testRepUnitUnitMinutes } from "@/tests/unitsTestData";
 
 import type { Mock } from 'vitest';
 import { yyyymmddToDate } from "@/core/lib/date";
@@ -302,6 +303,7 @@ describe("workout routine service tests", () => {
 
     test('getRoutineLogData hits the logs endpoint and maps via the adapter', async () => {
         (axios.get as Mock).mockResolvedValue({ data: responseRoutineLogData });
+        (getRoutineRepUnits as Mock).mockResolvedValue(testRepetitionUnits);
 
         const result = await getRoutineLogData(1);
 
@@ -318,6 +320,7 @@ describe("workout routine service tests", () => {
     test('getRoutineLogData loads the exercises the logs point to', async () => {
         (axios.get as Mock).mockResolvedValue({ data: responseRoutineLogDataWithLogs });
         (getExercisesByIds as Mock).mockResolvedValue([testExerciseSquats, testExerciseCurls]);
+        (getRoutineRepUnits as Mock).mockResolvedValue(testRepetitionUnits);
 
         const result = await getRoutineLogData(1);
 
@@ -326,6 +329,20 @@ describe("workout routine service tests", () => {
         expect(getExercisesByIds).toHaveBeenCalledWith([345, 3]);
         expect(result[0].logs[0].exerciseObj).toEqual(testExerciseSquats);
         expect(result[0].logs[1].exerciseObj).toEqual(testExerciseCurls);
+    });
+
+    test('getRoutineLogData attaches the repetition units to the logs', async () => {
+        const logs = responseRoutineLogDataWithLogs[0].logs;
+        (axios.get as Mock).mockResolvedValue({
+            data: [{ ...responseRoutineLogDataWithLogs[0], logs: [logs[0], { ...logs[1], repetitions_unit: 3 }] }]
+        });
+        (getExercisesByIds as Mock).mockResolvedValue([testExerciseSquats, testExerciseCurls]);
+        (getRoutineRepUnits as Mock).mockResolvedValue(testRepetitionUnits);
+
+        const result = await getRoutineLogData(1);
+
+        expect(result[0].logs[0].repetitionUnitObj).toEqual(testRepUnitRepetitions);
+        expect(result[0].logs[1].repetitionUnitObj).toEqual(testRepUnitUnitMinutes);
     });
 
     test('getRoutine assembles detail, structure and day data, with exercises and units attached', async () => {
