@@ -15,6 +15,12 @@ import { WEIGHT_UNIT_KG, WEIGHT_UNIT_LB } from "@/core/lib/consts";
 import { testExerciseBenchPress } from "@/tests/exerciseTestdata";
 import { testWorkoutLogs } from "@/tests/workoutLogsRoutinesTestData";
 import { testRepUnitRepetitions, testRepUnitUnitMinutes } from "@/tests/unitsTestData";
+import {
+    recumbentBikeRideMinutes,
+    testRepUnitServerMinutes,
+    testRepUnitServerSeconds,
+    testRoutineLogDataRecumbentBike
+} from "@/tests/cardioLogsTestData";
 import { getTestQueryClient } from "@/tests/queryClient";
 import { testProfileDataVerified } from "@/tests/userTestdata";
 import type { Mock } from 'vitest';
@@ -190,5 +196,26 @@ describe('formatMeasuredData', () => {
         expect(formatMeasuredData([log])).toEqual([
             { id: log.id, value: 30, time: log.date.getTime(), entry: log }
         ]);
+    });
+});
+
+describe('recumbent bike rides', () => {
+    const rides = testRoutineLogDataRecumbentBike.flatMap(data => data.logs);
+
+    test('are charted by their minutes, in order', () => {
+        expect(getSharedMeasuredUnit(rides)).toEqual(testRepUnitServerMinutes);
+        expect(formatMeasuredData(rides).map(entry => entry.value)).toEqual(recumbentBikeRideMinutes);
+        expect(formatMeasuredData(rides).map(entry => entry.time)).toEqual(rides.map(ride => ride.date.getTime()));
+    });
+
+    test('fall back to the weight chart when one ride is logged in seconds', () => {
+        const inSeconds = new WorkoutLog({
+            ...rides[0],
+            repetitionsUnit: testRepUnitServerSeconds,
+            repetitionsUnitId: testRepUnitServerSeconds.id,
+            repetitions: 60,
+        });
+
+        expect(getSharedMeasuredUnit([inSeconds, ...rides.slice(1)])).toBeNull();
     });
 });

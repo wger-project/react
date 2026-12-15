@@ -44,6 +44,13 @@ import {
 } from "@/tests/workoutRoutinesTestData";
 import axios from "axios";
 import { testRepetitionUnits, testRepUnitRepetitions, testRepUnitUnitMinutes } from "@/tests/unitsTestData";
+import {
+    recumbentBikeRideMinutes,
+    responseRoutineLogDataRecumbentBike,
+    testExerciseRecumbentBike,
+    testRepetitionUnitsServer,
+    testRepUnitServerMinutes
+} from "@/tests/cardioLogsTestData";
 
 import type { Mock } from 'vitest';
 import { yyyymmddToDate } from "@/core/lib/date";
@@ -329,6 +336,24 @@ describe("workout routine service tests", () => {
         expect(getExercisesByIds).toHaveBeenCalledWith([345, 3]);
         expect(result[0].logs[0].exerciseObj).toEqual(testExerciseSquats);
         expect(result[0].logs[1].exerciseObj).toEqual(testExerciseCurls);
+    });
+
+    test('getRoutineLogData reads cardio logs in minutes without a weight', async () => {
+        (axios.get as Mock).mockResolvedValue({ data: responseRoutineLogDataRecumbentBike });
+        (getExercisesByIds as Mock).mockResolvedValue([testExerciseRecumbentBike]);
+        (getRoutineRepUnits as Mock).mockResolvedValue(testRepetitionUnitsServer);
+
+        const result = await getRoutineLogData(4);
+        const logs = result.flatMap(data => data.logs);
+
+        expect(getExercisesByIds).toHaveBeenCalledWith([1376]);
+        expect(logs.map(log => log.repetitions)).toEqual(recumbentBikeRideMinutes);
+        for (const log of logs) {
+            expect(log.repetitionUnitObj).toEqual(testRepUnitServerMinutes);
+            expect(log.repetitionUnitObj!.unitType).toBe('TIME');
+            expect(log.weight).toBeNull();
+            expect(log.weightUnitId).toBeNull();
+        }
     });
 
     test('getRoutineLogData attaches the repetition units to the logs', async () => {
