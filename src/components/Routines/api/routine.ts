@@ -226,11 +226,17 @@ export const getRoutineLogData = async (routineId: number): Promise<RoutineLogDa
     const adapter = new RoutineLogDataAdapter();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const logData: RoutineLogData[] = response.data.map((data: any) => adapter.fromJson(data));
+    const logs = logData.flatMap(data => data.logs);
 
     // The exercises can't be taken from the routine structure, a log can point to
     // one that is not (or no longer) part of it, e.g. after a swap or when the
     // logs were imported from another app.
-    await attachExercises(logData.flatMap(data => data.logs));
+    const [repUnits] = await Promise.all([getRoutineRepUnits(), attachExercises(logs)]);
+
+    // The log page needs the unit to show time or distance logs, e.g. 30 minutes on a bike
+    for (const log of logs) {
+        log.repetitionUnitObj = repUnits.find(unit => unit.id === log.repetitionUnitId) ?? null;
+    }
 
     return logData;
 };
