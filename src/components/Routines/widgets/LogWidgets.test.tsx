@@ -9,6 +9,7 @@ import { ExerciseLog, formatData } from "@/components/Routines/widgets/LogWidget
 import { WEIGHT_UNIT_KG, WEIGHT_UNIT_LB } from "@/core/lib/consts";
 import { testExerciseBenchPress } from "@/tests/exerciseTestdata";
 import { testWorkoutLogs } from "@/tests/workoutLogsRoutinesTestData";
+import { testRepUnitUnitMinutes } from "@/tests/unitsTestData";
 import { getTestQueryClient } from "@/tests/queryClient";
 import { testProfileDataVerified } from "@/tests/userTestdata";
 import type { Mock } from 'vitest';
@@ -94,6 +95,19 @@ describe('ExerciseLog', () => {
         expect(screen.getByRole('textbox', { name: 'weight' })).toBeInTheDocument();
     });
 
+    test('shows the repetition unit of time-based logs', () => {
+        renderLog([new WorkoutLog({
+            ...testWorkoutLogs[0],
+            repetitions: 45,
+            repetitionsUnitId: testRepUnitUnitMinutes.id,
+            repetitionsUnit: testRepUnitUnitMinutes,
+            weight: null,
+            weightUnitId: null,
+        })]);
+
+        expect(screen.getAllByText('45 Minutes')[0]).toBeInTheDocument();
+    });
+
     test('shows the note of a log in a tooltip', async () => {
         const logs = [
             new WorkoutLog({ ...testWorkoutLogs[0], notes: 'Grip slipped' }),
@@ -116,6 +130,12 @@ describe('formatData', () => {
 
         expect(formatData(data, 'kg').map(entry => entry.value)).toEqual([45.36, 50]);
         expect(formatData(data, 'lb').map(entry => entry.value)).toEqual([100, 110.23]);
+    });
+
+    test('plots the repetitions instead of the weight when asked to', () => {
+        const data = [logIn(null, null), logIn(null, null)];
+
+        expect(formatData(data, 'kg', true).map(entry => entry.value)).toEqual([8, 8]);
     });
 
     test('passes other units and missing weights through unchanged', () => {

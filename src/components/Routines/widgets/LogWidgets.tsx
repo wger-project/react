@@ -4,9 +4,10 @@ import { RIR_VALUES_SELECT_LIST } from "@/components/Routines/models/BaseConfig"
 import { WorkoutLog } from "@/components/Routines/models/WorkoutLog";
 import { useDeleteRoutineLogQuery, useEditRoutineLogQuery } from "@/components/Routines/queries";
 import { generateChartColors } from "@/core/lib/colors";
-import { PAGINATION_OPTIONS, WEIGHT_UNIT_KG, WEIGHT_UNIT_LB } from "@/core/lib/consts";
+import { PAGINATION_OPTIONS, REP_UNIT_REPETITIONS, WEIGHT_UNIT_KG, WEIGHT_UNIT_LB } from "@/core/lib/consts";
 import { dateToLocale, luxonDateTimeToLocale } from "@/core/lib/date";
 import { numberDecimalLocale } from "@/core/lib/numbers";
+import { getTranslationKey } from "@/core/lib/strings";
 import { convertWeight, WeightUnit } from "@/core/lib/weightUnit";
 import { FormQueryErrors } from "@/core/ui/Widgets/FormError";
 import { renderLocaleNumberEditCell } from "@/core/ui/Widgets/LocaleNumberEditCell";
@@ -38,6 +39,18 @@ import { NameType, ValueType } from "recharts/types/component/DefaultTooltipCont
 
 
 const formatNumberCell = (value?: number | null) => value == null ? '' : numberDecimalLocale(value, i18n.language);
+
+// Name of the repetition unit when it is not plain repetitions (e.g. "Minutes"), else null
+const repUnitLabel = (log?: WorkoutLog): string | null => {
+    const unit = log?.repetitionUnitObj;
+    return unit && unit.id !== REP_UNIT_REPETITIONS ? i18n.t(getTranslationKey(unit.name), { defaultValue: unit.name }) : null;
+};
+
+const formatRepsWithUnit = (repetitions?: number | null, log?: WorkoutLog) => {
+    const label = repUnitLabel(log);
+    const reps = formatNumberCell(repetitions);
+    return label === null || reps === '' ? reps : `${reps} ${label}`;
+};
 
 export const ExerciseLog = (props: { exercise: Exercise, routineId: number, logEntries: WorkoutLog[] | undefined }) => {
     const { t } = useTranslation();
@@ -140,7 +153,7 @@ export const ExerciseLog = (props: { exercise: Exercise, routineId: number, logE
             disableColumnMenu: true,
             editable: true,
             renderEditCell: renderLocaleNumberEditCell,
-            valueFormatter: formatNumberCell,
+            valueFormatter: (value: number | null, row: { entry: WorkoutLog }) => formatRepsWithUnit(value, row.entry),
             headerName: t('routines.reps'),
         },
         {
@@ -280,9 +293,10 @@ export const ExerciseLog = (props: { exercise: Exercise, routineId: number, logE
  *
  * This is mostly due to the time, which needs to be a number to be shown
  * in the scatter plot. Weights logged in kg or lb are converted to the unit
- * the chart is drawn in, other units are passed through unchanged.
+ * the chart is drawn in, other units are passed through unchanged. With
+ * byReps, the repetitions are plotted instead (time-based logs without weight).
  */
-export const formatData = (data: WorkoutLog[], unit: WeightUnit) =>
+export const formatData = (data: WorkoutLog[], unit: WeightUnit, byReps = false) =>
     data.map((log) => {
         const logUnit: WeightUnit | null = log.weightUnitId === WEIGHT_UNIT_KG
             ? 'kg'
@@ -290,7 +304,9 @@ export const formatData = (data: WorkoutLog[], unit: WeightUnit) =>
 
         return {
             id: log.id,
-            value: log.weight !== null && logUnit !== null ? convertWeight(log.weight, logUnit, unit) : log.weight,
+            value: byReps
+                ? log.repetitions
+                : log.weight !== null && logUnit !== null ? convertWeight(log.weight, logUnit, unit) : log.weight,
             time: log.date.getTime(),
             entry: log,
         };
@@ -304,6 +320,8 @@ const ExerciseLogTooltip = ({ active, payload }: TooltipContentProps<ValueType, 
             rir = `, ${payload?.[1].payload?.entry.rir} RiR`;
         }
 
+        const entry: WorkoutLog | undefined = payload?.[1].payload?.entry;
+
         return <Card>
             <CardContent>
                 <Typography variant="body1">
@@ -311,7 +329,10 @@ const ExerciseLogTooltip = ({ active, payload }: TooltipContentProps<ValueType, 
                 </Typography>
 
                 <Typography variant="body2">
-                    {formatNumberCell(payload?.[1].payload?.entry.repetitions)} × {formatNumberCell(payload?.[1].value as number)}{payload?.[1].unit}{rir}
+                    {entry?.weight === null
+                        ? formatRepsWithUnit(entry.repetitions, entry)
+                        : <>{formatNumberCell(entry?.repetitions)} × {formatNumberCell(payload?.[1].value as number)}{payload?.[1].unit}</>}
+                    {rir}
                 </Typography>
             </CardContent>
         </Card>;
@@ -324,13 +345,19 @@ export const TimeSeriesChart = (props: { data: WorkoutLog[] }) => {
     const weightUnit = useDisplayWeightUnit();
     const weightUnitLabel = t(weightUnit === 'lb' ? 'server.lb' : 'server.kg');
 
+    // Time-based work (a ride logged in minutes) has no weight: plot the
+    // duration itself, one series per repetition unit
+    const byReps = props.data.length > 0 && props.data.every(log => log.weight === null);
+    const groupKey = (log: WorkoutLog) => byReps ? log.repetitionUnitId : log.repetitions;
+    const yUnit = byReps ? ` ${repUnitLabel(props.data[0]) ?? t('routines.reps')}` : weightUnitLabel;
+
     // Group by rep count
     //
     // We draw series based on the same reps, as otherwise the chart wouldn't
     // make much sense
-    const result: Map<number, WorkoutLog[]> = props.data.reduce(function (r, a) {
-        r.set(a.repetitions, r.get(a.repetitions) || []);
-        r.get(a.repetitions)!.push(a);
+    const result: Map<number | null, WorkoutLog[]> = props.data.reduce(function (r, a) {
+        r.set(groupKey(a), r.get(groupKey(a)) || []);
+        r.get(groupKey(a))!.push(a);
         return r;
     }, new Map());
 
@@ -350,13 +377,13 @@ export const TimeSeriesChart = (props: { data: WorkoutLog[] }) => {
                     domain={["auto", "auto"]}
                     dataKey="value"
                     name="Value"
-                    unit={weightUnitLabel}
+                    unit={yUnit}
                     tickFormatter={value => numberDecimalLocale(value, i18n.language)}
                 />
 
                 {Array.from(result).map(([key, value]) => {
                         const color = colorGenerator.next().value!;
-                    const formattedData = formatData(value, weightUnit);
+                    const formattedData = formatData(value, weightUnit, byReps);
 
                         return <Scatter
                             key={key}
@@ -365,7 +392,7 @@ export const TimeSeriesChart = (props: { data: WorkoutLog[] }) => {
                             line={{ stroke: color }}
                             lineType="joint"
                             lineJointType="monotoneX"
-                            name={key?.toString()}
+                            name={byReps ? (repUnitLabel(value[0]) ?? t('routines.reps')) : key?.toString()}
                         />;
                     }
                 )}
