@@ -114,6 +114,28 @@ describe('ExerciseLog', () => {
         expect(screen.queryByRole('columnheader', { name: 'routines.reps' })).not.toBeInTheDocument();
     });
 
+    test('hides the weight and RiR columns when logs in time have none', () => {
+        const logs = testWorkoutLogs.map(log => new WorkoutLog({
+            ...log,
+            repetitionsUnit: testRepUnitUnitMinutes,
+            repetitionsUnitId: testRepUnitUnitMinutes.id,
+            weight: null,
+            weightUnitId: null,
+            rir: null,
+        }));
+        renderLog(logs);
+
+        expect(screen.queryByRole('columnheader', { name: 'weight' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('columnheader', { name: 'routines.rir' })).not.toBeInTheDocument();
+    });
+
+    test('keeps the weight and RiR columns for logs in repetitions', () => {
+        renderLog();
+
+        expect(screen.getByRole('columnheader', { name: 'weight' })).toBeInTheDocument();
+        expect(screen.getByRole('columnheader', { name: 'routines.rir' })).toBeInTheDocument();
+    });
+
     test('shows the note of a log in a tooltip', async () => {
         const logs = [
             new WorkoutLog({ ...testWorkoutLogs[0], notes: 'Grip slipped' }),

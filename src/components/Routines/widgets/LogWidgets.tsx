@@ -255,10 +255,17 @@ export const ExerciseLog = (props: { exercise: Exercise, routineId: number, logE
         },
     ];
 
+    // Time or distance logs usually have no weight or RiR, empty columns would only squeeze the dates
     const initialState = {
         pagination: {
             paginationModel: {
                 pageSize: 5,
+            },
+        },
+        columns: {
+            columnVisibilityModel: {
+                weight: measuredUnit === null || logEntries.some(log => log.weight !== null),
+                rir: measuredUnit === null || logEntries.some(log => log.rir !== null),
             },
         },
     };
