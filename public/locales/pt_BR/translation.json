@@ -113,8 +113,29 @@
             "menu": "Opções de rotina",
             "description": "Seu histórico de exercícios em todas as rotinas e sessões.",
             "exercise": "Exercício",
-            "metric": "Métricas"
-        }
+            "metric": "Métricas",
+            "weightHelp": "Peso máximo diário, convertido para kg.",
+            "volumeHelp": "Volume diário (peso × repetições), convertido para kg × repetições. Séries com o peso corporal sem peso externo usam repetições; séries cronometradas usam segundos. Estes valores são mostrados separadamente.",
+            "repsHelp": "Total diário de repetições. Séries baseadas em tempo ou distância não são contabilizadas como repetições.",
+            "muscleHelp": "Os grupos musculares compreendem músculos primários e secundários; cada conjunto é contabilizado uma única vez.",
+            "kgReps": "kg × repetições",
+            "tableView": "Exibir tabela de dados",
+            "chartView": "Exibir gráfico",
+            "loadError": "Não foi possível carregar seu histórico de treinos.",
+            "retry": "Tentar novamente",
+            "empty": "Não há dados para estes filtros e métrica. Tente outra métrica ou um intervalo de tempo maior."
+        },
+        "notesNeedValues": "Insira as repetições, a carga ou o RiR; caso contrário, a série e sua respectiva anotação não serão salvas",
+        "deleteSessionInfo": "Isso excluirá a sessão, bem como todos os conjuntos registrados nela",
+        "requirementRules": {
+            "weight": "Peso",
+            "repetitions": "Repetições",
+            "rir": "RiR",
+            "rest": "Tempo de descanso",
+            "max_repetitions": "Repetições (limite superior da faixa)",
+            "max_weight": "Peso (limite superior da faixa)"
+        },
+        "requirementsAllSets": "Todos os conjuntos devem se qualificar"
     },
     "server": {
         "glutes": "Glúteos",
@@ -171,7 +192,10 @@
         "enterNumber": "Por favor, insira um número válido",
         "enterInteger": "Por favor, insira um número inteiro",
         "maxLessThanMin": "O valor máximo deve ser maior que o valor mínimo",
-        "endBeforeStart": "O valor final não pode ser anterior ao inicial"
+        "endBeforeStart": "O valor final não pode ser anterior ao inicial",
+        "minWords_one": "Insira pelo menos {{count}} palavra",
+        "minWords_other": "Insira pelo menos {{count}} palavras",
+        "minWords_many": "Insira pelo menos {{count}} palavras"
     },
     "translation": "Tradução",
     "name": "Nome",
@@ -195,7 +219,8 @@
         },
         "trends": {
             "reactive": "Reativo",
-            "balanced": "Equilibrado"
+            "balanced": "Equilibrado",
+            "sluggish": "Suave"
         },
         "chartAverageWindowDays_one": "{{count}} dia",
         "chartAverageWindowDays_many": "{{count}} dias",
@@ -216,11 +241,69 @@
             "heart_rate": "Frequência cardíaca",
             "resting_heart_rate": "Frequência cardíaca em repouso",
             "body_weight": "Peso corporal",
-            "lean_body_mass": "Massa corporal magra"
+            "lean_body_mass": "Massa corporal magra",
+            "blood_oxygen": "Oxigênio no sangue",
+            "steps": "Passos",
+            "distance": "Distância",
+            "energy": "Energia",
+            "sleep": "Dormir",
+            "sleep_total": "Sono total",
+            "sleep_light": "Sono leve",
+            "sleep_deep": "Sono profundo",
+            "sleep_rem": "Sono REM",
+            "sleep_awake": "Acordado"
         },
         "chartTrend": "Linha de tendências",
         "chartAverageWindow": "Acima da média",
-        "partOfGroup": "Parte do grupo"
+        "partOfGroup": "Parte do grupo",
+        "indicatorRaw": "cru",
+        "indicatorTrend": "tendência",
+        "noDataAvailable": "Não há dados disponíveis",
+        "overallChangeWeight": "Mudança geral",
+        "chartRangeAll": "Todos",
+        "chartRangeMonths_one": "{{count}} mês",
+        "chartRangeMonths_other": "{{count}} meses",
+        "chartRangeMonths_many": "{{count}} meses",
+        "chartRangeWeeks_one": "{{count}} semana",
+        "chartRangeWeeks_other": "{{count}} semanas",
+        "chartRangeWeeks_many": "{{count}} semanas",
+        "chartRangeYears_one": "{{count}} ano",
+        "chartRangeYears_other": "{{count}} anos",
+        "chartRangeYears_many": "{{count}} anos",
+        "customMeasurement": "Medida personalizada",
+        "metricAlreadyTracked": "Já rastreado",
+        "categoryFormHelpText": "Categoria de medição, como 'bíceps' ou 'gordura corporal'",
+        "calculations": {
+            "sourceManual": "Inserido manualmente",
+            "sourceCalculated": "Calculado pelo wger",
+            "type": "Cálculo",
+            "locked": "O cálculo não pode ser alterado. Exclua a categoria para interromper o cálculo.",
+            "paramsIncomplete": "O cálculo ainda não está totalmente configurado",
+            "missingHeight": "A altura no seu perfil não foi informada; por isso, ainda não é possível calcular nenhum valor.",
+            "noSourceCategory": "Você ainda não tem nenhuma outra categoria para ler.",
+            "badge": "Calculado",
+            "entryInfo": "Este valor é calculado pelo wger e não pode ser editado",
+            "names": {
+                "BMI": "IMC",
+                "WHTR": "Razão cintura-estatura",
+                "ONE_REP_MAX": "Carga máxima para uma repetição",
+                "ONE_RM_TOTAL": "Total de carga máxima para uma repetição"
+            },
+            "descriptions": {
+                "BMI": "Com base no seu peso corporal e na altura informados no seu perfil",
+                "WHTR": "A partir de {{category}} e da altura em seu perfil"
+            },
+            "params": {
+                "category_id": "Categoria de origem",
+                "max_reps": "Número máximo de repetições contabilizado",
+                "window_days": "Janela em dias"
+            },
+            "paramsHelp": {
+                "exercise_ids": "Entre {{min}} e {{max}} exercícios, {{count}} selecionados.",
+                "max_reps": "{{min}} a {{max}}. Conjuntos acima disso são ignorados.",
+                "window_days": "{{min}} a {{max}}. Até que ponto no passado um melhor conjunto é considerado."
+            }
+        }
     },
     "category": "Categoria",
     "success": "Concluído com Sucesso!",
@@ -293,7 +376,15 @@
         "transferTranslationsLabel": "Transferir traduções para o idioma substituto (ignora idiomas já presentes)",
         "imageIsAiGenerated": "A imagem foi gerada com IA",
         "dropOrClickImage": "Arraste e solte uma imagem aqui ou clique para selecionar",
-        "addImage": "Adicionar imagem"
+        "addImage": "Adicionar imagem",
+        "personalExercisesWarningTitle": "Não adicionar exercícios pessoais",
+        "personalExercisesWarningBody": "Os exercícios são adicionados ao banco de dados compartilhado e ficam visíveis para todos os usuários. Adicione apenas exercícios de caráter geral que sejam úteis a todos. Exercícios criados unicamente para viabilizar a importação de dados a partir de outro aplicativo serão excluídos.",
+        "submitAuthorNotice": "O exercício está publicado sob a licença CC BY-SA 4.0, com crédito ao autor indicado acima.",
+        "authorHelpText": "Indicado como autor do exercício (CC BY-SA 4.0). Altere apenas se você não for o autor.",
+        "editAuthorNotice": "As alterações são publicadas sob a licença CC BY-SA 4.0 e seu nome de usuário é adicionado à lista de autores deste exercício.",
+        "contentLicense": "O conteúdo desta página está disponível sob a <0>licença CC BY-SA 4</0>.",
+        "authorsList": "Autores: {{authors}}",
+        "lastUpdate": "Última atualização: {{date}}"
     },
     "notes": "Comentários",
     "value": "Valor",
@@ -326,7 +417,8 @@
         "originalTitle": "Título",
         "derivativeSourceUrl": "Link para o conteúdo original, se isso é um trabalho derivativo",
         "originalObjectUrl": "Link ao website de origem, se disponível",
-        "derivativeSourceUrlHelper": "Observe que um trabalho derivado é aquele que não se baseia apenas em um trabalho anterior, mas que também contém conteúdo novo e criativo suficiente para ter direito aos seus próprios direitos autorais."
+        "derivativeSourceUrlHelper": "Observe que um trabalho derivado é aquele que não se baseia apenas em um trabalho anterior, mas que também contém conteúdo novo e criativo suficiente para ter direito aos seus próprios direitos autorais.",
+        "authorsHelper": "Deixe em branco se for uma foto sua, nesse caso, seu nome de usuário será utilizado"
     },
     "filters": "Filtros",
     "nothingHereYet": "Nada por aqui ainda...",
@@ -389,7 +481,16 @@
         "filterVegetarian": "Vegetariano",
         "filterNutriscore": "Filtro Nutri-Score",
         "filterNutriscoreNoFilter": "Sem filtro",
-        "filterNutriscoreOrBetter": "{{grade}} ou melhor"
+        "filterNutriscoreOrBetter": "{{grade}} ou melhor",
+        "changeIngredient": "Escolha outro ingrediente",
+        "logMeal": "Registrar refeição no diário nutriciona",
+        "ingredient": "Ingrediente",
+        "selectMealToLog": "Selecione uma refeição para registrar no diário",
+        "noMealsDefined": "Seu plano nutricional atual não possui refeições definidas",
+        "portion": "Porção",
+        "adjustedNutrition": "Informações nutricionais para esta porção",
+        "pastDateRequired": "Escolha uma data e um horário que não sejam futuros.",
+        "noIngredientsDefined": "Nenhum ingrediente definido ainda"
     },
     "downloadAsPdf": "Baixar como PDF",
     "height": "Altura",
@@ -445,5 +546,7 @@
     "mean": "Significar",
     "trend": "Tendência",
     "variance": "Variância",
-    "syncedEntryInfo": "Este registro foi sincronizado a partir de um aplicativo de saúde e só pode ser alterado nele."
+    "syncedEntryInfo": "Este registro foi sincronizado a partir de um aplicativo de saúde e só pode ser alterado nele.",
+    "syncedEntryOverwriteWarning": "Alterações neste registro podem ser sobrescritas pelo aplicativo de origem",
+    "anErrorOccurred": "Ocorreu um erro!"
 }
