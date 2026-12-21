@@ -343,7 +343,15 @@
         "logThisMealItem": "Logga det här livsmedlet som det är i kostdagboken",
         "valueRemaining": "kvar",
         "valueTooMany": "för mycket",
-        "changeIngredient": "Välj ett annat livsmedel"
+        "changeIngredient": "Välj ett annat livsmedel",
+        "logMeal": "Logga måltid i kostdagboken",
+        "ingredient": "Ingrediens",
+        "selectMealToLog": "Välj en måltid att logga i kostdagboken",
+        "noMealsDefined": "Din nuvarande kostplan har inga definierade måltider",
+        "portion": "Portion",
+        "adjustedNutrition": "Näringsvärde för denna portion",
+        "pastDateRequired": "Välj ett datum och klockslag som inte ligger i framtiden.",
+        "noIngredientsDefined": "Inga ingredienser har lagts till ännu"
     },
     "bmi": {
         "result": "Ditt BMI är {{value}}",
@@ -531,5 +539,6 @@
     "calendar": "Kalender",
     "entries": "Poster",
     "no_entries_for_day": "Inga poster för den här dagen",
-    "syncedEntryOverwriteWarning": "Ändringar i den här posten kan skrivas över av appen som den kommer från"
+    "syncedEntryOverwriteWarning": "Ändringar i den här posten kan skrivas över av appen som den kommer från",
+    "anErrorOccurred": "Ett fel inträffade!"
 }
