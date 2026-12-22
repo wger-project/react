@@ -347,5 +347,7 @@
     "private": "私人",
     "public": "公開",
     "min": "最小",
-    "max": "最大"
+    "max": "最大",
+    "trend": "趨勢",
+    "syncedEntryOverwriteWarning": "對此項目的變更可能會被其來源應用程式覆寫"
 }
