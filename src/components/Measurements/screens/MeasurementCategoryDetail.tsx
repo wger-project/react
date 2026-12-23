@@ -1,4 +1,4 @@
-import { Stack } from "@mui/material";
+import { Alert, Stack } from "@mui/material";
 import { LoadingPlaceholder } from "@/core/ui/LoadingWidget/LoadingWidget";
 import {
     CalculationBadge,
@@ -6,6 +6,8 @@ import {
     CalculationSource
 } from "@/components/Measurements/widgets/CalculationMark";
 import { WgerContainerRightSidebar } from "@/core/ui/Widgets/Container";
+import { calculationType } from "@/components/Measurements/models/Calculation";
+import { useProfileQuery } from "@/components/User";
 import {
     categoryDisplayName,
     MeasurementCategory,
@@ -83,6 +85,8 @@ export const MeasurementCategoryDetail = (props: { planPeriods?: PlanPeriod[] })
     // eslint-disable-next-line react-hooks/rules-of-hooks
     const sourceQuery = useMeasurementsQuery(sourceId ?? '', sourceId !== undefined);
     // eslint-disable-next-line react-hooks/rules-of-hooks
+    const profileQuery = useProfileQuery();
+    // eslint-disable-next-line react-hooks/rules-of-hooks
     const [t, i18n] = useTranslation();
 
     if (categoryQuery.isLoading) {
@@ -116,6 +120,12 @@ export const MeasurementCategoryDetail = (props: { planPeriods?: PlanPeriod[] })
                         sourceName={sourceQuery.data?.name}
                     />
                 </Stack>}
+                {categoryQuery.data!.isCalculated
+                    && calculationType(categoryQuery.data!.dynamicType)?.needsHeight
+                    && !profileQuery.data?.height
+                    && <Alert severity="warning">
+                        {t('measurements.calculations.missingHeight')}
+                    </Alert>}
                 <ChartRangeSelector value={range} onChange={setChartRange} />
                 <MeasurementChart
                     category={categoryQuery.data!}

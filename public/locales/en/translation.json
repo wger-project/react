@@ -438,6 +438,8 @@
             "heart_rate": "Heart rate",
             "resting_heart_rate": "Resting heart rate",
             "blood_oxygen": "Blood oxygen",
+            "skeletal_muscle": "Skeletal muscle",
+            "visceral_fat": "Visceral fat",
             "steps": "Steps",
             "distance": "Distance",
             "energy": "Energy",

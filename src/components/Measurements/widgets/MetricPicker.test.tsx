@@ -128,6 +128,31 @@ describe("Test the NewCategoryPicker component", () => {
             .toHaveAttribute('aria-disabled', 'true');
     });
 
+    test('Picking skeletal muscle creates a percent category', async () => {
+        // Arrange
+        const user = userEvent.setup();
+        const closeFn = vi.fn();
+
+        // Act
+        renderPicker(closeFn);
+        await user.click(await screen.findByText('measurements.metricTypes.skeletal_muscle'));
+
+        // Assert
+        await waitFor(() => expect(addMeasurementCategory).toHaveBeenCalledWith(new MeasurementCategory(
+            null,
+            'Skeletal muscle',
+            '%',
+            'skeletal_muscle',
+        )));
+    });
+
+    test('Visceral fat is offered with its level unit', async () => {
+        renderPicker();
+
+        expect(await screen.findByText('measurements.metricTypes.visceral_fat')).toBeInTheDocument();
+        expect(screen.getByText('level')).toBeInTheDocument();
+    });
+
     test('A custom measurement leads into the form', async () => {
         // Arrange
         const user = userEvent.setup();
