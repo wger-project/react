@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { getTestQueryClient } from "@/tests/queryClient";
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { getRoutine, getRoutineLogData } from "@/components/Routines/api/routine";
 import { getProfile } from "@/components/User/api/profile";
 import { testProfileDataVerified } from "@/tests/userTestdata";
@@ -17,6 +17,7 @@ import {
     testRoutineLogData,
     testRoutineLogDataOtherExercise
 } from "@/tests/workoutRoutinesTestData";
+import { testRoutineLogDataRecumbentBike } from "@/tests/cardioLogsTestData";
 import type { Mock } from 'vitest';
 
 vi.mock("@/components/Routines/api/routine");
@@ -122,6 +123,34 @@ describe("Test the RoutineLogs component", () => {
 
         // The squats are planned for the day and must not be repeated in that section
         expect(screen.getAllByText('Squats')).toHaveLength(1);
+    });
+
+    test('shows cardio logged in minutes with a minutes column and no weight', async () => {
+
+        // Arrange
+        (getRoutineLogData as Mock).mockResolvedValue(testRoutineLogDataRecumbentBike);
+
+        // Act
+        render(
+            <QueryClientProvider client={queryClient}>
+                <MemoryRouter initialEntries={['/log/101']}>
+                    <Routes>
+                        <Route path="log/:routineId" element={<WorkoutLogs />} />
+                    </Routes>
+                </MemoryRouter>
+            </QueryClientProvider>
+        );
+
+        // Assert
+        // The routine's planned squats get their own, empty table, so look only at the bike's
+        expect(await screen.findByText('Recumbent bike')).toBeInTheDocument();
+        const bikeGrid = screen.getAllByRole('grid')
+            .find(grid => within(grid).queryByRole('columnheader', { name: 'Minutes' }) !== null)!;
+        expect(bikeGrid).toBeDefined();
+        expect(within(bikeGrid).queryByRole('columnheader', { name: 'routines.reps' })).not.toBeInTheDocument();
+        expect(within(bikeGrid).queryByRole('columnheader', { name: 'weight' })).not.toBeInTheDocument();
+        expect(within(bikeGrid).queryByRole('columnheader', { name: 'routines.rir' })).not.toBeInTheDocument();
+        expect(within(bikeGrid).getAllByRole('button', { name: /delete/i })).toHaveLength(5);
     });
 
     test('skips logs whose exercise could not be loaded', async () => {
