@@ -23,7 +23,6 @@ import {
 import { SearchLanguageFilter } from "@/core/ui/Widgets/SearchLanguageFilter";
 import { Exercise } from "@/components/Exercises/models/exercise";
 import { useCurrentLanguageQuery, useSearchExerciseTranslationsQuery } from "@/components/Exercises/queries";
-import { SERVER_URL } from "@/config";
 import debounce from "lodash/debounce";
 import * as React from "react";
 import { useMemo, useState } from "react";
@@ -183,7 +182,11 @@ export function NameAutocompleter({ callback }: NameAutocompleterProps) {
                             <ListItem disablePadding component="div">
                                 <ListItemIcon>
                                     {mainImage ? (
-                                        <Avatar alt="" src={`${SERVER_URL}${mainImage.url}`} variant="rounded" />
+                                        <Avatar
+                                            alt=""
+                                            src={mainImage.thumbnails?.small ?? mainImage.url}
+                                            variant="rounded"
+                                        />
                                     ) : (
                                         <PhotoIcon fontSize="large" />
                                     )}

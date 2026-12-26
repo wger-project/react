@@ -6,9 +6,11 @@ import {
     STORAGE_KEY_EXERCISE_LANGUAGE
 } from "@/components/Exercises/widgets/Filter/NameAutocompleter";
 import { getLanguages } from "@/components/Exercises/api/language";
-import { testLanguages } from "@/tests/exerciseTestdata";
+import { Exercise } from "@/components/Exercises/models/exercise";
+import { testImageWithThumbnails, testLanguages } from "@/tests/exerciseTestdata";
 import { searchResponse } from "@/tests/exercises/searchResponse";
 import { getTestQueryClient } from "@/tests/queryClient";
+import { testApiExercise1 } from "@/tests/responseApi";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from "@testing-library/user-event";
@@ -72,6 +74,24 @@ describe("Test the NameAutocompleter component", () => {
         expect(screen.getByText("Bauch")).toBeInTheDocument();
         expect(screen.getByText("Crunches am Seil")).toBeInTheDocument();
         expect(screen.getByText("Brust")).toBeInTheDocument();
+    });
+
+    test('shows the small thumbnail, or the full image without thumbnails', async () => {
+        const user = userEvent.setup();
+        const withThumbnails = new Exercise({ ...searchResponse[0], images: [testImageWithThumbnails] });
+        mockedSearchExerciseTranslations.mockResolvedValue([withThumbnails, testApiExercise1]);
+
+        // Act
+        renderAutocompleter();
+        await user.type(screen.getByRole('combobox'), 'Cru');
+
+        // Assert
+        const first = await screen.findByTestId(`autocompleter-result-${withThumbnails.id}`);
+        const second = screen.getByTestId(`autocompleter-result-${testApiExercise1.id}`);
+        expect(within(first).getByRole('presentation'))
+            .toHaveAttribute('src', testImageWithThumbnails.thumbnails!.small);
+        expect(within(second).getByRole('presentation'))
+            .toHaveAttribute('src', testApiExercise1.mainImage!.url);
     });
 
     test('callback was correctly called', async () => {
