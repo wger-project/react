@@ -31,7 +31,7 @@ export const OverviewCard = ({ exercise, language }: OverviewCardProps) => {
                 {exercise.mainImage
                     ? <CardMedia
                         component="img"
-                        image={exercise.mainImage.url}
+                        image={exercise.mainImage.thumbnails?.medium ?? exercise.mainImage.url}
                         sx={{ height: 200 }}
                         alt="" />
                     : <CardMedia>

@@ -2,7 +2,8 @@ import { Alias } from "@/components/Exercises/models/alias";
 import { Category } from "@/components/Exercises/models/category";
 import { Equipment } from "@/components/Exercises/models/equipment";
 import { Exercise, ImageFormData } from "@/components/Exercises/models/exercise";
-import { ImageStyle } from "@/components/Exercises/models/image";
+import { ExerciseImageThumbnails } from "@/components/Exercises/models/ExerciseImageThumbnails";
+import { ExerciseImage, ImageStyle } from "@/components/Exercises/models/image";
 import { Language } from "@/components/Exercises/models/language";
 import { Muscle } from "@/components/Exercises/models/muscle";
 import { Note } from "@/components/Exercises/models/note";
@@ -47,6 +48,24 @@ export const testEquipment = [
     testEquipmentKettlebell,
     testEquipmentRocks,
 ];
+
+export const testImageWithThumbnails = new ExerciseImage(
+    12,
+    "4a42cc6f-648d-40cc-a72a-c49dd47e1667",
+    "https://example.com/media/squats.png",
+    true,
+    "Squats",
+    "Test user",
+    "https://example.com/author",
+    "https://example.com/object",
+    "https://example.com/derivative",
+    ImageStyle.PHOTO,
+    false,
+    new ExerciseImageThumbnails({
+        small: "https://example.com/media/squats.png.200x200_q85.png",
+        medium: "https://example.com/media/squats.png.400x400_q85.png",
+    }),
+);
 
 export const testExerciseSquats = new Exercise({
     id: 345,
