@@ -1,3 +1,4 @@
+import { ExerciseImageThumbnails } from "@/components/Exercises/models/ExerciseImageThumbnails";
 import { Adapter } from "@/core/lib/Adapter";
 
 export enum ImageStyle {
@@ -23,6 +24,7 @@ export class ExerciseImage {
         public derivativeSourceUrl?: string,
         public style?: number,
         public isAi: boolean = false,
+        public thumbnails: ExerciseImageThumbnails | null = null,
     ) {}
 }
 
@@ -41,6 +43,7 @@ export class ExerciseImageAdapter implements Adapter<ExerciseImage> {
             item.license_derivative_source_url,
             item.style,
             item.is_ai_generated ?? false,
+            item.thumbnails ? ExerciseImageThumbnails.fromJson(item.thumbnails) : null,
         );
     }
 
