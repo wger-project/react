@@ -123,7 +123,10 @@
             "chartView": "Exibir gráfico",
             "loadError": "Não foi possível carregar seu histórico de treinos.",
             "retry": "Tentar novamente",
-            "empty": "Não há dados para estes filtros e métrica. Tente outra métrica ou um intervalo de tempo maior."
+            "empty": "Não há dados para estes filtros e métrica. Tente outra métrica ou um intervalo de tempo maior.",
+            "skipped_one": "{{count}} registro tem valores ausentes ou unidades incompatíveis para esta métrica e não é exibido.",
+            "skipped_other": "{{count}} registros têm valores ausentes ou unidades incompatíveis para esta métrica e não são exibidos.",
+            "skipped_many": "{{count}} registros têm valores ausentes ou unidades incompatíveis para esta métrica e não são exibidos."
         },
         "notesNeedValues": "Insira as repetições, a carga ou o RiR; caso contrário, a série e sua respectiva anotação não serão salvas",
         "deleteSessionInfo": "Isso excluirá a sessão, bem como todos os conjuntos registrados nela",
@@ -303,7 +306,11 @@
                 "max_reps": "{{min}} a {{max}}. Conjuntos acima disso são ignorados.",
                 "window_days": "{{min}} a {{max}}. Até que ponto no passado um melhor conjunto é considerado."
             }
-        }
+        },
+        "distributionEntryCount_one": "{{count}} registro",
+        "distributionEntryCount_other": "{{count}} registros",
+        "distributionEntryCount_many": "{{count}} registros",
+        "indicatorAvg": "méd"
     },
     "category": "Categoria",
     "success": "Concluído com Sucesso!",
