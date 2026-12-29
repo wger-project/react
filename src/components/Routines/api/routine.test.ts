@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { getExercisesByIds } from "@/components/Exercises/api/exercise";
 import {
     addRoutine,
@@ -483,20 +483,65 @@ describe("workout routine service tests", () => {
             expect(result[0]).toBeInstanceOf(Routine);
         });
 
-        test('getActiveRoutine loads the newest non-template routine in full', async () => {
-            const list = { ...responseApiWorkoutRoutine, count: 1, results: [responseApiWorkoutRoutine.results[1]] };
-            routeRoutineRequests(list);
+        describe('getActiveRoutine', () => {
+            // Sorted like the server does it, newest start date first
+            const routineList = (...dates: { id: number, start: string, end: string }[]) => ({
+                ...responseApiWorkoutRoutine,
+                count: dates.length,
+                results: dates.map(date => ({ ...responseApiWorkoutRoutine.results[0], ...date })),
+            });
 
-            const result = await getActiveRoutine();
+            beforeEach(() => {
+                vi.useFakeTimers({ toFake: ['Date'] });
+                vi.setSystemTime(new Date(2024, 2, 15, 18, 30));
+            });
 
-            expect(axios.get).toHaveBeenCalledWith(
-                expect.stringMatching(/limit=1.*is_template=false|is_template=false.*limit=1/),
-                expect.anything()
-            );
-            expect(axios.get).toHaveBeenCalledWith(expect.stringMatching(/\/routine\/2\/structure\/$/), expect.anything());
-            expect(result).toBeInstanceOf(Routine);
-            expect(result!.id).toBe(2);
-            expect(result!.name).toBe('Beach body');
+            afterEach(() => {
+                vi.useRealTimers();
+            });
+
+            test('loads the routine that includes today in full, not a future one', async () => {
+                routeRoutineRequests(routineList(
+                    { id: 3, start: '2024-06-01', end: '2024-06-30' },
+                    { id: 2, start: '2024-03-01', end: '2024-03-31' },
+                    { id: 1, start: '2024-01-01', end: '2024-01-31' },
+                ));
+
+                const result = await getActiveRoutine();
+
+                expect(axios.get).toHaveBeenCalledWith(expect.stringContaining("is_template=false"), expect.anything());
+                expect(axios.get).toHaveBeenCalledWith(expect.stringMatching(/\/routine\/2\/structure\/$/), expect.anything());
+                expect(result).toBeInstanceOf(Routine);
+                expect(result!.id).toBe(2);
+            });
+
+            test.each([
+                { name: 'the first day', start: '2024-03-15', end: '2024-03-31', expected: 1 },
+                { name: 'the last day', start: '2024-03-01', end: '2024-03-15', expected: 1 },
+                { name: 'the day before the first', start: '2024-03-16', end: '2024-03-31', expected: 2 },
+                { name: 'the day after the last', start: '2024-03-01', end: '2024-03-14', expected: 2 },
+            ])('compares calendar days: today is $name', async ({ start, end, expected }) => {
+                routeRoutineRequests(routineList(
+                    { id: 2, start: '2024-06-01', end: '2024-06-30' },
+                    { id: 1, start: start, end: end },
+                ));
+
+                const result = await getActiveRoutine();
+
+                expect(result!.id).toBe(expected);
+            });
+
+            test('uses the one that started last if several include today', async () => {
+                routeRoutineRequests(routineList(
+                    { id: 3, start: '2024-06-01', end: '2024-06-30' },
+                    { id: 2, start: '2024-03-10', end: '2024-03-20' },
+                    { id: 1, start: '2024-03-01', end: '2024-03-31' },
+                ));
+
+                const result = await getActiveRoutine();
+
+                expect(result!.id).toBe(2);
+            });
         });
     });
 });

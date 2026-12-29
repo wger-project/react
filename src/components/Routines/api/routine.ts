@@ -7,8 +7,8 @@ import { RoutineStatsData, RoutineStatsDataAdapter } from "@/components/Routines
 import { Routine } from "@/components/Routines/models/Routine";
 import { RoutineDayData } from "@/components/Routines/models/RoutineDayData";
 import { RoutineLogData, RoutineLogDataAdapter } from "@/components/Routines/models/RoutineLogData";
-import { ResponseType } from "@/core/api/responseType";
 import { ApiPath } from "@/core/lib/consts";
+import { dayOf } from "@/core/lib/date";
 import { fetchAll } from "@/core/lib/requests";
 import { makeHeader, makeUrl } from "@/core/lib/url";
 import axios from 'axios';
@@ -126,23 +126,23 @@ export const getRoutines = async (): Promise<Routine[]> => {
 };
 
 /*
- * Returns the current active routine
+ * Returns the current active routine, the one whose dates include today
  *
- * Note that at the moment this is simply the newest one
+ * If there are several, the one that started last is used, if there is none,
+ * the newest one.
  */
 export const getActiveRoutine = async (): Promise<null | Routine> => {
-    const url = makeUrl(ApiPath.ROUTINE, { query: { 'limit': '1', 'is_template': false } });
+    // Sorted by the server, newest start date first
+    const routines = await fetchAll(makeUrl(ApiPath.ROUTINE, { query: { 'is_template': false } }), Routine.fromJson);
 
-    const response = await axios.get<ResponseType<Routine>>(
-        url,
-        { headers: makeHeader() }
-    );
-
-    if (response.data.count === 0) {
+    if (routines.length === 0) {
         return null;
     }
 
-    return await processRoutine(response.data.results[0].id!);
+    const today = dayOf(new Date());
+    const active = routines.find(routine => routine.start <= today && today <= routine.end) ?? routines[0];
+
+    return await processRoutine(active.id!);
 };
 
 export const getRoutine = async (id: number): Promise<Routine> => {
