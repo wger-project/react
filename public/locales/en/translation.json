@@ -323,7 +323,7 @@
         "statsOverview": "Statistics",
         "simpleMode": "Simple mode",
         "logsHeader": "Training log for workout",
-        "logsFilterNote": "Note that only entries with a weight unit of kg or lb and repetitions are charted, other combinations such as time or until failure are ignored here",
+        "logsFilterNote": "Note that entries with repetitions are charted by their weight in kg or lb. Exercises logged only in one time or distance unit, such as minutes, are charted by that amount. Other combinations, such as until failure, are ignored here",
         "addLogToDay": "Add log to this day",
         "otherLoggedExercises": "Other logged exercises",
         "multipleSessions": "More than one session was logged on this day, pick the one to edit",

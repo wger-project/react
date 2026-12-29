@@ -13,8 +13,8 @@ export const testWeightUnitPlates = new WeightUnit(3, "Plates");
 
 export const testWeightUnits = [testWeightUnitKg, testWeightUnitLb, testWeightUnitPlates];
 
-export const testRepUnitRepetitions = new RepetitionUnit(1, "Repetitions");
+export const testRepUnitRepetitions = new RepetitionUnit(1, "Repetitions", "REPETITIONS", 1);
 export const testRepUnitUnitFailure = new RepetitionUnit(2, "Unit failure");
-export const testRepUnitUnitMinutes = new RepetitionUnit(3, "Minutes");
+export const testRepUnitUnitMinutes = new RepetitionUnit(3, "Minutes", "TIME", 60);
 
 export const testRepetitionUnits = [testRepUnitRepetitions, testRepUnitUnitFailure, testRepUnitUnitMinutes];

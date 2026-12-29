@@ -5,10 +5,22 @@ import userEvent from "@testing-library/user-event";
 import { deleteLog, editLog } from '@/components/Routines/api/workoutLogs';
 import { getProfile } from '@/components/User/api/profile';
 import { WorkoutLog } from "@/components/Routines/models/WorkoutLog";
-import { ExerciseLog, formatData } from "@/components/Routines/widgets/LogWidgets";
+import {
+    ExerciseLog,
+    formatData,
+    formatMeasuredData,
+    getSharedMeasuredUnit
+} from "@/components/Routines/widgets/LogWidgets";
 import { WEIGHT_UNIT_KG, WEIGHT_UNIT_LB } from "@/core/lib/consts";
 import { testExerciseBenchPress } from "@/tests/exerciseTestdata";
 import { testWorkoutLogs } from "@/tests/workoutLogsRoutinesTestData";
+import { testRepUnitRepetitions, testRepUnitUnitMinutes } from "@/tests/unitsTestData";
+import {
+    recumbentBikeRideMinutes,
+    testRepUnitServerMinutes,
+    testRepUnitServerSeconds,
+    testRoutineLogDataRecumbentBike
+} from "@/tests/cardioLogsTestData";
 import { getTestQueryClient } from "@/tests/queryClient";
 import { testProfileDataVerified } from "@/tests/userTestdata";
 import type { Mock } from 'vitest';
@@ -94,6 +106,42 @@ describe('ExerciseLog', () => {
         expect(screen.getByRole('textbox', { name: 'weight' })).toBeInTheDocument();
     });
 
+    test('names the column after the unit of logs measured in time', () => {
+        const logs = testWorkoutLogs.map(log => new WorkoutLog({
+            ...log,
+            repetitionsUnit: testRepUnitUnitMinutes,
+            repetitionsUnitId: testRepUnitUnitMinutes.id,
+            weight: null,
+            weightUnitId: null,
+        }));
+        renderLog(logs);
+
+        expect(screen.getByRole('columnheader', { name: 'Minutes' })).toBeInTheDocument();
+        expect(screen.queryByRole('columnheader', { name: 'routines.reps' })).not.toBeInTheDocument();
+    });
+
+    test('hides the weight and RiR columns when logs in time have none', () => {
+        const logs = testWorkoutLogs.map(log => new WorkoutLog({
+            ...log,
+            repetitionsUnit: testRepUnitUnitMinutes,
+            repetitionsUnitId: testRepUnitUnitMinutes.id,
+            weight: null,
+            weightUnitId: null,
+            rir: null,
+        }));
+        renderLog(logs);
+
+        expect(screen.queryByRole('columnheader', { name: 'weight' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('columnheader', { name: 'routines.rir' })).not.toBeInTheDocument();
+    });
+
+    test('keeps the weight and RiR columns for logs in repetitions', () => {
+        renderLog();
+
+        expect(screen.getByRole('columnheader', { name: 'weight' })).toBeInTheDocument();
+        expect(screen.getByRole('columnheader', { name: 'routines.rir' })).toBeInTheDocument();
+    });
+
     test('shows the note of a log in a tooltip', async () => {
         const logs = [
             new WorkoutLog({ ...testWorkoutLogs[0], notes: 'Grip slipped' }),
@@ -122,5 +170,52 @@ describe('formatData', () => {
         const data = [logIn(12, 3), logIn(null, WEIGHT_UNIT_LB)];
 
         expect(formatData(data, 'lb').map(entry => entry.value)).toEqual([12, null]);
+    });
+});
+
+describe('getSharedMeasuredUnit', () => {
+    const logIn = (unit: typeof testRepUnitUnitMinutes) =>
+        new WorkoutLog({ ...testWorkoutLogs[0], repetitionsUnit: unit, repetitionsUnitId: unit.id });
+
+    test('returns the time unit all logs share', () => {
+        expect(getSharedMeasuredUnit([logIn(testRepUnitUnitMinutes), logIn(testRepUnitUnitMinutes)]))
+            .toEqual(testRepUnitUnitMinutes);
+    });
+
+    test('returns null for repetitions, mixed units or no logs', () => {
+        expect(getSharedMeasuredUnit([logIn(testRepUnitRepetitions)])).toBeNull();
+        expect(getSharedMeasuredUnit([logIn(testRepUnitUnitMinutes), logIn(testRepUnitRepetitions)])).toBeNull();
+        expect(getSharedMeasuredUnit([])).toBeNull();
+    });
+});
+
+describe('formatMeasuredData', () => {
+    test('charts the logged amount instead of the weight', () => {
+        const log = new WorkoutLog({ ...testWorkoutLogs[0], repetitions: 30, weight: null });
+
+        expect(formatMeasuredData([log])).toEqual([
+            { id: log.id, value: 30, time: log.date.getTime(), entry: log }
+        ]);
+    });
+});
+
+describe('recumbent bike rides', () => {
+    const rides = testRoutineLogDataRecumbentBike.flatMap(data => data.logs);
+
+    test('are charted by their minutes, in order', () => {
+        expect(getSharedMeasuredUnit(rides)).toEqual(testRepUnitServerMinutes);
+        expect(formatMeasuredData(rides).map(entry => entry.value)).toEqual(recumbentBikeRideMinutes);
+        expect(formatMeasuredData(rides).map(entry => entry.time)).toEqual(rides.map(ride => ride.date.getTime()));
+    });
+
+    test('fall back to the weight chart when one ride is logged in seconds', () => {
+        const inSeconds = new WorkoutLog({
+            ...rides[0],
+            repetitionsUnit: testRepUnitServerSeconds,
+            repetitionsUnitId: testRepUnitServerSeconds.id,
+            repetitions: 60,
+        });
+
+        expect(getSharedMeasuredUnit([inSeconds, ...rides.slice(1)])).toBeNull();
     });
 });

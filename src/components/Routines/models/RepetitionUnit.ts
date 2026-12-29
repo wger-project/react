@@ -1,4 +1,6 @@
+import i18n from "@/i18n";
 import { Adapter } from "@/core/lib/Adapter";
+import { getTranslationKey } from "@/core/lib/strings";
 
 export class RepetitionUnit {
     id: number;
@@ -11,6 +13,10 @@ export class RepetitionUnit {
         this.name = description;
         this.unitType = unitType;
         this.multiplier = multiplier;
+    }
+
+    public get translatedName(): string {
+        return i18n.t(getTranslationKey(this.name), { defaultValue: this.name });
     }
 }
 
