@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { ExerciseImageThumbnails } from "@/components/Exercises/models/ExerciseImageThumbnails";
 import { ExerciseImage, ExerciseImageAdapter, ImageStyle } from "@/components/Exercises/models/image";
 
 describe("Exercise image adapter", () => {
@@ -8,6 +9,10 @@ describe("Exercise image adapter", () => {
         uuid: "004bb79f-36bf-4c48-8c00-d863d724717c",
         exercise: 101,
         image: "https://wger.de/media/img.jpg",
+        thumbnails: {
+            small: "https://wger.de/media/img.jpg.200x200_q85.jpg",
+            medium: "https://wger.de/media/img.jpg.400x400_q85.jpg",
+        },
         is_main: true,
         style: ImageStyle.PHOTO,
         license_title: "a title",
@@ -37,7 +42,21 @@ describe("Exercise image adapter", () => {
             "https://derivative.example",
             ImageStyle.PHOTO,
             true,
+            new ExerciseImageThumbnails({
+                small: "https://wger.de/media/img.jpg.200x200_q85.jpg",
+                medium: "https://wger.de/media/img.jpg.400x400_q85.jpg",
+            }),
         ));
+    });
+
+    test.each([null, undefined])('sets the thumbnails to null when the server sends %s', (thumbnails) => {
+
+        // Act
+        const result = new ExerciseImageAdapter().fromJson({ ...apiResponse, thumbnails });
+
+        // Assert
+        expect(result.thumbnails).toBeNull();
+        expect(result.url).toBe("https://wger.de/media/img.jpg");
     });
 
     test('defaults is_ai_generated to false when the server omits it', () => {
