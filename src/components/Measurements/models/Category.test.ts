@@ -1,14 +1,18 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import {
     availableChartTypes,
     averageWindowOf,
     binWidthFor,
     categoryDisplayName,
+    defaultsForMetricType,
     isComponentMetricType,
     isGroupMetricType,
     isSummedPerDay,
     limitsFor,
     MEASUREMENT_SCHEMA_MAX_VALUE,
+    METRIC_TYPES,
     MeasurementCategory,
     metricTypeFromApi,
     resolveChartType,
@@ -146,6 +150,29 @@ describe('MeasurementCategory', () => {
     test('value limits of the components differ from each other', () => {
         expect(limitsFor('blood_pressure_systolic').max).toBe(250);
         expect(limitsFor('blood_pressure_diastolic').max).toBe(150);
+    });
+
+    test('body composition types keep their server defaults', () => {
+        expect(defaultsForMetricType('skeletal_muscle')).toEqual({ name: 'Skeletal muscle', unit: '%' });
+        expect(defaultsForMetricType('visceral_fat')).toEqual({ name: 'Visceral fat', unit: 'level' });
+    });
+
+    test('body composition types are recognised from the api', () => {
+        expect(metricTypeFromApi('skeletal_muscle')).toBe('skeletal_muscle');
+        expect(metricTypeFromApi('visceral_fat')).toBe('visceral_fat');
+    });
+
+    test('body composition limits match the server', () => {
+        expect(limitsFor('skeletal_muscle')).toEqual({ min: 1, max: 90, softMin: 20, softMax: 60 });
+        expect(limitsFor('visceral_fat')).toEqual({ min: 1, max: 60, softMin: 2, softMax: 20 });
+    });
+
+    test('every metric type has a translation key', () => {
+        const locale = JSON.parse(readFileSync(
+            resolve(process.cwd(), 'public/locales/en/translation.json'), 'utf-8'));
+        for (const type of METRIC_TYPES) {
+            expect(locale.measurements.metricTypes[type], type).toBeTruthy();
+        }
     });
 
     test('an untyped category is only bounded by the column itself', () => {

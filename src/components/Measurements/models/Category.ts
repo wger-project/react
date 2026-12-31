@@ -15,6 +15,8 @@ export const METRIC_TYPES = [
     'heart_rate',
     'resting_heart_rate',
     'blood_oxygen',
+    'skeletal_muscle',
+    'visceral_fat',
     'steps',
     'distance',
     'energy',
@@ -265,6 +267,8 @@ const METRIC_DEFAULTS: Partial<Record<MetricType, { name: string, unit: string }
     heart_rate: { name: 'Heart rate', unit: 'bpm' },
     resting_heart_rate: { name: 'Resting heart rate', unit: 'bpm' },
     blood_oxygen: { name: 'Blood oxygen', unit: '%' },
+    skeletal_muscle: { name: 'Skeletal muscle', unit: '%' },
+    visceral_fat: { name: 'Visceral fat', unit: 'level' },
     // A step count is a bare number, not a quantity in some unit
     steps: { name: 'Steps', unit: '' },
     distance: { name: 'Distance', unit: 'km' },
@@ -324,6 +328,8 @@ const METRIC_LIMITS: Partial<Record<MetricType, MetricLimits>> = {
     // A saturation cannot exceed 100 %, and the floor is deliberately far below
     // what a pulse oximeter still displays
     blood_oxygen: { min: 50, max: 100, softMin: 90, softMax: 100 },
+    skeletal_muscle: { min: 1, max: 90, softMin: 20, softMax: 60 },
+    visceral_fat: { min: 1, max: 60, softMin: 2, softMax: 20 },
     // The cumulative types hold a whole day, and a rest day really is 0 steps
     steps: { min: 0, max: 100000, softMin: 0, softMax: 30000 },
     distance: { min: 0, max: 500, softMin: 0, softMax: 30 },

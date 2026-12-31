@@ -6,6 +6,8 @@ import {
     getOldestMeasurementEntry
 } from "@/components/Measurements/api/measurements";
 import { MeasurementCategory } from "@/components/Measurements/models/Category";
+import { getProfile } from "@/components/User/api/profile";
+import { Profile } from "@/components/User/models/profile";
 import { MeasurementEntry } from "@/components/Measurements/models/Entry";
 import { MeasurementCategoryDetail } from "@/components/Measurements/screens/MeasurementCategoryDetail";
 import { mockChartQueries } from "@/tests/chartQueries";
@@ -15,6 +17,7 @@ import {
     TEST_MEASUREMENT_SEED_1,
     testBloodPressureGroup,
 } from "@/tests/measurementsTestData";
+import { testProfileDataVerified } from "@/tests/userTestdata";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { getTestQueryClient } from "@/tests/queryClient";
 import { render, screen } from '@testing-library/react';
@@ -23,6 +26,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import type { Mock } from 'vitest';
 
 vi.mock("@/components/Measurements/api/measurements");
+vi.mock("@/components/User/api/profile");
 
 let queryClient: QueryClient;
 beforeEach(() => {
@@ -54,6 +58,7 @@ describe("Test the MeasurementCategoryDetail component", () => {
             next: null,
         });
         (getOldestMeasurementEntry as Mock).mockResolvedValue(null);
+        (getProfile as Mock).mockResolvedValue(testProfileDataVerified);
     });
 
     test('renders the current category correctly', async () => {
@@ -108,6 +113,56 @@ describe("Test the MeasurementCategoryDetail component", () => {
 
         expect(await screen.findByText('measurements.metricTypes.height')).toBeInTheDocument();
         expect(screen.queryByTestId('MenuIcon')).not.toBeInTheDocument();
+    });
+
+
+    test('a calculated category that needs height warns when the profile has none', async () => {
+        (getProfile as Mock).mockResolvedValue(new Profile({ ...testProfileDataVerified, height: 0 }));
+        (getMeasurementCategory as Mock).mockResolvedValue(MeasurementCategory.fromJson({
+            id: 'cat-bmi',
+            name: 'BMI',
+            unit: 'kg/m²',
+            metric_type: 'custom',
+            is_official: false,
+            dynamic_type: 'BMI',
+        }));
+
+        renderDetail();
+
+        expect(await screen.findByText('measurements.calculations.missingHeight')).toBeInTheDocument();
+    });
+
+    test('a calculated category that needs height stays quiet when the profile has a height', async () => {
+        (getMeasurementCategory as Mock).mockResolvedValue(MeasurementCategory.fromJson({
+            id: 'cat-bmi',
+            name: 'BMI',
+            unit: 'kg/m²',
+            metric_type: 'custom',
+            is_official: false,
+            dynamic_type: 'BMI',
+        }));
+
+        renderDetail();
+
+        expect(await screen.findByText('BMI')).toBeInTheDocument();
+        expect(screen.queryByText('measurements.calculations.missingHeight')).not.toBeInTheDocument();
+    });
+
+    test('a calculation that does not need height shows no missing-height alert', async () => {
+        (getProfile as Mock).mockResolvedValue(new Profile({ ...testProfileDataVerified, height: 0 }));
+        (getMeasurementCategory as Mock).mockResolvedValue(MeasurementCategory.fromJson({
+            id: 'cat-1rm',
+            name: 'One rep max',
+            unit: 'kg',
+            metric_type: 'custom',
+            is_official: false,
+            dynamic_type: 'ONE_REP_MAX',
+        }));
+
+        renderDetail();
+
+        expect(await screen.findByText('One rep max')).toBeInTheDocument();
+        expect(screen.queryByText('measurements.calculations.missingHeight')).not.toBeInTheDocument();
     });
 
     test('a group lists its readings, not the entries of one category', async () => {
